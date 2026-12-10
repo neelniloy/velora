@@ -1,0 +1,337 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../db/app_database.dart';
+import '../network/api_client.dart';
+import '../network/api_exception.dart';
+import '../network/error_messages.dart';
+import 'reference_sync.dart';
+
+/// Sends the outbox to the server (docs/mobile/offline-sync.md):
+/// - one run at a time;
+/// - outlets before invoices, oldest first;
+/// - the record's UUID is never regenerated, so a resend can't duplicate;
+/// - network trouble, 5xx or 429: stays pending, retried with backoff;
+/// - a business error (4xx with a code): failed, shown in "Needs attention".
+///
+/// Runs when the user signs in, the network returns, the app comes to the
+/// foreground, a record is saved, and on its retry timer. Only the signed-in
+/// user's own rows are sent.
+class SyncEngine {
+  SyncEngine({required AppDatabase db, required ApiClient api})
+    : _db = db,
+      _api = api,
+      reference = ReferenceSync(db, api);
+
+  final AppDatabase _db;
+  final ApiClient _api;
+  final ReferenceSync reference;
+
+  static const _order = ['outlet', 'invoice', 'alert', 'alert_response'];
+  static const _paths = {'outlet': '/outlets', 'invoice': '/invoices'};
+  static const backoff = [
+    Duration(seconds: 5),
+    Duration(seconds: 30),
+    Duration(minutes: 2),
+    Duration(minutes: 10),
+    Duration(minutes: 30),
+  ];
+
+  String? _userId;
+  bool _running = false;
+  bool _again = false;
+  Timer? _retry;
+  Timer? _refTimer;
+  StreamSubscription<List<ConnectivityResult>>? _conn;
+
+  /// Called when a session starts (or resumes). A different user than the
+  /// last one on this phone gets a fresh catalog and outlet list.
+  Future<void> start(String userId) async {
+    if (_userId != userId) {
+      _userId = userId;
+      if (await _db.readMeta('owner') != userId) {
+        await _db.clearReferenceData();
+        await _db.writeMeta('owner', userId);
+      }
+      _conn ??= Connectivity().onConnectivityChanged.listen((r) {
+        if (!r.contains(ConnectivityResult.none)) {
+          unawaited(kick());
+          unawaited(refreshReference());
+        }
+      });
+      _refTimer ??= Timer.periodic(
+        const Duration(minutes: 30),
+        (_) => unawaited(refreshReference()),
+      );
+    }
+    unawaited(refreshReference());
+    unawaited(kick());
+  }
+
+  /// Tests: act for [userId] without the connectivity listener and timers.
+  @visibleForTesting
+  void debugSetUser(String userId) => _userId = userId;
+
+  void stop() {
+    _userId = null;
+    _retry?.cancel();
+    _refTimer?.cancel();
+    _refTimer = null;
+    _conn?.cancel();
+    _conn = null;
+  }
+
+  /// Catalog and outlets; failures (usually offline) are ignored here.
+  Future<void> refreshReference() async {
+    if (_userId == null) return;
+    try {
+      await reference.syncAll();
+    } catch (_) {}
+  }
+
+  /// "Sync now": everything pending is due immediately.
+  Future<void> syncNow() async {
+    await (_db.update(_db.outbox)..where((o) => o.status.equals('pending')))
+        .write(const OutboxCompanion(nextAttemptAt: Value(null)));
+    await kick();
+  }
+
+  /// A failed row goes back in the queue (after the SO fixed the cause).
+  Future<void> retry(String id) async {
+    await _db.transaction(() async {
+      await (_db.update(_db.outbox)..where((o) => o.id.equals(id))).write(
+        const OutboxCompanion(
+          status: Value('pending'),
+          attempts: Value(0),
+          nextAttemptAt: Value(null),
+          lastErrorCode: Value(null),
+          lastErrorMessage: Value(null),
+        ),
+      );
+      await (_db.update(
+        _db.localInvoices,
+      )..where((i) => i.id.equals(id))).write(
+        const LocalInvoicesCompanion(
+          syncStatus: Value('pending'),
+          errorMessage: Value(null),
+        ),
+      );
+    });
+    await kick();
+  }
+
+  /// The SO chose to delete an unsent record. Returns false (and deletes
+  /// nothing) if it is being sent at this moment.
+  Future<bool> discard(String id) => _db.transaction(() async {
+    final n = await (_db.delete(
+      _db.outbox,
+    )..where((o) => o.id.equals(id) & o.status.isNotValue('sending'))).go();
+    if (n == 0) return false;
+    await (_db.delete(_db.localInvoices)..where((i) => i.id.equals(id))).go();
+    await (_db.delete(
+      _db.outlets,
+    )..where((o) => o.id.equals(id) & o.pendingSync.equals(true))).go();
+    return true;
+  });
+
+  /// Drains what is due. Concurrent calls fold into one more pass.
+  Future<void> kick() async {
+    if (_userId == null) return;
+    if (_running) {
+      _again = true;
+      return;
+    }
+    _running = true;
+    try {
+      do {
+        _again = false;
+        await _drain();
+      } while (_again);
+    } finally {
+      _running = false;
+      await _scheduleRetry();
+    }
+  }
+
+  Future<void> _drain() async {
+    final uid = _userId;
+    if (uid == null) return;
+    final rows = await (_db.select(
+      _db.outbox,
+    )..where((o) => o.status.equals('pending') & o.userId.equals(uid))).get();
+    final now = DateTime.now();
+    final due =
+        rows
+            .where(
+              (r) => r.nextAttemptAt == null || !r.nextAttemptAt!.isAfter(now),
+            )
+            .toList()
+          ..sort((a, b) {
+            final k = _rank(a.kind).compareTo(_rank(b.kind));
+            return k != 0 ? k : a.createdAt.compareTo(b.createdAt);
+          });
+
+    // Outlets still waiting (or failed) hold back invoices that use them.
+    final waitingOutlets =
+        (await (_db.select(
+                  _db.outbox,
+                )..where((o) => o.kind.equals('outlet') & o.userId.equals(uid)))
+                .get())
+            .map((o) => o.id)
+            .toSet();
+
+    for (final row in due) {
+      if (_userId != uid) return; // signed out mid-run
+      final path = _paths[row.kind];
+      if (path == null) continue; // alerts: sent by the tracking module
+      final body = jsonDecode(row.payload) as Map<String, dynamic>;
+      if (row.kind == 'invoice' && waitingOutlets.contains(body['outletId'])) {
+        continue;
+      }
+
+      // Claim it atomically: if the SO deleted it meanwhile, skip.
+      final claimed =
+          await (_db.update(
+                _db.outbox,
+              )..where((o) => o.id.equals(row.id) & o.status.equals('pending')))
+              .write(const OutboxCompanion(status: Value('sending')));
+      if (claimed == 0) continue;
+      try {
+        final res = await _api.post<Map<String, dynamic>>(path, body: body);
+        await _onSent(row, res.data);
+        if (row.kind == 'outlet') waitingOutlets.remove(row.id);
+      } on ApiException catch (e) {
+        final stop = await _onError(row, e);
+        if (stop) return;
+      } catch (e) {
+        // Not an API error (bad payload, bug): park it where the SO sees it.
+        await _fail(row, 'APP_ERROR', "This record couldn't be sent.");
+        debugPrint('sync: ${row.kind} ${row.id}: $e');
+      }
+    }
+  }
+
+  Future<void> _onSent(OutboxEntry row, Map<String, dynamic> data) =>
+      _db.transaction(() async {
+        switch (row.kind) {
+          case 'invoice':
+            await (_db.update(
+              _db.localInvoices,
+            )..where((i) => i.id.equals(row.id))).write(
+              LocalInvoicesCompanion(
+                syncStatus: const Value('synced'),
+                invoiceNo: Value(data['invoiceNo'] as String?),
+                total: Value(data['total'] as String),
+                itemCount: Value((data['itemCount'] as num).toInt()),
+                errorMessage: const Value(null),
+              ),
+            );
+          case 'outlet':
+            await _db
+                .into(_db.outlets)
+                .insertOnConflictUpdate(outletFromJson(data));
+        }
+        await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
+      });
+
+  /// Returns true when the run should stop (we're offline or signed out).
+  Future<bool> _onError(OutboxEntry row, ApiException e) async {
+    final sessionTrouble =
+        e.statusCode == 401 ||
+        e.code == 'UNAUTHENTICATED' ||
+        e.code == 'TOKEN_EXPIRED';
+    if (e.isRetryable || sessionTrouble) {
+      final n = row.attempts + 1;
+      await (_db.update(_db.outbox)..where((o) => o.id.equals(row.id))).write(
+        OutboxCompanion(
+          status: const Value('pending'),
+          attempts: Value(n),
+          lastErrorCode: Value(e.code),
+          nextAttemptAt: Value(
+            DateTime.now().add(backoff[(n - 1).clamp(0, backoff.length - 1)]),
+          ),
+        ),
+      );
+      return sessionTrouble ||
+          e.code == ApiException.network ||
+          e.code == ApiException.timeout;
+    }
+
+    // Someone else owns this UUID (shouldn't happen): new id, send again.
+    if (e.code == 'INVOICE_ID_CONFLICT' && row.kind == 'invoice') {
+      await _reassignInvoiceId(row);
+      _again = true;
+      return false;
+    }
+
+    await _fail(row, e.code, friendlyError(e));
+    return false;
+  }
+
+  Future<void> _fail(OutboxEntry row, String code, String message) =>
+      _db.transaction(() async {
+        await (_db.update(_db.outbox)..where((o) => o.id.equals(row.id))).write(
+          OutboxCompanion(
+            status: const Value('failed'),
+            attempts: Value(row.attempts + 1),
+            lastErrorCode: Value(code),
+            lastErrorMessage: Value(message),
+          ),
+        );
+        await (_db.update(
+          _db.localInvoices,
+        )..where((i) => i.id.equals(row.id))).write(
+          LocalInvoicesCompanion(
+            syncStatus: const Value('failed'),
+            errorMessage: Value(message),
+          ),
+        );
+      });
+
+  Future<void> _reassignInvoiceId(OutboxEntry row) => _db.transaction(() async {
+    final id = const Uuid().v4();
+    final body = jsonDecode(row.payload) as Map<String, dynamic>..['id'] = id;
+    await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
+    await _db
+        .into(_db.outbox)
+        .insert(
+          row.copyWith(id: id, payload: jsonEncode(body), status: 'pending'),
+        );
+    await (_db.update(_db.localInvoices)..where((i) => i.id.equals(row.id)))
+        .write(LocalInvoicesCompanion(id: Value(id)));
+  });
+
+  /// One timer for the earliest pending retry.
+  Future<void> _scheduleRetry() async {
+    _retry?.cancel();
+    final uid = _userId;
+    if (uid == null) return;
+    final next =
+        await (_db.select(_db.outbox)
+              ..where(
+                (o) =>
+                    o.status.equals('pending') &
+                    o.userId.equals(uid) &
+                    o.nextAttemptAt.isNotNull(),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.nextAttemptAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (next == null) return;
+    final wait = next.nextAttemptAt!.difference(DateTime.now());
+    _retry = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => unawaited(kick()),
+    );
+  }
+
+  static int _rank(String kind) {
+    final i = _order.indexOf(kind);
+    return i < 0 ? _order.length : i;
+  }
+}

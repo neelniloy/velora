@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_text.dart';
+import '../auth/models/me.dart';
+import '../../core/providers.dart';
+import '../auth/session_controller.dart';
+
+/// The More tab: a grouped list of everything not on a tab (design guide
+/// §7). Each item appears only with its permission. Items without a screen
+/// yet are listed so the permission mapping can be checked.
+class MoreScreen extends ConsumerWidget {
+  const MoreScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    if (session is! SignedIn) return const SizedBox.shrink();
+    final me = session.me;
+
+    final work = <_Item>[
+      _Item(
+        'Targets',
+        AppIcons.targets,
+        any: ['targets.view', 'targets.manage'],
+      ),
+      _Item(
+        'Primary Sales',
+        AppIcons.primarySales,
+        any: ['primary_sales.view'],
+      ),
+      _Item('Collections', AppIcons.collections, any: ['collections.view']),
+      _Item('Payslips', AppIcons.payslips, any: ['payroll.own_payslip']),
+      _Item('Announcements', AppIcons.announcements),
+    ].where((i) => i.allowed(me)).toList();
+
+    final admin = <_Item>[
+      _Item(
+        'Users & Approvals',
+        AppIcons.users,
+        any: ['users.view', 'users.approve'],
+      ),
+      _Item('Roles', AppIcons.shield, any: ['roles.manage']),
+      _Item('Zones & Areas', AppIcons.zones, any: ['zones.manage']),
+      _Item(
+        'Distributors',
+        AppIcons.distributors,
+        any: ['distributors.manage'],
+      ),
+      _Item('Products', AppIcons.products, any: ['products.manage']),
+      _Item(
+        'Settings',
+        AppIcons.settings,
+        any: ['tracking.settings', 'pricing.manage'],
+      ),
+    ].where((i) => i.allowed(me)).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.canvasTop,
+      appBar: AppBar(
+        title: Text('More', style: AppText.title),
+        backgroundColor: AppColors.canvasTop,
+      ),
+      body: ListView(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom + Space.x8,
+        ),
+        children: [
+          _Group(items: work),
+          if (admin.isNotEmpty) _Group(title: 'Admin', items: admin),
+          _Group(
+            title: 'Account',
+            items: [
+              _Item('Profile', AppIcons.user),
+              _Item(
+                'Change Password',
+                AppIcons.key,
+                onTap: () => context.push('/change-password'),
+              ),
+              _Item('Two-factor', AppIcons.shield),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.x4, Space.x5, Space.x4, 0),
+            child: Card(
+              child: ListTile(
+                minTileHeight: 52,
+                leading: const Icon(AppIcons.logOut, color: AppColors.danger),
+                title: Text(
+                  'Log Out',
+                  style: AppText.body.copyWith(color: AppColors.danger),
+                ),
+                onTap: () => _confirmLogout(context, ref),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    // Unsent work is lost on logout (offline-sync.md "Edge cases"): say so
+    // plainly and offer to sync first.
+    final db = ref.read(databaseProvider);
+    final unsent = (await db.select(db.outbox).get()).length;
+    if (!context.mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(unsent == 0 ? 'Log out?' : 'Unsent work will be lost'),
+        content: Text(
+          unsent == 0
+              ? 'You\'ll need your password to sign in again.'
+              : unsent == 1
+              ? '1 record on this phone hasn\'t reached the server. If you log out now, it will be deleted.'
+              : '$unsent records on this phone haven\'t reached the server. If you log out now, they will be deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(unsent == 0 ? 'Log Out' : 'Delete and log out'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await ref.read(sessionProvider.notifier).logout();
+  }
+}
+
+class _Item {
+  _Item(this.label, this.icon, {this.any, this.onTap});
+  final String label;
+  final IconData icon;
+  final List<String>? any;
+  final VoidCallback? onTap;
+
+  bool allowed(Me me) => any == null || me.canAny(any!);
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.items, this.title});
+  final String? title;
+  final List<_Item> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.x4, Space.x4, Space.x4, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.only(left: Space.x1, bottom: Space.x2),
+              child: Text(title!.toUpperCase(), style: AppText.overline),
+            ),
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const Divider(indent: 56),
+                  ListTile(
+                    minTileHeight: 52,
+                    leading: Icon(items[i].icon, color: AppColors.text),
+                    title: Text(items[i].label, style: AppText.body),
+                    trailing: const Icon(
+                      AppIcons.chevronRight,
+                      color: AppColors.mutedFg,
+                    ),
+                    onTap:
+                        items[i].onTap ??
+                        () => ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('${items[i].label} is coming next'),
+                          ),
+                        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

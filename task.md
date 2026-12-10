@@ -1,0 +1,74 @@
+# Velora mobile app: task tracker
+
+Launch target: **25/12/2026**. `[x]` done · `[~]` in progress · `[ ]` to do.
+Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endpoints.
+
+## 0. Setup
+- [x] Read the docs; move them into `docs/`
+- [x] Flutter project, app ID `com.velora.app`, Android + iOS
+- [x] Theme tokens, Poppins + Hind Siliguri (৳), Lucide icons
+- [x] Formatters: lakh money, `DD/MM/YYYY`, 12-hour time, Asia/Dhaka
+- [x] API client: device headers, request ID, single-flight token refresh
+- [x] Error reporting (GlitchTip) with the privacy rules; one-line host change in `env.dart`
+- [x] Local database (outbox, ping buffer, sync meta)
+- [x] Logos and splash
+- [x] Runs on the real phone (Galaxy A14, Android 15)
+- [ ] App icon (launcher) from the logo
+- [ ] Firebase config files (Android + iOS) from the server team
+- [ ] First git commit
+
+## 1. Sign-in
+- [x] Login, 2FA code, recovery code
+- [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
+- [x] Session restore, offline start from the saved profile
+- [x] Restricted-session handling (password change / 2FA setup required)
+- [x] Tests: 29 passing
+- [ ] Verify the 2FA path on the phone with a manager account
+
+## 2. Design system (from the reference UI)
+- [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
+- [x] Shared pieces in `lib/core/widgets/soft.dart`: circle icon button, stat tile, pill chips with counts, search pill, status pill, gold tag, progress bar, section header
+- [ ] Restyle the sign-in screens to match
+- [ ] Run the ui-ux-pro-max pre-delivery checklist on every screen (largest text size, small phone)
+
+## 3. SO screens
+- [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)
+- [ ] SO Home: tracking chip (after field tracking), wire Outlets / See all buttons (New Invoice and the sync chip are wired)
+- [x] Offline catalog and outlets: local tables, delta sync with `serverTime`, refreshed on start, foreground, network return and every 30 min
+- [x] New Invoice: distributor picker, outlet search, categories, quantity steppers (tap the number to type), estimated total, review sheet with note; works in airplane mode (checked on the phone)
+- [x] Add outlet offline, with a GPS fix (checked on the phone, ±15 m)
+- [x] Sync engine: outlets before invoices, client UUIDs, backoff on 5xx/network, failed list with reason, one run at a time, only the owner's rows (7 tests)
+- [x] Sync status screen: Needs attention / Waiting to send, Sync now, retry, delete
+- [x] Silent GPS fix attached to the invoice when permission already exists (BR-4.10)
+- [x] Logout warns about unsent work and clears the phone's data
+- [x] First real sync against the server: INV-2612-000173 (Arif, New Rupali Store, ৳ 450.00, 10/12/2026). Test data: an Admin can cancel it
+- [ ] Background sync when the app is closed (WorkManager, every ~15 min)
+- [ ] Edit a failed invoice (e.g. remove an inactive product) instead of only retry/delete
+- [ ] Warn when the phone clock is off by more than 5 minutes (`/auth/me` serverTime)
+- [ ] Invoices list and detail
+- [ ] Outlets list, add outlet
+- [ ] Attendance: check in/out with selfie
+- [ ] Targets (view only)
+- [ ] Primary sales, collections, outstanding
+- [ ] Payslips (read only)
+
+## 4. Field tracking (overdue since 09/12)
+- [ ] Background location pings on the phone, screen locked
+- [ ] Full-screen alarm and respond flow
+- [ ] Battery-killer onboarding per brand
+- [ ] `X-Network-Carrier` header
+
+## 5. Manager and admin screens
+- [ ] Management Home (KPIs, field card, approvals)
+- [ ] Drill-down: zone → distributor → SO → invoice
+- [ ] Field Activity
+- [ ] Admin screens (by permission)
+
+## 6. Notifications
+- [ ] FCM token registration, `DELETE /devices` on logout
+- [ ] Notifications and announcements screens
+
+## 7. Release
+- [ ] Release signing, Play Store listing
+- [ ] Transistor licence (client approval needed)
+- [ ] iOS build (needs a Mac and Apple Developer account)

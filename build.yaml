@@ -1,0 +1,11 @@
+targets:
+  $default:
+    builders:
+      # Only the database needs drift's generator. Scanning the whole app
+      # trips the older analyzer bundled with the pinned drift_dev.
+      drift_dev:
+        generate_for:
+          - lib/core/db/**
+      drift_dev:preparing_builder:
+        generate_for:
+          - lib/core/db/**

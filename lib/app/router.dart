@@ -1,0 +1,91 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/auth/session_controller.dart';
+import '../features/auth/ui/change_password_screen.dart';
+import '../features/auth/ui/login_screen.dart';
+import '../features/auth/ui/splash_screen.dart';
+import '../features/auth/ui/two_factor_code_screen.dart';
+import '../features/auth/ui/two_factor_setup_screen.dart';
+import '../features/home/home_shell.dart';
+import '../features/invoices/ui/new_invoice_screen.dart';
+import '../features/invoices/ui/outbox_screen.dart';
+
+abstract final class Routes {
+  static const splash = '/splash';
+  static const login = '/login';
+  static const twoFactor = '/login/2fa';
+  static const forcedPassword = '/setup/password';
+  static const twoFactorSetup = '/setup/2fa';
+  static const home = '/';
+  static const changePassword = '/change-password';
+  static const newInvoice = '/invoices/new';
+  static const outbox = '/sync';
+}
+
+/// The sign-in gate (README "App structure"): where the session says the
+/// user must be, or null to stay. Pure, so it's easy to test.
+String? sessionRedirect(SessionState s, String location) {
+  String? only(String path) => location == path ? null : path;
+  return switch (s) {
+    SessionRestoring() => only(Routes.splash),
+    SignedOut() => only(Routes.login),
+    AwaitingTwoFactor() => only(Routes.twoFactor),
+    SignedIn(:final me) when me.mustChangePassword => only(
+      Routes.forcedPassword,
+    ),
+    SignedIn(:final me) when me.needsTwoFactorSetup => only(
+      Routes.twoFactorSetup,
+    ),
+    SignedIn() =>
+      const {
+            Routes.splash,
+            Routes.login,
+            Routes.twoFactor,
+            Routes.forcedPassword,
+            Routes.twoFactorSetup,
+          }.contains(location)
+          ? Routes.home
+          : null,
+  };
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<SessionState>(ref.read(sessionProvider));
+  ref.listen(sessionProvider, (_, next) => refresh.value = next);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: Routes.splash,
+    refreshListenable: refresh,
+    redirect: (_, state) =>
+        sessionRedirect(ref.read(sessionProvider), state.matchedLocation),
+    routes: [
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: Routes.twoFactor,
+        builder: (_, _) => const TwoFactorCodeScreen(),
+      ),
+      GoRoute(
+        path: Routes.forcedPassword,
+        builder: (_, _) => const ChangePasswordScreen(forced: true),
+      ),
+      GoRoute(
+        path: Routes.twoFactorSetup,
+        builder: (_, _) => const TwoFactorSetupScreen(),
+      ),
+      GoRoute(path: Routes.home, builder: (_, _) => const HomeShell()),
+      GoRoute(
+        path: Routes.changePassword,
+        builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: Routes.newInvoice,
+        builder: (_, _) => const NewInvoiceScreen(),
+      ),
+      GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
+    ],
+  );
+});

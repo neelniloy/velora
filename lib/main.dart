@@ -1,0 +1,43 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
+
+import 'app/app.dart';
+import 'core/errors/error_reporting.dart';
+import 'core/db/app_database.dart';
+import 'core/format/format.dart';
+import 'core/network/device_headers.dart';
+import 'core/providers.dart';
+import 'core/storage/secure_store.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  LucideIcons.forceCompileTimeTreeShaking();
+  initFormats();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+
+  final store = SecureStore();
+  final headers = DeviceHeaders(store);
+  await headers.init();
+  final db = AppDatabase();
+
+  final app = ProviderScope(
+    overrides: [
+      secureStoreProvider.overrideWithValue(store),
+      deviceHeadersProvider.overrideWithValue(headers),
+      databaseProvider.overrideWithValue(db),
+    ],
+    child: const VeloraApp(),
+  );
+
+  if (!ErrorReporting.enabled) {
+    runApp(app);
+    return;
+  }
+  await SentryFlutter.init(
+    ErrorReporting.configure,
+    appRunner: () => runApp(SentryWidget(child: app)),
+  );
+}

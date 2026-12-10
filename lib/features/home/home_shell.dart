@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_icons.dart';
+import '../../core/providers.dart';
+import '../../core/sync/sync_engine.dart';
+import '../../core/widgets/floating_nav_bar.dart';
+import '../auth/models/me.dart';
+import '../auth/session_controller.dart';
+import 'more_screen.dart';
+import 'placeholder_tab.dart';
+import 'so_home_screen.dart';
+
+/// A bottom tab, shown only when the user has its permission.
+class _Tab {
+  const _Tab(this.id, this.label, this.icon, this.builder, {this.permission});
+  final String id;
+  final String label;
+  final IconData icon;
+  final String? permission; // null = everyone
+  final WidgetBuilder builder;
+
+  bool allowed(Me me) => permission == null || me.can(permission!);
+}
+
+/// Bottom tabs built from permissions (design guide §7): the first four that
+/// apply, plus More. Never decided by role name.
+List<_Tab> _tabsFor(Me me) {
+  final home = _Tab(
+    'home',
+    'Home',
+    AppIcons.home,
+    (_) => me.can('dashboard.so')
+        ? const SoHomeScreen()
+        : const PlaceholderTab(title: 'Home', isHome: true),
+  );
+  final invoices = _Tab(
+    'invoices',
+    'Invoices',
+    AppIcons.invoices,
+    (_) => const PlaceholderTab(title: 'Invoices'),
+    permission: 'invoices.view',
+  );
+  final outlets = _Tab(
+    'outlets',
+    'Outlets',
+    AppIcons.outlets,
+    (_) => const PlaceholderTab(title: 'Outlets'),
+    permission: 'outlets.view',
+  );
+  final reports = _Tab(
+    'reports',
+    'Reports',
+    AppIcons.reports,
+    (_) => const PlaceholderTab(title: 'Reports'),
+    permission: 'reports.view',
+  );
+  final field = _Tab(
+    'field',
+    'Field',
+    AppIcons.field,
+    (_) => const PlaceholderTab(title: 'Field Activity'),
+    permission: 'tracking.view',
+  );
+  final attendance = _Tab(
+    'attendance',
+    'Attendance',
+    AppIcons.attendance,
+    (_) => const PlaceholderTab(title: 'Attendance'),
+  );
+
+  // Managers see monitoring first; field staff see their daily work first.
+  final order = me.can('dashboard.management')
+      ? [reports, field, invoices, outlets, attendance]
+      : [invoices, outlets, reports, field, attendance];
+
+  return [
+    home,
+    ...order.where((t) => t.allowed(me)).take(3),
+    _Tab('more', 'More', AppIcons.more, (_) => const MoreScreen()),
+  ];
+}
+
+class HomeShell extends ConsumerStatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell>
+    with WidgetsBindingObserver {
+  String _current = 'home';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _engine = ref.read(syncEngineProvider);
+    _startSync();
+  }
+
+  late final SyncEngine _engine;
+
+  void _startSync() {
+    final session = ref.read(sessionProvider);
+    if (session is SignedIn) _engine.start(session.me.id);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _engine.stop();
+    super.dispose();
+  }
+
+  /// Re-load the profile and permissions on every foreground (README rule 6).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(deviceHeadersProvider).refreshTimeZone();
+      ref.read(sessionProvider.notifier).reloadMe().catchError((_) {});
+      _startSync();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    if (session is! SignedIn) return const SizedBox.shrink();
+    final tabs = _tabsFor(session.me);
+    var index = tabs.indexWhere((t) => t.id == _current);
+    if (index < 0) index = 0; // the tab's permission was removed
+
+    return Scaffold(
+      extendBody: true,
+      body: IndexedStack(
+        index: index,
+        children: [for (final t in tabs) Builder(builder: t.builder)],
+      ),
+      bottomNavigationBar: FloatingNavBar(
+        selectedIndex: index,
+        onSelected: (i) => setState(() => _current = tabs[i].id),
+        items: [
+          for (final t in tabs) FloatingNavItem(icon: t.icon, label: t.label),
+        ],
+      ),
+    );
+  }
+}

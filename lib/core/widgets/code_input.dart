@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_text.dart';
+
+/// The 6-box one-time code input (design guide §8). One hidden field holds
+/// the digits, so typing, paste and SMS/password-manager autofill all fill
+/// every box. [onCompleted] fires on the sixth digit.
+class CodeInput extends StatefulWidget {
+  const CodeInput({
+    super.key,
+    required this.onCompleted,
+    this.length = 6,
+    this.hasError = false,
+    this.enabled = true,
+    this.controller,
+  });
+
+  final ValueChanged<String> onCompleted;
+  final int length;
+  final bool hasError;
+  final bool enabled;
+  final TextEditingController? controller;
+
+  @override
+  State<CodeInput> createState() => _CodeInputState();
+}
+
+class _CodeInputState extends State<CodeInput> {
+  late final _ctrl = widget.controller ?? TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_changed);
+    _focus.addListener(() => setState(() {}));
+  }
+
+  void _changed() {
+    setState(() {});
+    if (_ctrl.text.length == widget.length) widget.onCompleted(_ctrl.text);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_changed);
+    if (widget.controller == null) _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _ctrl.text;
+    return Semantics(
+      label: 'Six-digit code',
+      value: text,
+      textField: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _focus.requestFocus(),
+        child: Stack(
+          children: [
+            // The real input: invisible, but receives keys, paste and autofill.
+            Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: _ctrl,
+                focusNode: _focus,
+                enabled: widget.enabled,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                maxLength: widget.length,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                showCursor: false,
+                decoration: const InputDecoration(counterText: ''),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var i = 0; i < widget.length; i++)
+                  _box(
+                    i < text.length ? text[i] : '',
+                    active: _focus.hasFocus && i == text.length,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _box(String digit, {required bool active}) {
+    final color = widget.hasError
+        ? AppColors.danger
+        : active
+        ? AppColors.borderFocus
+        : AppColors.borderStrong;
+    return Container(
+      width: 48,
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(Radii.control),
+        border: Border.all(color: color, width: active ? 1.5 : 1),
+        boxShadow: active
+            ? const [BoxShadow(color: AppColors.focusRing, spreadRadius: 3)]
+            : null,
+      ),
+      child: Text(
+        digit,
+        style: AppText.headline.copyWith(fontFeatures: AppText.tabular),
+      ),
+    );
+  }
+}
