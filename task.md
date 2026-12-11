@@ -13,9 +13,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Local database (outbox, ping buffer, sync meta)
 - [x] Logos and splash
 - [x] Runs on the real phone (Galaxy A14, Android 15)
-- [ ] App icon (launcher) from the logo
+- [x] App icon: the V mark cut from the wordmark, white on emerald (#064E3B); adaptive and themed (monochrome) icons on Android, iOS set; white V status-bar icon for notifications (`dart run flutter_launcher_icons`)
 - [ ] Firebase config files (Android + iOS) from the server team
-- [ ] First git commit
+- [x] First git commit
 
 ## 1. Sign-in
 - [x] Login, 2FA code, recovery code
@@ -104,6 +104,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [ ] App icon badge count: waits for FCM; the bell dot covers it in the app
 
 ## 7. Release
-- [ ] Release signing, Play Store listing
+- [x] Release signing: upload key `android/velora-upload.jks` (git-ignored) read through `android/key.properties` (git-ignored); password also in `C:/Users/niloy/velora-release/README.txt`. Back it up: without it the app can't be updated on Play
+- [x] Release build on the phone (`flutter build apk --release --dart-define=APP_ENV=staging`, 69.6 MB; AAB 52.8 MB): sign-in, Home, invoices, Share PDF, outlet, Open Map, background job registered, no crashes
+- [ ] Release build: open the camera (check-in/out) and the test alarm on the phone; field alert map (manager)
+- [ ] Play Store listing (needs the Play Console account), turn on Play App Signing on the first upload; `APP_ENV=production` for the store build
 - [ ] Transistor licence (client approval needed)
 - [ ] iOS build (needs a Mac and Apple Developer account)

@@ -69,6 +69,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ">=2.28.0 <2.35.0"
   build_runner: 2.5.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -96,3 +97,15 @@ flutter:
           weight: 400
         - asset: assets/fonts/HindSiliguri-Medium.ttf
           weight: 500
+
+# Launcher icons: `dart run flutter_launcher_icons`. The V mark is cut from
+# assets/images/velora_wordmark_white.png, white on the brand emerald.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/icon/app_icon.png
+  adaptive_icon_background: "#064E3B"
+  adaptive_icon_foreground: assets/icon/app_icon_foreground.png
+  adaptive_icon_monochrome: assets/icon/app_icon_foreground.png
+  min_sdk_android: 24

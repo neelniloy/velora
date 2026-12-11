@@ -240,6 +240,11 @@ class TrackingController extends Notifier<TrackingStatus> {
       serviceTypes: const [ForegroundServiceTypes.location],
       notificationTitle: 'Field tracking is on',
       notificationText: 'Starting…',
+      // A white silhouette: Android draws status-bar icons that way.
+      notificationIcon: const NotificationIcon(
+        metaDataName: 'com.velora.app.notification_icon',
+        backgroundColor: Color(0xFF064E3B),
+      ),
       callback: trackingServiceMain,
     );
     state = state.copyWith(
