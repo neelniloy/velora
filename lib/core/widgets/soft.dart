@@ -278,6 +278,41 @@ class AdaptiveRow extends StatelessWidget {
   }
 }
 
+/// A list row's text with a figure on the right (amount, status); at large
+/// text sizes the figure moves under the text, so the text keeps the full
+/// width instead of being cut to a few letters.
+class AdaptiveTrailing extends StatelessWidget {
+  const AdaptiveTrailing({
+    super.key,
+    required this.main,
+    required this.trailing,
+  });
+
+  final Widget main;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          main,
+          const SizedBox(height: Space.x2),
+          trailing,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: main),
+        const SizedBox(width: Space.x3),
+        trailing,
+      ],
+    );
+  }
+}
+
 /// A small figure tile: label over a big value. [highlight] paints it in the
 /// champagne tint for the one figure that matters most in a group.
 class StatTile extends StatelessWidget {

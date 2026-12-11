@@ -213,7 +213,7 @@ class _Row extends StatelessWidget {
                         mine
                             ? fmt.relative(a.createdAt)
                             : '$from · ${fmt.relative(a.createdAt)}',
-                        maxLines: 1,
+                        maxLines: isLargeText(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.caption.copyWith(fontSize: 12),
                       ),

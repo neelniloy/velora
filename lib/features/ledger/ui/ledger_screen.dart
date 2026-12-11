@@ -617,44 +617,41 @@ class LedgerEntryRow extends StatelessWidget {
         horizontal: Space.x4,
         vertical: Space.x3,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppText.bodyStrong,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  sub,
-                  style: AppText.caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+      child: AdaptiveTrailing(
+        main: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: AppText.bodyStrong,
+              maxLines: isLargeText(context) ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          const SizedBox(width: Space.x3),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                amount,
-                style: AppText.bodyStrong.copyWith(
-                  fontFeatures: AppText.tabular,
-                  color: e.isVoid ? AppColors.mutedFg : AppColors.fg,
-                  decoration: e.isVoid ? TextDecoration.lineThrough : null,
-                ),
+            Text(
+              sub,
+              style: AppText.caption,
+              maxLines: isLargeText(context) ? 3 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+        trailing: Column(
+          crossAxisAlignment: isLargeText(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
+          children: [
+            Text(
+              amount,
+              style: AppText.bodyStrong.copyWith(
+                fontFeatures: AppText.tabular,
+                color: e.isVoid ? AppColors.mutedFg : AppColors.fg,
+                decoration: e.isVoid ? TextDecoration.lineThrough : null,
               ),
-              if (e.isVoid)
-                Text('Void', style: AppText.caption.copyWith(fontSize: 12)),
-            ],
-          ),
-        ],
+            ),
+            if (e.isVoid)
+              Text('Void', style: AppText.caption.copyWith(fontSize: 12)),
+          ],
+        ),
       ),
     );
   }

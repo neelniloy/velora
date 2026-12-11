@@ -387,28 +387,37 @@ class _Square extends StatelessWidget {
                 ? Border.all(color: c.fg)
                 : null,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '$day',
-                style: AppText.caption.copyWith(
-                  fontSize: 11,
-                  height: 1.1,
-                  color: c.fg,
-                ),
-              ),
-              if (kind.letter.isNotEmpty)
-                Text(
-                  kind.letter,
-                  style: AppText.label.copyWith(
-                    fontSize: 13,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
-                    color: c.fg,
+          // Seven fixed columns: the cell's text grows only to 1.2× and
+          // shrinks to fit rather than spill; the day sheet shows it in full.
+          padding: const EdgeInsets.all(2),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$day',
+                    style: AppText.caption.copyWith(
+                      fontSize: 11,
+                      height: 1.1,
+                      color: c.fg,
+                    ),
                   ),
-                ),
-            ],
+                  if (kind.letter.isNotEmpty)
+                    Text(
+                      kind.letter,
+                      style: AppText.label.copyWith(
+                        fontSize: 13,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600,
+                        color: c.fg,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

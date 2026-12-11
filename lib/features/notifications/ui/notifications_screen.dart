@@ -151,6 +151,10 @@ class _State extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     final anyUnread = _rows.any((r) => r.unread);
+    final markAll = TextButton(
+      onPressed: anyUnread ? _markAll : null,
+      child: const Text('Mark all read'),
+    );
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
@@ -158,10 +162,9 @@ class _State extends ConsumerState<NotificationsScreen> {
           children: [
             SoftHeader(
               title: 'Notifications',
-              trailing: TextButton(
-                onPressed: anyUnread ? _markAll : null,
-                child: const Text('Mark all read'),
-              ),
+              // At large text the title needs the room: the button moves
+              // to the chips row.
+              trailing: isLargeText(context) ? null : markAll,
             ),
             SizedBox(
               height: Sizes.touchTarget,
@@ -190,6 +193,10 @@ class _State extends ConsumerState<NotificationsScreen> {
                       _load(reset: true);
                     },
                   ),
+                  if (isLargeText(context)) ...[
+                    const SizedBox(width: Space.x2),
+                    markAll,
+                  ],
                 ],
               ),
             ),
@@ -288,8 +295,53 @@ class _Row extends StatelessWidget {
   final AppNotification n;
   final VoidCallback onTap;
 
+  TextStyle get _titleStyle => n.unread
+      ? AppText.bodyStrong
+      : AppText.body.copyWith(color: AppColors.text);
+
+  /// Large text: full width, date under the text, unread dot by the title.
+  Widget _large(Widget dot, Widget when) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          if (n.unread) ...[dot, const SizedBox(width: Space.x2)],
+          Expanded(
+            child: Text(
+              n.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: _titleStyle,
+            ),
+          ),
+        ],
+      ),
+      if (n.body.isNotEmpty)
+        Text(
+          n.body,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.caption,
+        ),
+      const SizedBox(height: Space.x1),
+      when,
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final when = Text(
+      fmt.relative(n.createdAt),
+      style: AppText.caption.copyWith(fontSize: 12),
+    );
+    final dot = Container(
+      width: 8,
+      height: 8,
+      decoration: const BoxDecoration(
+        color: AppColors.alert,
+        shape: BoxShape.circle,
+      ),
+    );
     return Semantics(
       button: true,
       label:
@@ -301,62 +353,52 @@ class _Row extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(Space.x4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconCircle(
-                  icon: _iconFor(n.type),
-                  size: 40,
-                  background: n.unread
-                      ? AppColors.secondarySubtle
-                      : AppColors.surface,
-                ),
-                const SizedBox(width: Space.x3),
-                Expanded(
-                  child: Column(
+            child: isLargeText(context)
+                ? _large(dot, when)
+                : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        n.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: n.unread
-                            ? AppText.bodyStrong
-                            : AppText.body.copyWith(color: AppColors.text),
+                      IconCircle(
+                        icon: _iconFor(n.type),
+                        size: 40,
+                        background: n.unread
+                            ? AppColors.secondarySubtle
+                            : AppColors.surface,
                       ),
-                      if (n.body.isNotEmpty)
-                        Text(
-                          n.body,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption,
+                      const SizedBox(width: Space.x3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              n.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _titleStyle,
+                            ),
+                            if (n.body.isNotEmpty)
+                              Text(
+                                n.body,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.caption,
+                              ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(width: Space.x2),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          when,
+                          if (n.unread) ...[
+                            const SizedBox(height: Space.x2),
+                            dot,
+                          ],
+                        ],
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(width: Space.x2),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      fmt.relative(n.createdAt),
-                      style: AppText.caption.copyWith(fontSize: 12),
-                    ),
-                    if (n.unread) ...[
-                      const SizedBox(height: Space.x2),
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: AppColors.alert,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
           ),
         ),
       ),

@@ -316,6 +316,22 @@ class _Check extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppText.bodyStrong),
+        Text(body, style: AppText.caption),
+      ],
+    );
+    final button = FilledButton(
+      onPressed: onFix,
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, Sizes.buttonSm),
+        padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+      ),
+      child: Text(action),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.x2),
       child: SoftCard(
@@ -330,26 +346,8 @@ class _Check extends StatelessWidget {
             ),
             const SizedBox(width: Space.x3),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppText.bodyStrong),
-                  Text(body, style: AppText.caption),
-                ],
-              ),
+              child: ok ? text : AdaptiveTrailing(main: text, trailing: button),
             ),
-            if (!ok) ...[
-              const SizedBox(width: Space.x2),
-              FilledButton(
-                onPressed: onFix,
-                style: FilledButton.styleFrom(
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size(0, Sizes.buttonSm),
-                  padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-                ),
-                child: Text(action),
-              ),
-            ],
           ],
         ),
       ),
