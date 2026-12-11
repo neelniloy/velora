@@ -299,16 +299,7 @@ class _UserCard extends StatelessWidget {
           for (final (label, value) in facts)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.x2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 112,
-                    child: Text(label, style: AppText.caption),
-                  ),
-                  Expanded(child: Text(value, style: AppText.body)),
-                ],
-              ),
+              child: FactRow(label: label, value: value),
             ),
           const SizedBox(height: Space.x2),
           if (!canDecide)

@@ -716,16 +716,7 @@ class LedgerEntrySheet extends ConsumerWidget {
             for (final (label, value) in facts)
               Padding(
                 padding: const EdgeInsets.only(bottom: Space.x2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 110,
-                      child: Text(label, style: AppText.caption),
-                    ),
-                    Expanded(child: Text(value, style: AppText.body)),
-                  ],
-                ),
+                child: FactRow(label: label, value: value, labelWidth: 110),
               ),
             if (e.note != null) ...[
               const SizedBox(height: Space.x2),

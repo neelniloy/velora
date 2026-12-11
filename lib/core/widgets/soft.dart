@@ -286,10 +286,14 @@ class AdaptiveTrailing extends StatelessWidget {
     super.key,
     required this.main,
     required this.trailing,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
   });
 
   final Widget main;
   final Widget trailing;
+
+  /// Alignment when side by side.
+  final CrossAxisAlignment crossAxisAlignment;
 
   @override
   Widget build(BuildContext context) {
@@ -304,10 +308,50 @@ class AdaptiveTrailing extends StatelessWidget {
       );
     }
     return Row(
+      crossAxisAlignment: crossAxisAlignment,
       children: [
         Expanded(child: main),
         const SizedBox(width: Space.x3),
         trailing,
+      ],
+    );
+  }
+}
+
+/// A label and its value: label in a fixed column on the left, or above
+/// the value at large text sizes (the fixed column would leave the value
+/// a narrow strip).
+class FactRow extends StatelessWidget {
+  const FactRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.labelWidth = 112,
+    this.labelStyle,
+    this.valueStyle,
+  });
+
+  final String label;
+  final String value;
+  final double labelWidth;
+  final TextStyle? labelStyle;
+  final TextStyle? valueStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = Text(label, style: labelStyle ?? AppText.caption);
+    final v = Text(value, style: valueStyle ?? AppText.body);
+    if (isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [k, v],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: labelWidth, child: k),
+        Expanded(child: v),
       ],
     );
   }

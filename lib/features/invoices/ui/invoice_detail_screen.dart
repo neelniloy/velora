@@ -406,21 +406,16 @@ class _HeaderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          AdaptiveTrailing(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  outlet,
-                  style: AppText.headline.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+            main: Text(
+              outlet,
+              style: AppText.headline.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(width: Space.x2),
-              pill,
-            ],
+            ),
+            trailing: pill,
           ),
           const SizedBox(height: Space.x3),
           if (hasNumber)
@@ -472,27 +467,15 @@ class _HeaderCard extends StatelessWidget {
           for (final (k, v) in facts)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 112,
-                    child: Text(
-                      k,
-                      style: AppText.caption.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      v,
-                      style: AppText.body.copyWith(
-                        fontFeatures: AppText.tabular,
-                      ),
-                    ),
-                  ),
-                ],
+              child: FactRow(
+                label: k,
+                value: v,
+                labelStyle: AppText.caption.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+                valueStyle: AppText.body.copyWith(
+                  fontFeatures: AppText.tabular,
+                ),
               ),
             ),
         ],
@@ -533,31 +516,26 @@ class _LinesCard extends StatelessWidget {
             if (i > 0) const Divider(height: 1, color: AppColors.hairline),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.x3),
-              child: Row(
+              child: AdaptiveTrailing(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(it.name, style: AppText.bodyStrong),
-                        Text(
-                          '${fmt.number(it.qty)}${it.unit == null ? '' : ' ${it.unit}'} × ${fmt.money(it.unitPrice)}',
-                          style: AppText.caption.copyWith(
-                            fontFeatures: AppText.tabular,
-                          ),
-                        ),
-                      ],
+                main: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(it.name, style: AppText.bodyStrong),
+                    Text(
+                      '${fmt.number(it.qty)}${it.unit == null ? '' : ' ${it.unit}'} × ${fmt.money(it.unitPrice)}',
+                      style: AppText.caption.copyWith(
+                        fontFeatures: AppText.tabular,
+                      ),
                     ),
+                  ],
+                ),
+                trailing: Text(
+                  fmt.money(it.lineTotal),
+                  style: AppText.bodyStrong.copyWith(
+                    fontFeatures: AppText.tabular,
                   ),
-                  const SizedBox(width: Space.x3),
-                  Text(
-                    fmt.money(it.lineTotal),
-                    style: AppText.bodyStrong.copyWith(
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],

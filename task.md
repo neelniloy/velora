@@ -38,7 +38,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Outlets: names and owners wrap, icon dropped; outlet detail: Call / Open Map stacked, latest invoices stacked
   - [x] Attendance: calendar cells capped at 1.2× and fitted (was overflowing by 4 px on today's cell); day sheet; check-out confirm
   - [x] More: Targets, Primary Sales / Collections (entry rows stacked), Payslips + detail, Announcements (footer wraps), Field tracking (Allow buttons under the text), Notifications (Mark all read moves to the chips row; rows full width), Sync status (empty)
-  - [ ] New Invoice, Add outlet, Sync status with rows, Profile / password / 2FA, sign-in screens, manager screens; camera screen with tonight's check-out
+  - [x] New Invoice (airplane mode, nothing sent): summary bar grows with the text (was overflowing 2 px and cutting the summary), selected product puts the stepper under its name, outlet card and picker names wrap; Review sheet; unsent invoice detail (shared `FactRow`: label above value); Sync status row (was an 8-letter column beside the pill); Add outlet form; the test invoice was deleted on the phone
+  - [ ] Profile / password / 2FA, sign-in screens, manager screens; camera screen with tonight's check-out
+  - [ ] Add outlet: Back drops typed details without asking
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)

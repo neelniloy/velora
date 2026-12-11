@@ -250,37 +250,41 @@ class _EntryCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              IconCircle(
-                icon: isInvoice
-                    ? AppIcons.invoices
-                    : isMark
-                    ? AppIcons.attendance
-                    : AppIcons.outlets,
-                size: 40,
-              ),
-              const SizedBox(width: Space.x3),
+              if (!isLargeText(context)) ...[
+                IconCircle(
+                  icon: isInvoice
+                      ? AppIcons.invoices
+                      : isMark
+                      ? AppIcons.attendance
+                      : AppIcons.outlets,
+                  size: 40,
+                ),
+                const SizedBox(width: Space.x3),
+              ],
               Expanded(
-                child: Column(
+                child: AdaptiveTrailing(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppText.bodyStrong,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      details,
-                      style: AppText.caption.copyWith(
-                        fontFeatures: AppText.tabular,
+                  main: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppText.bodyStrong,
+                        maxLines: isLargeText(context) ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Text(when, style: AppText.caption.copyWith(fontSize: 12)),
-                  ],
+                      Text(
+                        details,
+                        style: AppText.caption.copyWith(
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
+                      Text(when, style: AppText.caption.copyWith(fontSize: 12)),
+                    ],
+                  ),
+                  trailing: pill,
                 ),
               ),
-              const SizedBox(width: Space.x2),
-              pill,
             ],
           ),
           if (failed && e.lastErrorMessage != null) ...[
@@ -312,30 +316,25 @@ class _EntryCard extends StatelessWidget {
             ),
           if (failed) ...[
             const SizedBox(height: Space.x3),
-            Row(
+            AdaptiveRow(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => onDelete?.call(what),
-                    style: OutlinedButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      foregroundColor: AppColors.danger,
-                      side: const BorderSide(color: AppColors.borderStrong),
-                      minimumSize: const Size(0, 48),
-                    ),
-                    child: const Text('Delete'),
+                OutlinedButton(
+                  onPressed: () => onDelete?.call(what),
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.borderStrong),
+                    minimumSize: const Size(0, 48),
                   ),
+                  child: const Text('Delete'),
                 ),
-                const SizedBox(width: Space.x3),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: onRetry,
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(0, 48),
-                    ),
-                    child: const Text('Try again'),
+                FilledButton(
+                  onPressed: onRetry,
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, 48),
                   ),
+                  child: const Text('Try again'),
                 ),
               ],
             ),

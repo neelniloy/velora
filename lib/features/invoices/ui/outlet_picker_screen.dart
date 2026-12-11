@@ -171,22 +171,24 @@ class _OutletTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const IconCircle(icon: AppIcons.outlets, size: 40),
-          const SizedBox(width: Space.x3),
+          if (!isLargeText(context)) ...[
+            const IconCircle(icon: AppIcons.outlets, size: 40),
+            const SizedBox(width: Space.x3),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   o.name,
-                  maxLines: 1,
+                  maxLines: isLargeText(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.bodyStrong,
                 ),
                 if (sub.isNotEmpty)
                   Text(
                     sub,
-                    maxLines: 1,
+                    maxLines: isLargeText(context) ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.caption,
                   ),

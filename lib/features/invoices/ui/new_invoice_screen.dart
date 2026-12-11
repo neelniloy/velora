@@ -393,19 +393,23 @@ class _OutletCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.x4),
       child: Row(
         children: [
-          IconCircle(
-            icon: AppIcons.outlets,
-            color: o == null ? AppColors.fg : AppColors.primary,
-            background: o == null ? AppColors.surface : AppColors.primarySubtle,
-          ),
-          const SizedBox(width: Space.x3),
+          if (!isLargeText(context)) ...[
+            IconCircle(
+              icon: AppIcons.outlets,
+              color: o == null ? AppColors.fg : AppColors.primary,
+              background: o == null
+                  ? AppColors.surface
+                  : AppColors.primarySubtle,
+            ),
+            const SizedBox(width: Space.x3),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   o?.name ?? 'Choose outlet',
-                  maxLines: 1,
+                  maxLines: isLargeText(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.cardTitle.copyWith(
                     fontWeight: FontWeight.w600,
@@ -414,7 +418,7 @@ class _OutletCard extends StatelessWidget {
                 if (sub.isNotEmpty)
                   Text(
                     sub,
-                    maxLines: 1,
+                    maxLines: isLargeText(context) ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.caption,
                   ),
@@ -422,10 +426,13 @@ class _OutletCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Space.x2),
-          Text(
-            o == null ? '' : 'Change',
-            style: AppText.label.copyWith(color: AppColors.primary),
-          ),
+          // At large text the chevron alone says "tap to change"; the
+          // outlet name needs the width (the label is still read out).
+          if (!isLargeText(context))
+            Text(
+              o == null ? '' : 'Change',
+              style: AppText.label.copyWith(color: AppColors.primary),
+            ),
           const Icon(
             AppIcons.chevronRight,
             size: Sizes.icon,
@@ -452,6 +459,7 @@ class _ProductRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = product;
     final selected = qty > 0;
+    final stacked = selected && isLargeText(context);
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -471,15 +479,21 @@ class _ProductRow extends StatelessWidget {
         Space.x2,
         Space.x3,
       ),
-      child: Row(
+      child: Flex(
+        // Large text with the stepper showing: stepper under the name.
+        direction: stacked ? Axis.vertical : Axis.horizontal,
+        crossAxisAlignment: stacked
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.center,
         children: [
-          Expanded(
+          _Grow(
+            grow: !stacked,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   p.name,
-                  maxLines: 2,
+                  maxLines: isLargeText(context) ? 3 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.bodyStrong.copyWith(
                     fontSize: 14,
@@ -514,7 +528,7 @@ class _ProductRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: Space.x2),
+          const SizedBox(width: Space.x2, height: Space.x2),
           Semantics(
             container: true,
             child: _QtyControl(name: p.name, qty: qty, onChanged: onChanged),
@@ -676,7 +690,8 @@ class _SummaryBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.x4),
         child: Container(
-          height: 72,
+          // Grows with the text at large sizes instead of clipping it.
+          constraints: const BoxConstraints(minHeight: 72),
           padding: const EdgeInsets.fromLTRB(
             Space.x5,
             Space.x2,
@@ -696,12 +711,12 @@ class _SummaryBar extends StatelessWidget {
                       '${lines.length} products, ${fmt.number(units)} units. Estimated total ${fmt.money(total)}',
                   excludeSemantics: true,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         '${lines.length} ${lines.length == 1 ? 'product' : 'products'} · ${fmt.number(units)} units · Estimated',
-                        maxLines: 1,
+                        maxLines: isLargeText(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.caption.copyWith(
                           fontSize: 12,
@@ -773,4 +788,16 @@ class _Empty extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Expanded in a row; full width (for the text to wrap) when stacked.
+class _Grow extends StatelessWidget {
+  const _Grow({required this.grow, required this.child});
+  final bool grow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => grow
+      ? Expanded(child: child)
+      : SizedBox(width: double.infinity, child: child);
 }

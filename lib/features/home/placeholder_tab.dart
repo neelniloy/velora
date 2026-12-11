@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/widgets/soft.dart';
 import '../auth/session_controller.dart';
 
 /// Stand-in for a tab that isn't built yet. Home shows who is signed in, so
@@ -129,20 +130,14 @@ class _InfoCard extends StatelessWidget {
             for (final (k, v) in rows)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: Space.x1),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 110,
-                      child: Text(
-                        k,
-                        style: AppText.body.copyWith(
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
-                    Expanded(child: Text(v, style: AppText.bodyStrong)),
-                  ],
+                child: FactRow(
+                  label: k,
+                  value: v,
+                  labelWidth: 110,
+                  labelStyle: AppText.body.copyWith(
+                    color: AppColors.textTertiary,
+                  ),
+                  valueStyle: AppText.bodyStrong,
                 ),
               ),
           ],

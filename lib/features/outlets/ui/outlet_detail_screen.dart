@@ -140,27 +140,16 @@ class _Body extends ConsumerWidget {
                 ])
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 104,
-                          child: Text(
-                            k,
-                            style: AppText.caption.copyWith(
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            v,
-                            style: AppText.body.copyWith(
-                              fontFeatures: AppText.tabular,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: FactRow(
+                      label: k,
+                      value: v,
+                      labelWidth: 104,
+                      labelStyle: AppText.caption.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                      valueStyle: AppText.body.copyWith(
+                        fontFeatures: AppText.tabular,
+                      ),
                     ),
                   ),
                 if (hasPhone || located) ...[
