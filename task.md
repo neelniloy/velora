@@ -25,6 +25,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Tests: 29 passing (122 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
+- [ ] More → Profile and More → Two-factor are placeholders ("coming next"): build or hide before launch
+- [x] A new sign-in starts on the Home tab (it kept the last user's tab)
 - [x] Phone number checked on the phone before sending: digits only, at most 11, `01[3-9]` + 8 digits; a pasted `+880…` becomes `01…` (same rule for Add outlet, `lib/core/format/phone.dart`, tests)
 
 ## 2. Design system (from the reference UI)
@@ -39,7 +41,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Attendance: calendar cells capped at 1.2× and fitted (was overflowing by 4 px on today's cell); day sheet; check-out confirm
   - [x] More: Targets, Primary Sales / Collections (entry rows stacked), Payslips + detail, Announcements (footer wraps), Field tracking (Allow buttons under the text), Notifications (Mark all read moves to the chips row; rows full width), Sync status (empty)
   - [x] New Invoice (airplane mode, nothing sent): summary bar grows with the text (was overflowing 2 px and cutting the summary), selected product puts the stepper under its name, outlet card and picker names wrap; Review sheet; unsent invoice detail (shared `FactRow`: label above value); Sync status row (was an 8-letter column beside the pill); Add outlet form; the test invoice was deleted on the phone
-  - [ ] Profile / password / 2FA, sign-in screens, manager screens; camera screen with tonight's check-out
+  - [x] Change Password (rule text ran 73 px off screen; back arrow added), sign-in with the phone error
+  - [x] Manager (Rakibul): Management Home (Today tiles, month cards stacked; ranking and product rows: names were cut to "Oporajita Arg…"), Reports (metric switch broke words; rows), Field Activity list and alert detail (OpenStreetMap credit overflowed 143 px: own wrapping credit now)
+  - [ ] Approvals and New announcement (Farhana); camera screen with tonight's check-out
   - [ ] Add outlet: Back drops typed details without asking
 
 ## 3. SO screens

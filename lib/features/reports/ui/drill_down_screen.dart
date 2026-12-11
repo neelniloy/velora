@@ -204,7 +204,15 @@ class _MetricSwitch extends StatelessWidget {
         child: SegmentedButton<Metric>(
           segments: [
             for (final m in Metric.values)
-              ButtonSegment(value: m, label: Text(m.label)),
+              ButtonSegment(
+                value: m,
+                // Three fixed segments: at large text a label shrinks to
+                // fit whole rather than break mid-word.
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(m.label, maxLines: 1, softWrap: false),
+                ),
+              ),
           ],
           selected: {value},
           showSelectedIcon: false,
@@ -217,6 +225,9 @@ class _MetricSwitch extends StatelessWidget {
             side: const BorderSide(color: AppColors.hairline),
             minimumSize: const Size(0, Sizes.touchTarget),
             textStyle: AppText.label,
+            padding: isLargeText(context)
+                ? const EdgeInsets.symmetric(horizontal: Space.x2)
+                : null,
           ),
         ),
       ),
@@ -474,38 +485,33 @@ class _TotalCard extends StatelessWidget {
       padding: const EdgeInsets.all(Space.x4),
       semanticLabel:
           'Total ${fmt.money(amount)}, $count ${count == 1 ? noun : plural}',
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Total', style: AppText.caption),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    fmt.money(amount),
-                    style: AppText.figureM.copyWith(fontSize: 24),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (loading)
-            const SizedBox.square(
-              dimension: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primary,
+      child: AdaptiveTrailing(
+        main: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Total', style: AppText.caption),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                fmt.money(amount),
+                style: AppText.figureM.copyWith(fontSize: 24),
               ),
-            )
-          else
-            StatusPill(
-              label: '${fmt.number(count)} ${count == 1 ? noun : plural}',
-              tone: StatusTone.neutral,
             ),
-        ],
+          ],
+        ),
+        trailing: loading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              )
+            : StatusPill(
+                label: '${fmt.number(count)} ${count == 1 ? noun : plural}',
+                tone: StatusTone.neutral,
+              ),
       ),
     );
   }
@@ -547,29 +553,24 @@ class _RowTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.bodyStrong.copyWith(
-                              color: row.name == null
-                                  ? AppColors.textSecondary
-                                  : AppColors.fg,
-                            ),
-                          ),
+                    AdaptiveTrailing(
+                      main: Text(
+                        name,
+                        maxLines: isLargeText(context) ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodyStrong.copyWith(
+                          color: row.name == null
+                              ? AppColors.textSecondary
+                              : AppColors.fg,
                         ),
-                        const SizedBox(width: Space.x2),
-                        Text(
-                          fmt.money(row.amount),
-                          style: AppText.label.copyWith(
-                            color: AppColors.fg,
-                            fontFeatures: AppText.tabular,
-                          ),
+                      ),
+                      trailing: Text(
+                        fmt.money(row.amount),
+                        style: AppText.label.copyWith(
+                          color: AppColors.fg,
+                          fontFeatures: AppText.tabular,
                         ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: Space.x2),
                     Row(

@@ -140,29 +140,35 @@ class _Body extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    IconCircle(
-                      icon: alertIcon(a.type),
-                      color: a.open ? AppColors.danger : AppColors.textTertiary,
-                      background: a.open
-                          ? AppColors.dangerTint
-                          : AppColors.panel,
-                    ),
-                    const SizedBox(width: Space.x3),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(a.so.name, style: AppText.headline),
-                          Text(
-                            [a.typeLabel, ?a.zoneName].join(' · '),
-                            style: AppText.caption,
-                          ),
-                        ],
+                    if (!isLargeText(context)) ...[
+                      IconCircle(
+                        icon: alertIcon(a.type),
+                        color: a.open
+                            ? AppColors.danger
+                            : AppColors.textTertiary,
+                        background: a.open
+                            ? AppColors.dangerTint
+                            : AppColors.panel,
                       ),
-                    ),
-                    StatusPill(
-                      label: a.open ? 'Open' : 'Resolved',
-                      tone: a.open ? StatusTone.danger : StatusTone.success,
+                      const SizedBox(width: Space.x3),
+                    ],
+                    Expanded(
+                      child: AdaptiveTrailing(
+                        main: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(a.so.name, style: AppText.headline),
+                            Text(
+                              [a.typeLabel, ?a.zoneName].join(' · '),
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
+                        trailing: StatusPill(
+                          label: a.open ? 'Open' : 'Resolved',
+                          tone: a.open ? StatusTone.danger : StatusTone.success,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -386,8 +392,27 @@ class _MapCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SimpleAttributionWidget(
-                    source: Text('OpenStreetMap contributors'),
+                  // The credit OpenStreetMap requires. Our own, not
+                  // SimpleAttributionWidget: its one-line row overflowed at
+                  // large text sizes; this one wraps.
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      margin: const EdgeInsets.only(left: Space.x8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      color: Colors.white.withValues(alpha: 0.85),
+                      child: Text(
+                        '© OpenStreetMap contributors',
+                        textAlign: TextAlign.right,
+                        style: AppText.caption.copyWith(
+                          fontSize: 11,
+                          color: AppColors.fg,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -398,23 +423,21 @@ class _MapCard extends StatelessWidget {
               horizontal: Space.x2,
               vertical: Space.x1,
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: Space.x2),
-                Expanded(
-                  child: Text(
-                    '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
-                    style: AppText.caption.copyWith(
-                      fontFeatures: AppText.tabular,
-                    ),
+            child: AdaptiveTrailing(
+              main: Padding(
+                padding: const EdgeInsets.only(left: Space.x2),
+                child: Text(
+                  '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+                  style: AppText.caption.copyWith(
+                    fontFeatures: AppText.tabular,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: onOpenMaps,
-                  icon: const Icon(AppIcons.arrowUpRight, size: Sizes.iconSm),
-                  label: const Text('Open in Google Maps'),
-                ),
-              ],
+              ),
+              trailing: TextButton.icon(
+                onPressed: onOpenMaps,
+                icon: const Icon(AppIcons.arrowUpRight, size: Sizes.iconSm),
+                label: const Text('Open in Google Maps'),
+              ),
             ),
           ),
         ],

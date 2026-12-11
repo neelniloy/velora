@@ -303,57 +303,65 @@ class AlertRow extends StatelessWidget {
           '${a.open && a.currentLevel > 0 ? ', escalated to level ${a.currentLevel}' : ''}',
       child: Row(
         children: [
-          IconCircle(
-            icon: alertIcon(a.type),
-            color: a.open ? AppColors.danger : AppColors.textTertiary,
-            background: a.open ? AppColors.dangerTint : AppColors.panel,
-          ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  a.so.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.bodyStrong,
-                ),
-                Text(
-                  [a.typeLabel, ?a.zoneName].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                Text(
-                  '$when · ${a.open ? 'for' : 'lasted'} $lasted',
-                  style: AppText.caption.copyWith(fontSize: 12),
-                ),
-              ],
+          if (!isLargeText(context)) ...[
+            IconCircle(
+              icon: alertIcon(a.type),
+              color: a.open ? AppColors.danger : AppColors.textTertiary,
+              background: a.open ? AppColors.dangerTint : AppColors.panel,
             ),
-          ),
-          const SizedBox(width: Space.x2),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              StatusPill(
-                label: a.open ? 'Open' : 'Resolved',
-                tone: a.open ? StatusTone.danger : StatusTone.success,
-              ),
-              if (a.open && a.currentLevel > 0) ...[
-                const SizedBox(height: Space.x1),
-                Text(
-                  'Level ${a.currentLevel}',
-                  style: AppText.caption.copyWith(
-                    fontSize: 12,
-                    color: AppColors.danger,
-                    fontWeight: FontWeight.w600,
+            const SizedBox(width: Space.x3),
+          ],
+          Expanded(
+            child: AdaptiveTrailing(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              main: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.so.name,
+                    maxLines: isLargeText(context) ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyStrong,
                   ),
-                ),
-              ],
-            ],
+                  Text(
+                    [a.typeLabel, ?a.zoneName].join(' · '),
+                    maxLines: isLargeText(context) ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    '$when · ${a.open ? 'for' : 'lasted'} $lasted',
+                    style: AppText.caption.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
+              trailing: Wrap(
+                spacing: Space.x2,
+                crossAxisAlignment: isLargeText(context)
+                    ? WrapCrossAlignment.center
+                    : WrapCrossAlignment.end,
+                direction: isLargeText(context)
+                    ? Axis.horizontal
+                    : Axis.vertical,
+                children: [
+                  StatusPill(
+                    label: a.open ? 'Open' : 'Resolved',
+                    tone: a.open ? StatusTone.danger : StatusTone.success,
+                  ),
+                  if (a.open && a.currentLevel > 0)
+                    Text(
+                      'Level ${a.currentLevel}',
+                      style: AppText.caption.copyWith(
+                        fontSize: 12,
+                        color: AppColors.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
