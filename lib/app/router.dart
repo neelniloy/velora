@@ -9,6 +9,7 @@ import '../features/auth/ui/splash_screen.dart';
 import '../features/auth/ui/two_factor_code_screen.dart';
 import '../features/auth/ui/two_factor_setup_screen.dart';
 import '../features/home/home_shell.dart';
+import '../features/invoices/ui/invoice_detail_screen.dart';
 import '../features/invoices/ui/new_invoice_screen.dart';
 import '../features/invoices/ui/outbox_screen.dart';
 
@@ -22,6 +23,7 @@ abstract final class Routes {
   static const changePassword = '/change-password';
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
+  static String invoice(String id) => '/invoices/$id';
 }
 
 /// The sign-in gate (README "App structure"): where the session says the
@@ -84,6 +86,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.newInvoice,
         builder: (_, _) => const NewInvoiceScreen(),
+      ),
+      // After /invoices/new, so "new" isn't taken for an id.
+      GoRoute(
+        path: '/invoices/:id',
+        builder: (_, state) =>
+            InvoiceDetailScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
     ],

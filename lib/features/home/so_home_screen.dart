@@ -13,6 +13,9 @@ import '../../core/theme/app_text.dart';
 import '../../core/widgets/soft.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../invoices/data/invoice_models.dart';
+import '../invoices/data/invoice_repository.dart';
+import 'home_tab.dart';
 import 'so_dashboard.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
@@ -82,7 +85,7 @@ class SoHomeScreen extends ConsumerWidget {
           _StatusChips(offline: offline, result: dash.value),
           const SizedBox(height: Space.x5),
           ...switch (dash) {
-            AsyncData(:final value) => _body(context, me, value),
+            AsyncData(:final value) => _body(context, ref, me, value),
             AsyncError(:final error) => [
               _DistributorCard(me: me, result: null),
               const SizedBox(height: Space.x4),
@@ -106,8 +109,22 @@ class SoHomeScreen extends ConsumerWidget {
     );
   }
 
-  List<Widget> _body(BuildContext context, Me me, SoDashboardResult r) {
+  List<Widget> _body(
+    BuildContext context,
+    WidgetRef ref,
+    Me me,
+    SoDashboardResult r,
+  ) {
     final d = r.data;
+    // Today's invoices on the Invoices tab, when the user has it.
+    void today() {
+      if (!me.can('invoices.view')) return;
+      ref
+          .read(invoiceFilterProvider.notifier)
+          .set(const InvoiceFilter(preset: DatePreset.today));
+      ref.read(homeTabProvider.notifier).select('invoices');
+    }
+
     return [
       _DistributorCard(me: me, result: r),
       if (d.openAlerts > 0) ...[
@@ -116,8 +133,8 @@ class SoHomeScreen extends ConsumerWidget {
       ],
       SectionHeader(
         title: "Today's overview",
-        action: 'See all',
-        onAction: () => _comingNext(context, 'Invoices'),
+        action: me.can('invoices.view') ? 'See all' : null,
+        onAction: today,
       ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +145,7 @@ class SoHomeScreen extends ConsumerWidget {
               value: fmt.number(d.todayCount),
               label: d.todayCount == 1 ? 'Invoice' : 'Invoices',
               footer: fmt.date(d.todayDate),
-              onTap: () => _comingNext(context, 'Invoices'),
+              onTap: today,
             ),
           ),
           const SizedBox(width: Space.x3),
@@ -138,7 +155,7 @@ class SoHomeScreen extends ConsumerWidget {
               value: fmt.moneyCompact(d.todayValue),
               label: 'Sales value',
               footer: fmt.money(d.todayValue),
-              onTap: () => _comingNext(context, 'Invoices'),
+              onTap: today,
             ),
           ),
         ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../app/router.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
@@ -117,12 +120,13 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     final dist = session.me.distributors.firstWhere(
       (d) => d.id == _distributorId,
     );
+    String? savedId;
     final saved = await showReviewOrderSheet(
       context,
       distributorName: dist.name,
       outlet: outlet,
       lines: lines,
-      onSave: (note) => ref
+      onSave: (note) async => savedId = await ref
           .read(orderRepositoryProvider)
           .saveInvoice(
             userId: session.me.id,
@@ -135,7 +139,12 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     );
     if (saved == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop(true);
+      // Design guide §13.5: after saving, the invoice's detail.
+      if (savedId != null) {
+        context.pushReplacement(Routes.invoice(savedId!));
+      } else {
+        Navigator.of(context).pop(true);
+      }
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(

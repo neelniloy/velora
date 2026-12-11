@@ -7,6 +7,8 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../invoices/ui/invoices_screen.dart';
+import 'home_tab.dart';
 import 'more_screen.dart';
 import 'placeholder_tab.dart';
 import 'so_home_screen.dart';
@@ -38,7 +40,7 @@ List<_Tab> _tabsFor(Me me) {
     'invoices',
     'Invoices',
     AppIcons.invoices,
-    (_) => const PlaceholderTab(title: 'Invoices'),
+    (_) => const InvoicesScreen(),
     permission: 'invoices.view',
   );
   final outlets = _Tab(
@@ -90,8 +92,6 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell>
     with WidgetsBindingObserver {
-  String _current = 'home';
-
   @override
   void initState() {
     super.initState();
@@ -129,7 +129,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final session = ref.watch(sessionProvider);
     if (session is! SignedIn) return const SizedBox.shrink();
     final tabs = _tabsFor(session.me);
-    var index = tabs.indexWhere((t) => t.id == _current);
+    final current = ref.watch(homeTabProvider);
+    var index = tabs.indexWhere((t) => t.id == current);
     if (index < 0) index = 0; // the tab's permission was removed
 
     return Scaffold(
@@ -140,7 +141,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ),
       bottomNavigationBar: FloatingNavBar(
         selectedIndex: index,
-        onSelected: (i) => setState(() => _current = tabs[i].id),
+        onSelected: (i) =>
+            ref.read(homeTabProvider.notifier).select(tabs[i].id),
         items: [
           for (final t in tabs) FloatingNavItem(icon: t.icon, label: t.label),
         ],
