@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (75 in the app now)
+- [x] Tests: 29 passing (84 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -33,7 +33,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)
-- [ ] SO Home: tracking chip (after field tracking) (every button is wired now)
+- [x] SO Home: tracking chip (Tracking on / GPS off / Tracking from HH:mm / Tracking off; hidden on days off and after check-out)
 - [x] Offline catalog and outlets: local tables, delta sync with `serverTime`, refreshed on start, foreground, network return and every 30 min
 - [x] New Invoice: distributor picker, outlet search, categories, quantity steppers (tap the number to type), estimated total, review sheet with note; works in airplane mode (checked on the phone)
 - [x] Add outlet offline, with a GPS fix (checked on the phone, ±15 m)
@@ -64,10 +64,16 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Payslips (read only, More → Payslips): months with net pay and Paid / Partly paid / Unpaid; detail with net pay, paid and due, earnings and gross, deductions in red incl. absence (days × day rate), payments, office note; works offline from the last load (checked on the phone: Nov 2026 ৳ 28,000.00 − ৳ 700.00 − ৳ 1,076.92 = ৳ 26,223.08)
 
 ## 4. Field tracking (overdue since 09/12)
-- [ ] Background location pings on the phone, screen locked
-- [ ] Full-screen alarm and respond flow
-- [ ] Battery-killer onboarding per brand
-- [ ] `X-Network-Carrier` header
+- [x] Background service (Android foreground service, type location): starts at check-in in work hours, stops at check-out / end of hours / sign-out / tracking disabled; pings buffered in SQLite and sent in batches of 500 every 2 min and on network return; own DB connection and API client, token shared with the app without reusing a refresh token (test); restarts after reboot or app update
+- [ ] Background pings checked on the phone with the screen locked and the app swiped away: needs a work day (Friday is not in `workDays`, so not tried on 11/12)
+- [x] Inactivity on the phone (BR-7.2): no move beyond `radiusM` for `inactivityMinutes` and no app use → alert raised on the server, alarm rings 1 min, pauses 2 min, until answered (tests)
+- [x] Full-screen alarm: alarm sound, insistent, over the lock screen, I'm working / Acknowledge in the app and in the notification (checked on the phone with the test alarm; locked, in the background and in the app)
+- [ ] Real alarm end to end (server alert + SO response): needs a work day and 20 minutes standing still
+- [x] Field tracking screen (More → Field tracking): needed / recommended checks with fixes, brand tips (Samsung, Xiaomi, OPPO/realme/OnePlus, vivo, Huawei), Test the alarm (sends nothing)
+- [x] `X-Network-Carrier` header on every request (value not checked on the phone)
+- [ ] iOS: background tracking not built for real (the plugin only wakes ~30 s every 15 min there); untested
+- [ ] Push parts (zone exit, manager buzzer, `tracking_config_changed`): wait for the Firebase files
+- [ ] Pings and alerts waiting to send are not shown on Sync status; battery level not sent with pings
 
 ## 5. Manager and admin screens
 - [ ] Management Home (KPIs, field card, approvals)

@@ -18,6 +18,11 @@ import '../invoices/data/invoice_models.dart';
 import '../invoices/data/invoice_repository.dart';
 import 'home_tab.dart';
 import 'so_dashboard.dart';
+import '../attendance/data/attendance_models.dart' show NextMark;
+import '../attendance/data/attendance_repository.dart'
+    show todayAttendanceProvider;
+import '../tracking/data/tracking_rules.dart';
+import '../tracking/tracking_controller.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
 /// greeting, status chips, distributor card with the New Invoice action,
@@ -344,7 +349,59 @@ class _StatusChips extends ConsumerWidget {
             tone: StatusTone.neutral,
             icon: AppIcons.offline,
           ),
+        ?_trackingChip(context, ref),
       ],
+    );
+  }
+
+  /// Field tracking at a glance (overview §5.1 "tracking status chip").
+  /// Shown from check-in; tapping opens the tracking screen.
+  Widget? _trackingChip(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    if (session is! SignedIn || !session.me.tracking.enabled) return null;
+    final today = ref.watch(todayAttendanceProvider).value;
+    if (today == null || today.next != NextMark.checkOut) return null;
+    final t = ref.watch(trackingProvider);
+    final phase = workPhase(session.me.tracking, DateTime.now());
+    if (phase == WorkPhase.after || phase == WorkPhase.dayOff) return null;
+
+    final StatusPill pill;
+    if (!t.running) {
+      pill = const StatusPill(
+        label: 'Tracking off',
+        tone: StatusTone.danger,
+        icon: AppIcons.gpsOff,
+      );
+    } else if (!t.gpsOn) {
+      pill = const StatusPill(
+        label: 'GPS off',
+        tone: StatusTone.danger,
+        icon: AppIcons.gpsOff,
+      );
+    } else if (phase == WorkPhase.before) {
+      pill = StatusPill(
+        label: 'Tracking from ${session.me.tracking.workStart}',
+        tone: StatusTone.neutral,
+        icon: AppIcons.field,
+      );
+    } else {
+      pill = const StatusPill(
+        label: 'Tracking on',
+        tone: StatusTone.success,
+        icon: AppIcons.field,
+      );
+    }
+    return Semantics(
+      button: true,
+      hint: 'Opens field tracking',
+      child: InkWell(
+        onTap: () => context.push(Routes.tracking),
+        borderRadius: BorderRadius.circular(Radii.pill),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: pill,
+        ),
+      ),
     );
   }
 }

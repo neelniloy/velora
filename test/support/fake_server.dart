@@ -17,6 +17,9 @@ class FakeServer implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     calls.add(o);
+    // Read the body as a real connection does, so a multipart file is
+    // closed (on Windows an open file can't be deleted).
+    if (requestStream != null) await requestStream.drain<void>();
     await Future<void>.delayed(const Duration(milliseconds: 5));
     final (status, body) = handler(o);
     return ResponseBody.fromString(

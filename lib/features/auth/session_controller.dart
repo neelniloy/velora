@@ -77,7 +77,21 @@ class SessionController extends Notifier<SessionState> {
       state = const SignedOut();
       return;
     }
-    if (await api.refresh()) return; // onRefreshed set the state
+    if (await api.refresh()) {
+      // onRefreshed set the state, unless the tracking service had just
+      // refreshed and its token was used: then read the profile.
+      if (state is SessionRestoring) {
+        // (reloadMe would do nothing here: it only runs once signed in.)
+        try {
+          _setMe(await _auth.me());
+          return;
+        } catch (_) {
+          // Fall through to the cached profile.
+        }
+      } else {
+        return;
+      }
+    }
     if (state is SignedOut) return; // refresh rejected → session ended
 
     final cached = await store.readCachedMe();

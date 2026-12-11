@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../storage/secure_store.dart';
@@ -24,9 +25,7 @@ abstract final class DeviceHeaderNames {
   static const timeZone = 'X-Timezone'; // IANA, e.g. Asia/Dhaka
   static const screen = 'X-Screen'; // 1080x2400
 
-  // `X-Network-Carrier` (e.g. Grameenphone) isn't sent yet: reading the
-  // operator name needs a native call. It's optional; add it with the
-  // tracking work, which needs native Android code anyway.
+  static const networkCarrier = 'X-Network-Carrier'; // Grameenphone
 }
 
 class DeviceHeaders {
@@ -61,8 +60,19 @@ class DeviceHeaders {
       model = 'unknown';
       maker = 'unknown';
     }
-    // Physical pixels, as in the docs' example (1080x2400).
-    final size = PlatformDispatcher.instance.views.first.physicalSize;
+    // Physical pixels, as in the docs' example (1080x2400). The tracking
+    // service runs without a screen.
+    final views = PlatformDispatcher.instance.views;
+    final size = views.isEmpty ? null : views.first.physicalSize;
+    String? carrier;
+    try {
+      // Android only (MainActivity); absent in the tracking service.
+      carrier = await const MethodChannel(
+        'velora/device',
+      ).invokeMethod<String>('carrier');
+    } catch (_) {
+      carrier = null;
+    }
 
     _static = {
       DeviceHeaderNames.appVersion: pkg.version,
@@ -72,7 +82,10 @@ class DeviceHeaders {
       DeviceHeaderNames.deviceId: await _store.installId(),
       DeviceHeaderNames.deviceModel: model,
       DeviceHeaderNames.deviceManufacturer: maker,
-      DeviceHeaderNames.screen: '${size.width.round()}x${size.height.round()}',
+      DeviceHeaderNames.screen: ?(size == null
+          ? null
+          : '${size.width.round()}x${size.height.round()}'),
+      DeviceHeaderNames.networkCarrier: ?carrier,
     };
     await refreshTimeZone();
 

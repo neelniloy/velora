@@ -164,4 +164,37 @@ void main() {
     expect(h['X-Request-Id'], isA<String>());
     expect(h[DeviceHeaderNames.networkType], isNotNull);
   });
+
+  test(
+    'two clients on one session (app + tracking service) never reuse a refresh token',
+    () async {
+      var issued = 1;
+      final used = <String>[];
+      final server = FakeServer((o) {
+        if (o.path == '/auth/refresh') {
+          final rt = (o.data as Map)['refreshToken'] as String;
+          if (used.contains(rt)) return (401, _err('UNAUTHENTICATED'));
+          used.add(rt);
+          issued++;
+          return (200, _tokens('at-$issued', 'rt-$issued'));
+        }
+        // at-1 has expired; anything issued since is good.
+        final auth = o.headers['Authorization'] as String?;
+        return auth != null && auth != 'Bearer at-1'
+            ? (200, {'data': 1})
+            : (401, _err('TOKEN_EXPIRED'));
+      });
+      final app = client(server);
+      final service = client(server);
+      await app.setTokens(const TokenPair('at-1', null));
+      await service.adoptStoredAccessToken();
+
+      // Both find the token expired at the same moment.
+      await Future.wait([app.get<int>('/a'), service.get<int>('/b')]);
+
+      expect(server.count('/auth/refresh'), 1); // one rotated, one adopted
+      expect(used.toSet().length, used.length);
+      expect(await store.readRefreshToken(), 'rt-2');
+    },
+  );
 }

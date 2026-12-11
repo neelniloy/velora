@@ -4,6 +4,17 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>For your check-in selfie.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>During work hours, from check-in to check-out, Velora records your route so your manager can see field activity, and rings if you stay in one place too long.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pravera.flutter_foreground_task.refresh</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Velora records where outlets are added, where orders are taken and your attendance check-ins.</string>
 	<key>CFBundleDevelopmentRegion</key>

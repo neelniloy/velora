@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -14,6 +15,8 @@ import 'core/storage/secure_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Messages from the field-tracking service (its own isolate).
+  FlutterForegroundTask.initCommunicationPort();
   LucideIcons.forceCompileTimeTreeShaking();
   initFormats();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);

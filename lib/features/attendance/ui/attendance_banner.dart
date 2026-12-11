@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../auth/session_controller.dart';
+import '../../tracking/tracking_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
 import 'attendance_capture_screen.dart';
@@ -107,6 +108,19 @@ Future<void> startMark(
     MaterialPageRoute(builder: (_) => AttendanceCaptureScreen(kind: kind)),
   );
   if (at == null || !context.mounted) return;
+  // Field tracking runs from check-in to check-out (BR-7.1, D-052).
+  final tracking = ref.read(trackingProvider.notifier);
+  final session = ref.read(sessionProvider);
+  if (session is SignedIn && session.me.tracking.enabled) {
+    if (kind == MarkKind.checkOut) {
+      unawaited(tracking.stop());
+    } else if (await tracking.essentialsMissing()) {
+      if (context.mounted) unawaited(context.push(Routes.tracking));
+    } else {
+      unawaited(tracking.ensure());
+    }
+  }
+  if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(

@@ -18,6 +18,7 @@ import '../features/ledger/ui/ledger_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
+import '../features/tracking/ui/tracking_setup_screen.dart';
 import '../core/db/app_database.dart';
 
 abstract final class Routes {
@@ -34,6 +35,7 @@ abstract final class Routes {
   static const primarySales = '/primary-sales';
   static const collections = '/collections';
   static const payslips = '/payslips';
+  static const tracking = '/tracking';
   static String payslip(String id) => '/payslips/$id';
   static String invoice(String id) => '/invoices/$id';
   static String outlet(String id) => '/outlets/$id';
@@ -124,6 +126,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const LedgerScreen(kind: LedgerKind.collection),
       ),
       GoRoute(path: Routes.payslips, builder: (_, _) => const PayslipsScreen()),
+      GoRoute(
+        path: Routes.tracking,
+        builder: (_, _) => const TrackingSetupScreen(),
+      ),
       GoRoute(
         path: '/payslips/:id',
         builder: (_, s) => PayslipDetailScreen(id: s.pathParameters['id']!),

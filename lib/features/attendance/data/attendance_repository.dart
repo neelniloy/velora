@@ -62,8 +62,8 @@ class AttendanceRepository {
             userId: Value(userId),
           ),
         );
-    // TODO(tracking): start (check-in) or stop (check-out) tracking for SOs
-    // here (D-052).
+    // Tracking starts and stops from the screen (it may need to ask for
+    // permissions): see startMark.
     unawaited(_engine.kick());
     return id;
   }

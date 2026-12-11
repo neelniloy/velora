@@ -17,12 +17,32 @@ class SecureStore {
   final FlutterSecureStorage _s;
 
   static const _refreshToken = 'refresh_token';
+  static const _accessToken = 'access_token';
+  static const _accessTokenAt = 'access_token_at';
   static const _cachedMe = 'cached_me';
   static const _installId = 'install_id';
 
   Future<String?> readRefreshToken() => _s.read(key: _refreshToken);
   Future<void> writeRefreshToken(String token) =>
       _s.write(key: _refreshToken, value: token);
+
+  /// The current access token and when it was obtained. Kept so the
+  /// tracking service (its own isolate) and the app share one session
+  /// instead of each refreshing: a refresh token used twice ends it.
+  Future<(String, DateTime)?> readAccessToken() async {
+    final t = await _s.read(key: _accessToken);
+    final at = int.tryParse(await _s.read(key: _accessTokenAt) ?? '');
+    if (t == null || at == null) return null;
+    return (t, DateTime.fromMillisecondsSinceEpoch(at, isUtc: true));
+  }
+
+  Future<void> writeAccessToken(String token, DateTime at) async {
+    await _s.write(key: _accessToken, value: token);
+    await _s.write(
+      key: _accessTokenAt,
+      value: '${at.toUtc().millisecondsSinceEpoch}',
+    );
+  }
 
   /// The last `/auth/me` JSON, so the app opens offline (field work never
   /// waits for the network). Holds no secrets.
@@ -33,6 +53,8 @@ class SecureStore {
   /// Ends the local session. The install ID survives.
   Future<void> clearSession() async {
     await _s.delete(key: _refreshToken);
+    await _s.delete(key: _accessToken);
+    await _s.delete(key: _accessTokenAt);
     await _s.delete(key: _cachedMe);
   }
 

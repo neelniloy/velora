@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/tracking/ui/alarm_layer.dart';
 import 'router.dart';
 
 class VeloraApp extends ConsumerWidget {
@@ -32,7 +33,7 @@ class VeloraApp extends ConsumerWidget {
             data: mq.copyWith(
               textScaler: mq.textScaler.clamp(maxScaleFactor: 1.4),
             ),
-            child: child!,
+            child: AlarmLayer(child: child!),
           ),
         );
       },

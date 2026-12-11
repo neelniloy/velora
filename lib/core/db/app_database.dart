@@ -45,6 +45,31 @@ class PingBuffer extends Table {
   DateTimeColumn get recordedAt => dateTime()();
 }
 
+/// Inactivity alerts raised on this phone and the SO's answers
+/// (docs/api/tracking.md). Owned by the tracking service, which sends them
+/// itself: `POST /tracking/alerts`, then `/so-response`. The phone's id makes
+/// every resend the same alert (schema 3).
+@DataClassName('TrackingAlertRow')
+class TrackingAlerts extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get type => text().withDefault(const Constant('inactivity'))();
+  DateTimeColumn get startedAt => dateTime()();
+  RealColumn get lat => real().nullable()();
+  RealColumn get lng => real().nullable()();
+
+  /// The server has it (escalation runs from then).
+  BoolColumn get raisedSent => boolean().withDefault(const Constant(false))();
+
+  /// `working` | `acknowledged`; null while unanswered.
+  TextColumn get response => text().nullable()();
+  DateTimeColumn get respondedAt => dateTime().nullable()();
+  BoolColumn get responseSent => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Small key/value state, e.g. the `serverTime` of the last delta sync per
 /// table (offline-sync.md, "Delta sync").
 class SyncMeta extends Table {
@@ -135,6 +160,7 @@ class LocalInvoices extends Table {
     Outbox,
     PingBuffer,
     SyncMeta,
+    TrackingAlerts,
     Categories,
     Products,
     Outlets,
@@ -142,10 +168,17 @@ class LocalInvoices extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? e]) : super(e ?? driftDatabase(name: 'velora'));
+  AppDatabase([QueryExecutor? e, this._background = false])
+    : super(e ?? driftDatabase(name: 'velora'));
+
+  /// The tracking service's own connection to the same file. SQLite keeps
+  /// the two consistent; this one must not touch the app's in-flight sends.
+  AppDatabase.background() : this(null, true);
+
+  final bool _background;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -159,8 +192,13 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(outlets);
         await m.createTable(localInvoices);
       }
+      if (from < 3) await m.createTable(trackingAlerts);
     },
     beforeOpen: (details) async {
+      // Both connections write: wait for a lock rather than fail.
+      await customStatement('PRAGMA busy_timeout = 5000');
+      await customStatement('PRAGMA journal_mode = WAL');
+      if (_background) return;
       // A crash mid-send leaves rows in `sending`: put them back. The
       // server's idempotency makes the resend safe.
       await (update(outbox)..where((o) => o.status.equals('sending'))).write(

@@ -1343,6 +1343,623 @@ class SyncMetaCompanion extends UpdateCompanion<SyncMetaData> {
   }
 }
 
+class $TrackingAlertsTable extends TrackingAlerts
+    with TableInfo<$TrackingAlertsTable, TrackingAlertRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackingAlertsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('inactivity'),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lngMeta = const VerificationMeta('lng');
+  @override
+  late final GeneratedColumn<double> lng = GeneratedColumn<double>(
+    'lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _raisedSentMeta = const VerificationMeta(
+    'raisedSent',
+  );
+  @override
+  late final GeneratedColumn<bool> raisedSent = GeneratedColumn<bool>(
+    'raised_sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("raised_sent" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _responseMeta = const VerificationMeta(
+    'response',
+  );
+  @override
+  late final GeneratedColumn<String> response = GeneratedColumn<String>(
+    'response',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _respondedAtMeta = const VerificationMeta(
+    'respondedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> respondedAt = GeneratedColumn<DateTime>(
+    'responded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _responseSentMeta = const VerificationMeta(
+    'responseSent',
+  );
+  @override
+  late final GeneratedColumn<bool> responseSent = GeneratedColumn<bool>(
+    'response_sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("response_sent" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    type,
+    startedAt,
+    lat,
+    lng,
+    raisedSent,
+    response,
+    respondedAt,
+    responseSent,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tracking_alerts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrackingAlertRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('lat')) {
+      context.handle(
+        _latMeta,
+        lat.isAcceptableOrUnknown(data['lat']!, _latMeta),
+      );
+    }
+    if (data.containsKey('lng')) {
+      context.handle(
+        _lngMeta,
+        lng.isAcceptableOrUnknown(data['lng']!, _lngMeta),
+      );
+    }
+    if (data.containsKey('raised_sent')) {
+      context.handle(
+        _raisedSentMeta,
+        raisedSent.isAcceptableOrUnknown(data['raised_sent']!, _raisedSentMeta),
+      );
+    }
+    if (data.containsKey('response')) {
+      context.handle(
+        _responseMeta,
+        response.isAcceptableOrUnknown(data['response']!, _responseMeta),
+      );
+    }
+    if (data.containsKey('responded_at')) {
+      context.handle(
+        _respondedAtMeta,
+        respondedAt.isAcceptableOrUnknown(
+          data['responded_at']!,
+          _respondedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('response_sent')) {
+      context.handle(
+        _responseSentMeta,
+        responseSent.isAcceptableOrUnknown(
+          data['response_sent']!,
+          _responseSentMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TrackingAlertRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrackingAlertRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      lat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lat'],
+      ),
+      lng: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lng'],
+      ),
+      raisedSent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}raised_sent'],
+      )!,
+      response: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}response'],
+      ),
+      respondedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}responded_at'],
+      ),
+      responseSent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}response_sent'],
+      )!,
+    );
+  }
+
+  @override
+  $TrackingAlertsTable createAlias(String alias) {
+    return $TrackingAlertsTable(attachedDatabase, alias);
+  }
+}
+
+class TrackingAlertRow extends DataClass
+    implements Insertable<TrackingAlertRow> {
+  final String id;
+  final String userId;
+  final String type;
+  final DateTime startedAt;
+  final double? lat;
+  final double? lng;
+
+  /// The server has it (escalation runs from then).
+  final bool raisedSent;
+
+  /// `working` | `acknowledged`; null while unanswered.
+  final String? response;
+  final DateTime? respondedAt;
+  final bool responseSent;
+  const TrackingAlertRow({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.startedAt,
+    this.lat,
+    this.lng,
+    required this.raisedSent,
+    this.response,
+    this.respondedAt,
+    required this.responseSent,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['type'] = Variable<String>(type);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || lat != null) {
+      map['lat'] = Variable<double>(lat);
+    }
+    if (!nullToAbsent || lng != null) {
+      map['lng'] = Variable<double>(lng);
+    }
+    map['raised_sent'] = Variable<bool>(raisedSent);
+    if (!nullToAbsent || response != null) {
+      map['response'] = Variable<String>(response);
+    }
+    if (!nullToAbsent || respondedAt != null) {
+      map['responded_at'] = Variable<DateTime>(respondedAt);
+    }
+    map['response_sent'] = Variable<bool>(responseSent);
+    return map;
+  }
+
+  TrackingAlertsCompanion toCompanion(bool nullToAbsent) {
+    return TrackingAlertsCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      type: Value(type),
+      startedAt: Value(startedAt),
+      lat: lat == null && nullToAbsent ? const Value.absent() : Value(lat),
+      lng: lng == null && nullToAbsent ? const Value.absent() : Value(lng),
+      raisedSent: Value(raisedSent),
+      response: response == null && nullToAbsent
+          ? const Value.absent()
+          : Value(response),
+      respondedAt: respondedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(respondedAt),
+      responseSent: Value(responseSent),
+    );
+  }
+
+  factory TrackingAlertRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrackingAlertRow(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      type: serializer.fromJson<String>(json['type']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      lat: serializer.fromJson<double?>(json['lat']),
+      lng: serializer.fromJson<double?>(json['lng']),
+      raisedSent: serializer.fromJson<bool>(json['raisedSent']),
+      response: serializer.fromJson<String?>(json['response']),
+      respondedAt: serializer.fromJson<DateTime?>(json['respondedAt']),
+      responseSent: serializer.fromJson<bool>(json['responseSent']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'type': serializer.toJson<String>(type),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'lat': serializer.toJson<double?>(lat),
+      'lng': serializer.toJson<double?>(lng),
+      'raisedSent': serializer.toJson<bool>(raisedSent),
+      'response': serializer.toJson<String?>(response),
+      'respondedAt': serializer.toJson<DateTime?>(respondedAt),
+      'responseSent': serializer.toJson<bool>(responseSent),
+    };
+  }
+
+  TrackingAlertRow copyWith({
+    String? id,
+    String? userId,
+    String? type,
+    DateTime? startedAt,
+    Value<double?> lat = const Value.absent(),
+    Value<double?> lng = const Value.absent(),
+    bool? raisedSent,
+    Value<String?> response = const Value.absent(),
+    Value<DateTime?> respondedAt = const Value.absent(),
+    bool? responseSent,
+  }) => TrackingAlertRow(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    type: type ?? this.type,
+    startedAt: startedAt ?? this.startedAt,
+    lat: lat.present ? lat.value : this.lat,
+    lng: lng.present ? lng.value : this.lng,
+    raisedSent: raisedSent ?? this.raisedSent,
+    response: response.present ? response.value : this.response,
+    respondedAt: respondedAt.present ? respondedAt.value : this.respondedAt,
+    responseSent: responseSent ?? this.responseSent,
+  );
+  TrackingAlertRow copyWithCompanion(TrackingAlertsCompanion data) {
+    return TrackingAlertRow(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      type: data.type.present ? data.type.value : this.type,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lng: data.lng.present ? data.lng.value : this.lng,
+      raisedSent: data.raisedSent.present
+          ? data.raisedSent.value
+          : this.raisedSent,
+      response: data.response.present ? data.response.value : this.response,
+      respondedAt: data.respondedAt.present
+          ? data.respondedAt.value
+          : this.respondedAt,
+      responseSent: data.responseSent.present
+          ? data.responseSent.value
+          : this.responseSent,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackingAlertRow(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('type: $type, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('raisedSent: $raisedSent, ')
+          ..write('response: $response, ')
+          ..write('respondedAt: $respondedAt, ')
+          ..write('responseSent: $responseSent')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    type,
+    startedAt,
+    lat,
+    lng,
+    raisedSent,
+    response,
+    respondedAt,
+    responseSent,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrackingAlertRow &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.type == this.type &&
+          other.startedAt == this.startedAt &&
+          other.lat == this.lat &&
+          other.lng == this.lng &&
+          other.raisedSent == this.raisedSent &&
+          other.response == this.response &&
+          other.respondedAt == this.respondedAt &&
+          other.responseSent == this.responseSent);
+}
+
+class TrackingAlertsCompanion extends UpdateCompanion<TrackingAlertRow> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> type;
+  final Value<DateTime> startedAt;
+  final Value<double?> lat;
+  final Value<double?> lng;
+  final Value<bool> raisedSent;
+  final Value<String?> response;
+  final Value<DateTime?> respondedAt;
+  final Value<bool> responseSent;
+  final Value<int> rowid;
+  const TrackingAlertsCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.raisedSent = const Value.absent(),
+    this.response = const Value.absent(),
+    this.respondedAt = const Value.absent(),
+    this.responseSent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TrackingAlertsCompanion.insert({
+    required String id,
+    required String userId,
+    this.type = const Value.absent(),
+    required DateTime startedAt,
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.raisedSent = const Value.absent(),
+    this.response = const Value.absent(),
+    this.respondedAt = const Value.absent(),
+    this.responseSent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       startedAt = Value(startedAt);
+  static Insertable<TrackingAlertRow> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? type,
+    Expression<DateTime>? startedAt,
+    Expression<double>? lat,
+    Expression<double>? lng,
+    Expression<bool>? raisedSent,
+    Expression<String>? response,
+    Expression<DateTime>? respondedAt,
+    Expression<bool>? responseSent,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (type != null) 'type': type,
+      if (startedAt != null) 'started_at': startedAt,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+      if (raisedSent != null) 'raised_sent': raisedSent,
+      if (response != null) 'response': response,
+      if (respondedAt != null) 'responded_at': respondedAt,
+      if (responseSent != null) 'response_sent': responseSent,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TrackingAlertsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<String>? type,
+    Value<DateTime>? startedAt,
+    Value<double?>? lat,
+    Value<double?>? lng,
+    Value<bool>? raisedSent,
+    Value<String?>? response,
+    Value<DateTime?>? respondedAt,
+    Value<bool>? responseSent,
+    Value<int>? rowid,
+  }) {
+    return TrackingAlertsCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      type: type ?? this.type,
+      startedAt: startedAt ?? this.startedAt,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      raisedSent: raisedSent ?? this.raisedSent,
+      response: response ?? this.response,
+      respondedAt: respondedAt ?? this.respondedAt,
+      responseSent: responseSent ?? this.responseSent,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lng.present) {
+      map['lng'] = Variable<double>(lng.value);
+    }
+    if (raisedSent.present) {
+      map['raised_sent'] = Variable<bool>(raisedSent.value);
+    }
+    if (response.present) {
+      map['response'] = Variable<String>(response.value);
+    }
+    if (respondedAt.present) {
+      map['responded_at'] = Variable<DateTime>(respondedAt.value);
+    }
+    if (responseSent.present) {
+      map['response_sent'] = Variable<bool>(responseSent.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackingAlertsCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('type: $type, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('raisedSent: $raisedSent, ')
+          ..write('response: $response, ')
+          ..write('respondedAt: $respondedAt, ')
+          ..write('responseSent: $responseSent, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CategoriesTable extends Categories
     with TableInfo<$CategoriesTable, CategoryRow> {
   @override
@@ -3602,6 +4219,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $PingBufferTable pingBuffer = $PingBufferTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
+  late final $TrackingAlertsTable trackingAlerts = $TrackingAlertsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $ProductsTable products = $ProductsTable(this);
   late final $OutletsTable outlets = $OutletsTable(this);
@@ -3614,6 +4232,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outbox,
     pingBuffer,
     syncMeta,
+    trackingAlerts,
     categories,
     products,
     outlets,
@@ -4306,6 +4925,313 @@ typedef $$SyncMetaTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>,
       ),
       SyncMetaData,
+      PrefetchHooks Function()
+    >;
+typedef $$TrackingAlertsTableCreateCompanionBuilder =
+    TrackingAlertsCompanion Function({
+      required String id,
+      required String userId,
+      Value<String> type,
+      required DateTime startedAt,
+      Value<double?> lat,
+      Value<double?> lng,
+      Value<bool> raisedSent,
+      Value<String?> response,
+      Value<DateTime?> respondedAt,
+      Value<bool> responseSent,
+      Value<int> rowid,
+    });
+typedef $$TrackingAlertsTableUpdateCompanionBuilder =
+    TrackingAlertsCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<String> type,
+      Value<DateTime> startedAt,
+      Value<double?> lat,
+      Value<double?> lng,
+      Value<bool> raisedSent,
+      Value<String?> response,
+      Value<DateTime?> respondedAt,
+      Value<bool> responseSent,
+      Value<int> rowid,
+    });
+
+class $$TrackingAlertsTableFilterComposer
+    extends Composer<_$AppDatabase, $TrackingAlertsTable> {
+  $$TrackingAlertsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get raisedSent => $composableBuilder(
+    column: $table.raisedSent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get response => $composableBuilder(
+    column: $table.response,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get respondedAt => $composableBuilder(
+    column: $table.respondedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get responseSent => $composableBuilder(
+    column: $table.responseSent,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TrackingAlertsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrackingAlertsTable> {
+  $$TrackingAlertsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get raisedSent => $composableBuilder(
+    column: $table.raisedSent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get response => $composableBuilder(
+    column: $table.response,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get respondedAt => $composableBuilder(
+    column: $table.respondedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get responseSent => $composableBuilder(
+    column: $table.responseSent,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TrackingAlertsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrackingAlertsTable> {
+  $$TrackingAlertsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => column);
+
+  GeneratedColumn<bool> get raisedSent => $composableBuilder(
+    column: $table.raisedSent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get response =>
+      $composableBuilder(column: $table.response, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get respondedAt => $composableBuilder(
+    column: $table.respondedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get responseSent => $composableBuilder(
+    column: $table.responseSent,
+    builder: (column) => column,
+  );
+}
+
+class $$TrackingAlertsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TrackingAlertsTable,
+          TrackingAlertRow,
+          $$TrackingAlertsTableFilterComposer,
+          $$TrackingAlertsTableOrderingComposer,
+          $$TrackingAlertsTableAnnotationComposer,
+          $$TrackingAlertsTableCreateCompanionBuilder,
+          $$TrackingAlertsTableUpdateCompanionBuilder,
+          (
+            TrackingAlertRow,
+            BaseReferences<
+              _$AppDatabase,
+              $TrackingAlertsTable,
+              TrackingAlertRow
+            >,
+          ),
+          TrackingAlertRow,
+          PrefetchHooks Function()
+        > {
+  $$TrackingAlertsTableTableManager(
+    _$AppDatabase db,
+    $TrackingAlertsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrackingAlertsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrackingAlertsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrackingAlertsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<bool> raisedSent = const Value.absent(),
+                Value<String?> response = const Value.absent(),
+                Value<DateTime?> respondedAt = const Value.absent(),
+                Value<bool> responseSent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TrackingAlertsCompanion(
+                id: id,
+                userId: userId,
+                type: type,
+                startedAt: startedAt,
+                lat: lat,
+                lng: lng,
+                raisedSent: raisedSent,
+                response: response,
+                respondedAt: respondedAt,
+                responseSent: responseSent,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                Value<String> type = const Value.absent(),
+                required DateTime startedAt,
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<bool> raisedSent = const Value.absent(),
+                Value<String?> response = const Value.absent(),
+                Value<DateTime?> respondedAt = const Value.absent(),
+                Value<bool> responseSent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TrackingAlertsCompanion.insert(
+                id: id,
+                userId: userId,
+                type: type,
+                startedAt: startedAt,
+                lat: lat,
+                lng: lng,
+                raisedSent: raisedSent,
+                response: response,
+                respondedAt: respondedAt,
+                responseSent: responseSent,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TrackingAlertsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TrackingAlertsTable,
+      TrackingAlertRow,
+      $$TrackingAlertsTableFilterComposer,
+      $$TrackingAlertsTableOrderingComposer,
+      $$TrackingAlertsTableAnnotationComposer,
+      $$TrackingAlertsTableCreateCompanionBuilder,
+      $$TrackingAlertsTableUpdateCompanionBuilder,
+      (
+        TrackingAlertRow,
+        BaseReferences<_$AppDatabase, $TrackingAlertsTable, TrackingAlertRow>,
+      ),
+      TrackingAlertRow,
       PrefetchHooks Function()
     >;
 typedef $$CategoriesTableCreateCompanionBuilder =
@@ -5435,6 +6361,8 @@ class $AppDatabaseManager {
       $$PingBufferTableTableManager(_db, _db.pingBuffer);
   $$SyncMetaTableTableManager get syncMeta =>
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
+  $$TrackingAlertsTableTableManager get trackingAlerts =>
+      $$TrackingAlertsTableTableManager(_db, _db.trackingAlerts);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db, _db.categories);
   $$ProductsTableTableManager get products =>

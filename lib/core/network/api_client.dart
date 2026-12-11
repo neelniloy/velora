@@ -7,6 +7,7 @@ import '../config/env.dart';
 import '../errors/error_reporting.dart';
 import '../storage/secure_store.dart';
 import 'api_exception.dart';
+import 'isolate_lock.dart';
 import 'device_headers.dart';
 
 /// A successful response: the API wraps everything in `{ data, meta? }`.
@@ -56,7 +57,14 @@ class ApiClient {
   static const _uuid = Uuid();
 
   String? _accessToken;
+
+  /// When [_accessToken] was obtained (here or by the other isolate).
+  DateTime? _accessAt;
   Future<bool>? _refreshing;
+
+  /// An access token lives 15 minutes; one obtained by the other isolate
+  /// is used only while it has a comfortable margin left.
+  static const _adoptWithin = Duration(minutes: 12);
 
   /// Called with the full `TokenResponse` JSON after a refresh, so the
   /// session can update the user (permissions may have changed).
@@ -78,12 +86,28 @@ class ApiClient {
   /// to secure storage at once: it rotates, and losing the new one ends the
   /// session.
   Future<void> setTokens(TokenPair t) async {
+    final now = DateTime.now().toUtc();
     _accessToken = t.accessToken;
+    _accessAt = now;
     if (t.refreshToken != null) await _store.writeRefreshToken(t.refreshToken!);
+    await _store.writeAccessToken(t.accessToken, now);
+  }
+
+  /// Starts from the access token the other isolate saved, if it's fresh:
+  /// the tracking service uses this instead of refreshing on start.
+  Future<bool> adoptStoredAccessToken() async {
+    final saved = await _store.readAccessToken();
+    if (saved == null) return false;
+    final (token, at) = saved;
+    if (DateTime.now().toUtc().difference(at) > _adoptWithin) return false;
+    _accessToken = token;
+    _accessAt = at;
+    return true;
   }
 
   Future<void> clearTokens() async {
     _accessToken = null;
+    _accessAt = null;
     await _store.clearSession();
   }
 
@@ -227,6 +251,30 @@ class ApiClient {
   });
 
   Future<bool> _doRefresh() async {
+    // The tracking service refreshes too; both read the refresh token only
+    // while holding this lock, so a rotated one is never sent twice.
+    final release = await IsolateLock.acquire('velora.auth.refresh');
+    try {
+      return await _refreshLocked();
+    } finally {
+      release();
+    }
+  }
+
+  Future<bool> _refreshLocked() async {
+    // The other isolate may have refreshed while this one waited: use its
+    // token rather than rotating again.
+    final saved = await _store.readAccessToken();
+    if (saved != null) {
+      final (token, at) = saved;
+      final newer = _accessAt == null || at.isAfter(_accessAt!);
+      final fresh = DateTime.now().toUtc().difference(at) < _adoptWithin;
+      if (newer && fresh && token != _accessToken) {
+        _accessToken = token;
+        _accessAt = at;
+        return true;
+      }
+    }
     final rt = await _store.readRefreshToken();
     if (rt == null) {
       onSessionEnded?.call();

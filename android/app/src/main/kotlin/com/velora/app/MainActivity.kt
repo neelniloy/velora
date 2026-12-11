@@ -1,5 +1,76 @@
 package com.velora.app
 
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.telephony.TelephonyManager
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        showOverLockIfAlarm(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        showOverLockIfAlarm(intent)
+        super.onNewIntent(intent)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "velora/device")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // X-Network-Carrier (docs/api/README.md). Needs no permission.
+                    "carrier" -> {
+                        val tm = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+                        result.success(tm?.networkOperatorName?.takeIf { it.isNotBlank() })
+                    }
+                    // Android 14+: may the field alarm open full screen?
+                    "canFullScreen" -> {
+                        val ok = if (Build.VERSION.SDK_INT >= 34) {
+                            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                                .canUseFullScreenIntent()
+                        } else true
+                        result.success(ok)
+                    }
+                    // The field alarm was answered: the app goes back behind the lock screen.
+                    "setShowOverLock" -> {
+                        setShowOverLock(call.arguments as? Boolean ?: false)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Only the field alarm may show the app over the lock screen. The alarm
+     * notification (flutter_local_notifications) opens the app with action
+     * SELECT_NOTIFICATION and its payload; anything else stays behind the lock.
+     */
+    private fun showOverLockIfAlarm(intent: Intent?) {
+        if (intent?.action != "SELECT_NOTIFICATION") return
+        val payload = intent.getStringExtra("payload") ?: return
+        if (payload.contains("\"kind\":\"alarm\"")) setShowOverLock(true)
+    }
+
+    private fun setShowOverLock(show: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(show)
+            setTurnScreenOn(show)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            @Suppress("DEPRECATION")
+            if (show) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+}

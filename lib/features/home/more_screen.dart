@@ -10,6 +10,7 @@ import '../../core/theme/app_text.dart';
 import '../auth/models/me.dart';
 import '../../core/providers.dart';
 import '../auth/session_controller.dart';
+import '../tracking/tracking_controller.dart';
 
 /// The More tab: a grouped list of everything not on a tab (design guide
 /// §7). Each item appears only with its permission. Items without a screen
@@ -49,6 +50,12 @@ class MoreScreen extends ConsumerWidget {
         onTap: () => context.push(Routes.payslips),
       ),
       _Item('Announcements', AppIcons.announcements),
+      if (me.tracking.enabled)
+        _Item(
+          'Field tracking',
+          AppIcons.field,
+          onTap: () => context.push(Routes.tracking),
+        ),
     ].where((i) => i.allowed(me)).toList();
 
     final admin = <_Item>[
@@ -146,7 +153,11 @@ class MoreScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (ok == true) await ref.read(sessionProvider.notifier).logout();
+    if (ok == true) {
+      // Tracking belongs to this session: it stops with it.
+      await ref.read(trackingProvider.notifier).stop();
+      await ref.read(sessionProvider.notifier).logout();
+    }
   }
 }
 

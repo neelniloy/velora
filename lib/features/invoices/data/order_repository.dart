@@ -10,6 +10,7 @@ import '../../../core/format/money_math.dart';
 import '../../../core/location/quick_fix.dart';
 import '../../../core/providers.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../tracking/service/tracking_bus.dart';
 
 /// One line of an order being built: the cached product and a quantity.
 class OrderLine {
@@ -100,7 +101,7 @@ class OrderRepository {
     // waiting. It's added to the payload if the row hasn't been sent yet;
     // the first send waits for this attempt (at most ~10 s).
     unawaited(_attachFix(id).whenComplete(() => unawaited(_engine.kick())));
-    // TODO(tracking): reset the inactivity timer here (BR-7.2).
+    TrackingBus.activity(); // an invoice resets the inactivity timer (BR-7.2)
     return id;
   }
 
@@ -169,6 +170,7 @@ class OrderRepository {
           );
     });
     unawaited(_engine.kick());
+    TrackingBus.activity(); // so does a new outlet
     return row;
   }
 }
