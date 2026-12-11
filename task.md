@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (48 in the app now)
+- [x] Tests: 29 passing (52 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -33,7 +33,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)
-- [ ] SO Home: tracking chip (after field tracking), wire the Outlets button (New Invoice, the sync chip, See all and the Today cards are wired)
+- [ ] SO Home: tracking chip (after field tracking) (every button is wired now)
 - [x] Offline catalog and outlets: local tables, delta sync with `serverTime`, refreshed on start, foreground, network return and every 30 min
 - [x] New Invoice: distributor picker, outlet search, categories, quantity steppers (tap the number to type), estimated total, review sheet with note; works in airplane mode (checked on the phone)
 - [x] Add outlet offline, with a GPS fix (checked on the phone, ±15 m)
@@ -49,7 +49,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Invoice detail: lines, totals, copyable number, cancelled reason, Share PDF (checked on the phone), Cancel with reason (`invoices.cancel` only; not tried yet: needs an Admin)
 - [x] After saving a new invoice, its detail opens
 - [ ] Invoices: server-side search (the API has no `search` on `/invoices`; search only covers the loaded pages)
-- [ ] Outlets list, add outlet
+- [x] Outlets tab: offline list, search (name, owner, phone, address, area), distributor chips with counts, location pin, Not synced badge, pull to refresh, add outlet (asks the distributor when there are several) (checked on the phone: 20 outlets)
+- [x] Outlet detail: details, Call, Open Map (opens Google Maps, checked), New Invoice with the outlet chosen, latest invoices (server + unsent)
 - [ ] Attendance: check in/out with selfie
 - [ ] Targets (view only)
 - [ ] Primary sales, collections, outstanding

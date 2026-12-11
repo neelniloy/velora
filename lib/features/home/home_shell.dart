@@ -8,6 +8,7 @@ import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../invoices/ui/invoices_screen.dart';
+import '../outlets/ui/outlets_screen.dart';
 import 'home_tab.dart';
 import 'more_screen.dart';
 import 'placeholder_tab.dart';
@@ -47,7 +48,7 @@ List<_Tab> _tabsFor(Me me) {
     'outlets',
     'Outlets',
     AppIcons.outlets,
-    (_) => const PlaceholderTab(title: 'Outlets'),
+    (_) => const OutletsScreen(),
     permission: 'outlets.view',
   );
   final reports = _Tab(

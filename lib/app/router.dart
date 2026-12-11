@@ -12,6 +12,8 @@ import '../features/home/home_shell.dart';
 import '../features/invoices/ui/invoice_detail_screen.dart';
 import '../features/invoices/ui/new_invoice_screen.dart';
 import '../features/invoices/ui/outbox_screen.dart';
+import '../features/outlets/ui/outlet_detail_screen.dart';
+import '../core/db/app_database.dart';
 
 abstract final class Routes {
   static const splash = '/splash';
@@ -24,6 +26,7 @@ abstract final class Routes {
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
   static String invoice(String id) => '/invoices/$id';
+  static String outlet(String id) => '/outlets/$id';
 }
 
 /// The sign-in gate (README "App structure"): where the session says the
@@ -85,13 +88,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.newInvoice,
-        builder: (_, _) => const NewInvoiceScreen(),
+        // `extra`: an OutletRow to start with (from an outlet's detail).
+        builder: (_, state) =>
+            NewInvoiceScreen(initialOutlet: state.extra as OutletRow?),
       ),
       // After /invoices/new, so "new" isn't taken for an id.
       GoRoute(
         path: '/invoices/:id',
         builder: (_, state) =>
             InvoiceDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/outlets/:id',
+        builder: (_, state) =>
+            OutletDetailScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
     ],

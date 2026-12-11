@@ -428,7 +428,9 @@ class _DistributorCard extends StatelessWidget {
                 Expanded(
                   flex: 2,
                   child: OutlinedButton(
-                    onPressed: () => _comingNext(context, 'Outlets'),
+                    onPressed: () => ProviderScope.containerOf(
+                      context,
+                    ).read(homeTabProvider.notifier).select('outlets'),
                     style: OutlinedButton.styleFrom(
                       shape: const StadiumBorder(),
                       minimumSize: const Size(0, Sizes.buttonLg),

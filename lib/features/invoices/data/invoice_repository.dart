@@ -41,6 +41,17 @@ class InvoiceRepository {
     return (rows: rows, total: total);
   }
 
+  /// The latest invoices of one outlet, any date (outlet detail).
+  Future<List<Invoice>> forOutlet(String outletId, {int limit = 10}) async {
+    final res = await _api.get<List<dynamic>>(
+      '/invoices',
+      query: {'outletId': outletId, 'page': 1, 'limit': limit},
+    );
+    return [
+      for (final j in res.data) Invoice.fromJson(j as Map<String, dynamic>),
+    ];
+  }
+
   Future<Invoice> detail(String id) async {
     final res = await _api.get<Map<String, dynamic>>('/invoices/$id');
     return Invoice.fromJson(res.data);

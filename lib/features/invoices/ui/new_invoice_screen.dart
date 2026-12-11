@@ -25,7 +25,10 @@ import 'review_order_sheet.dart';
 /// offline catalog. Works with no network; totals are estimates until the
 /// server prices the invoice.
 class NewInvoiceScreen extends ConsumerStatefulWidget {
-  const NewInvoiceScreen({super.key});
+  const NewInvoiceScreen({super.key, this.initialOutlet});
+
+  /// Start with this outlet (and its distributor) chosen.
+  final OutletRow? initialOutlet;
 
   @override
   ConsumerState<NewInvoiceScreen> createState() => _NewInvoiceScreenState();
@@ -45,6 +48,12 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     final session = ref.read(sessionProvider);
     if (session is SignedIn && session.me.distributors.isNotEmpty) {
       _distributorId = session.me.distributors.first.id;
+      final o = widget.initialOutlet;
+      if (o != null &&
+          session.me.distributors.any((d) => d.id == o.distributorId)) {
+        _distributorId = o.distributorId;
+        _outlet = o;
+      }
     }
     _ensureCatalog();
   }
@@ -59,7 +68,8 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     if (mounted) setState(() => _loadingCatalog = false);
   }
 
-  bool get _dirty => _qty.isNotEmpty || _outlet != null;
+  bool get _dirty =>
+      _qty.isNotEmpty || (_outlet != null && _outlet != widget.initialOutlet);
 
   void _setQty(ProductRow p, int q) {
     setState(() {
