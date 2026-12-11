@@ -332,7 +332,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                         : null,
                   ),
           for (final r in rows) ...[
-            _InvoiceRow(
+            InvoiceRow(
               row: r,
               meId: meId,
               onTap: () => context.push(Routes.invoice(r.id)),
@@ -425,8 +425,9 @@ class _Summary extends StatelessWidget {
   }
 }
 
-class _InvoiceRow extends StatelessWidget {
-  const _InvoiceRow({
+class InvoiceRow extends StatelessWidget {
+  const InvoiceRow({
+    super.key,
     required this.row,
     required this.meId,
     required this.onTap,

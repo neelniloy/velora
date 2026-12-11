@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (88 in the app now)
+- [x] Tests: 29 passing (92 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -78,8 +78,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 ## 5. Manager and admin screens
 - [x] Management Home (`dashboard.management`): emerald hero with the month's secondary sales and target meter; month and zone filters; today vs yesterday; primary / secondary / collection with ▲/▼ against the comparison period; target % (taps to Targets); field card; approvals; sales by day (tap a bar); top SOs, needs attention, top zones, best sellers / slow movers; works offline from the last load (tests incl. a small-phone render)
 - [ ] Management Home checked on the phone with a manager login (built against the API docs; SO Home unchanged)
-- [ ] Management Home: KPI cards open the drill-down, field card opens Field Activity, approvals open the approvals list (those screens come next)
-- [ ] Drill-down: zone → distributor → SO → invoice
+- [ ] Management Home: field card opens Field Activity, approvals open the approvals list (those screens come next)
+- [x] Drill-down (`reports.view`; Reports tab, and the Management Home month cards and Today card): zone › distributor › SO › the SO's invoices (or primary sales / collections), metric switch and period (today, this month, last month, custom up to 366 days) kept as you go deeper, tappable breadcrumb, back steps up a level, total and % of total per row, uncredited row not tappable, invoices open their detail, ledger entries their details (tests incl. the full tap path against a fake server)
+- [ ] Drill-down checked on the phone with a manager login
 - [ ] Field Activity
 - [ ] Admin screens (by permission)
 

@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../attendance/data/attendance_models.dart' show shiftMonth;
+import '../../reports/data/drill_down.dart' show monthPeriod;
 import '../../auth/models/me.dart' hide Ref;
 import '../../auth/models/me.dart' as me_model show Ref;
 import '../../auth/session_controller.dart';
@@ -132,10 +133,25 @@ class _State extends ConsumerState<ManagementHomeScreen> {
         ? null
         : _prevLabel(prev, _month, _thisMonth);
     void targets() => context.push(Routes.targets);
+    // Each month figure opens the drill-down for that month (reports.view).
+    final period = monthPeriod(_month);
+    final drill = me.can('reports.view')
+        ? (String metric) =>
+              () =>
+                  context.push(Routes.drillDown(metric, period.from, period.to))
+        : null;
 
     return [
       const SizedBox(height: Space.x4),
-      _TodayCard(today: d.today, yesterday: d.yesterday),
+      _TodayCard(
+        today: d.today,
+        yesterday: d.yesterday,
+        onTap: drill == null
+            ? null
+            : () => context.push(
+                Routes.drillDown('secondary', d.today.date, d.today.date),
+              ),
+      ),
       SectionHeader(title: 'This month', action: fmt.month(d.month)),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,6 +164,7 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               before: prev?.secondary,
               beforeLabel: prevLabel,
               highlight: true,
+              onTap: drill?.call('secondary'),
             ),
           ),
           const SizedBox(width: Space.x3),
@@ -158,6 +175,7 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               value: d.primarySales,
               before: prev?.primary,
               beforeLabel: prevLabel,
+              onTap: drill?.call('primary'),
             ),
           ),
         ],
@@ -173,6 +191,7 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               value: d.collection,
               before: prev?.collection,
               beforeLabel: prevLabel,
+              onTap: drill?.call('collection'),
             ),
           ),
           const SizedBox(width: Space.x3),
@@ -521,9 +540,10 @@ class _Saved extends StatelessWidget {
 // ---------------------------------------------------------------- today
 
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.today, required this.yesterday});
+  const _TodayCard({required this.today, required this.yesterday, this.onTap});
   final DayFigures today;
   final DayFigures? yesterday;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -531,6 +551,7 @@ class _TodayCard extends StatelessWidget {
     return Transform.translate(
       offset: const Offset(0, -Space.x6),
       child: SoftCard(
+        onTap: onTap,
         padding: const EdgeInsets.all(Space.x3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -647,6 +668,7 @@ class _Kpi extends StatelessWidget {
     this.before,
     this.beforeLabel,
     this.highlight = false,
+    this.onTap,
   });
 
   final IconData icon;
@@ -655,11 +677,13 @@ class _Kpi extends StatelessWidget {
   final String? before;
   final String? beforeLabel;
   final bool highlight;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final b = before;
     return SoftCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(Space.x4),
       semanticLabel:
           '$label: ${fmt.money(value)}${b == null ? '' : ', $beforeLabel ${fmt.money(b)}'}',

@@ -17,6 +17,8 @@ import '../features/ledger/data/ledger.dart' show LedgerKind;
 import '../features/ledger/ui/ledger_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
+import '../features/reports/data/drill_down.dart' show Metric;
+import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
 import '../features/tracking/ui/tracking_setup_screen.dart';
 import '../core/db/app_database.dart';
@@ -36,6 +38,13 @@ abstract final class Routes {
   static const collections = '/collections';
   static const payslips = '/payslips';
   static const tracking = '/tracking';
+  static const drill = '/drill';
+
+  /// The drill-down for [metric] over `from`–`to` (inclusive YYYY-MM-DD).
+  static String drillDown(String metric, String from, String to) => Uri(
+    path: drill,
+    queryParameters: {'metric': metric, 'from': from, 'to': to},
+  ).toString();
   static String payslip(String id) => '/payslips/$id';
   static String invoice(String id) => '/invoices/$id';
   static String outlet(String id) => '/outlets/$id';
@@ -129,6 +138,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.tracking,
         builder: (_, _) => const TrackingSetupScreen(),
+      ),
+      GoRoute(
+        path: Routes.drill,
+        builder: (_, s) {
+          final q = s.uri.queryParameters;
+          final from = q['from'], to = q['to'];
+          return DrillDownScreen(
+            metric: Metric.parse(q['metric']),
+            period: from != null && to != null ? (from: from, to: to) : null,
+          );
+        },
       ),
       GoRoute(
         path: '/payslips/:id',

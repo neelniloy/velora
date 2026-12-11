@@ -238,7 +238,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
     return [
       for (final e in rows) ...[
-        _EntryRow(
+        LedgerEntryRow(
           entry: e,
           kind: widget.kind,
           showDistributor: showDistributor,
@@ -281,7 +281,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       backgroundColor: AppColors.bg,
-      builder: (_) => _EntrySheet(
+      builder: (_) => LedgerEntrySheet(
         entry: e,
         kind: widget.kind,
         canVoid: me.can(widget.kind.voidPermission),
@@ -583,8 +583,9 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _EntryRow extends StatelessWidget {
-  const _EntryRow({
+class LedgerEntryRow extends StatelessWidget {
+  const LedgerEntryRow({
+    super.key,
     required this.entry,
     required this.kind,
     required this.showDistributor,
@@ -659,8 +660,9 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-class _EntrySheet extends ConsumerWidget {
-  const _EntrySheet({
+class LedgerEntrySheet extends ConsumerWidget {
+  const LedgerEntrySheet({
+    super.key,
     required this.entry,
     required this.kind,
     required this.canVoid,

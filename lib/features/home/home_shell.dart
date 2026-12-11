@@ -8,6 +8,7 @@ import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../dashboard/ui/management_home_screen.dart';
+import '../reports/ui/drill_down_screen.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
@@ -59,7 +60,7 @@ List<_Tab> _tabsFor(Me me) {
     'reports',
     'Reports',
     AppIcons.reports,
-    (_) => const PlaceholderTab(title: 'Reports'),
+    (_) => const DrillDownScreen(embedded: true),
     permission: 'reports.view',
   );
   final field = _Tab(
