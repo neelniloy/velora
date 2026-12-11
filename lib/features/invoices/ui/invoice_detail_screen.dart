@@ -352,8 +352,20 @@ class _LocalBody extends StatelessWidget {
           const SizedBox(height: Space.x3),
           _NoteCard(note: row.note!),
         ],
-        if (estimate) ...[
+        if (state == RowState.failed) ...[
           const SizedBox(height: Space.x5),
+          FilledButton.icon(
+            onPressed: () => context.push(Routes.editInvoice(row.id)),
+            style: FilledButton.styleFrom(
+              shape: const StadiumBorder(),
+              minimumSize: const Size.fromHeight(Sizes.buttonLg),
+            ),
+            icon: const Icon(AppIcons.note, size: Sizes.icon),
+            label: const Text('Edit Invoice'),
+          ),
+        ],
+        if (estimate) ...[
+          SizedBox(height: state == RowState.failed ? Space.x3 : Space.x5),
           OutlinedButton.icon(
             onPressed: () => context.push(Routes.outbox),
             style: OutlinedButton.styleFrom(

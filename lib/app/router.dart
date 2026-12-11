@@ -60,6 +60,7 @@ abstract final class Routes {
   static String payslip(String id) => '/payslips/$id';
   static String fieldAlert(String id) => '/field/alerts/$id';
   static String invoice(String id) => '/invoices/$id';
+  static String editInvoice(String id) => '/invoices/$id/edit';
   static String outlet(String id) => '/outlets/$id';
 }
 
@@ -125,6 +126,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         // `extra`: an OutletRow to start with (from an outlet's detail).
         builder: (_, state) =>
             NewInvoiceScreen(initialOutlet: state.extra as OutletRow?),
+      ),
+      // A failed invoice, fixed and sent again.
+      GoRoute(
+        path: '/invoices/:id/edit',
+        builder: (_, state) =>
+            NewInvoiceScreen(editId: state.pathParameters['id']!),
       ),
       // After /invoices/new, so "new" isn't taken for an id.
       GoRoute(

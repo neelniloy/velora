@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,10 +28,14 @@ import '../../../core/widgets/clock_warning.dart';
 /// offline catalog. Works with no network; totals are estimates until the
 /// server prices the invoice.
 class NewInvoiceScreen extends ConsumerStatefulWidget {
-  const NewInvoiceScreen({super.key, this.initialOutlet});
+  const NewInvoiceScreen({super.key, this.initialOutlet, this.editId});
 
   /// Start with this outlet (and its distributor) chosen.
   final OutletRow? initialOutlet;
+
+  /// Edit this failed invoice (the server turned it down) and send it
+  /// again: same outlet, lines and note to start with.
+  final String? editId;
 
   @override
   ConsumerState<NewInvoiceScreen> createState() => _NewInvoiceScreenState();
@@ -43,9 +49,23 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
   String _search = '';
   bool _loadingCatalog = false;
 
+  // Editing a failed invoice.
+  bool get _editing => widget.editId != null;
+  LocalInvoiceRow? _original;
+  List<Map<String, dynamic>> _originalLines = const [];
+  Map<String, int> _originalQty = const {};
+
+  /// Editing: still loading, or the invoice is no longer failed here.
+  late bool _editLoading = _editing;
+  bool _editGone = false;
+
   @override
   void initState() {
     super.initState();
+    if (_editing) {
+      _loadForEdit();
+      return;
+    }
     final session = ref.read(sessionProvider);
     if (session is SignedIn && session.me.distributors.isNotEmpty) {
       _distributorId = session.me.distributors.first.id;
@@ -59,6 +79,56 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     _ensureCatalog();
   }
 
+  Future<void> _loadForEdit() async {
+    final found = await ref
+        .read(orderRepositoryProvider)
+        .failedInvoice(widget.editId!);
+    final inv = found?.$1;
+    if (inv == null) {
+      if (mounted) {
+        setState(() {
+          _editLoading = false;
+          _editGone = true;
+        });
+      }
+      return;
+    }
+    final outlet =
+        found!.$2 ??
+        OutletRow(
+          id: inv.outletId,
+          distributorId: inv.distributorId,
+          name: inv.outletName,
+          ownerName: null,
+          phone: null,
+          address: null,
+          areaName: null,
+          lat: null,
+          lng: null,
+          pendingSync: false,
+        );
+    final lines = (jsonDecode(inv.linesJson) as List)
+        .cast<Map<String, dynamic>>();
+    if (!mounted) return;
+    setState(() {
+      _original = inv;
+      _originalLines = lines;
+      _distributorId = inv.distributorId;
+      _outlet = outlet;
+      _originalQty = {
+        for (final l in lines)
+          l['productId'] as String: (l['qty'] as num).toInt(),
+      };
+      _qty.addAll(_originalQty);
+      _editLoading = false;
+    });
+    // A product the server called inactive leaves the catalog on the next
+    // refresh, and with it this order. Refresh now rather than wait.
+    setState(() => _loadingCatalog = true);
+    await ref.read(syncEngineProvider).refreshReference();
+    if (mounted) setState(() => _loadingCatalog = false);
+  }
+
   /// First use with an empty catalog: try to download it now.
   Future<void> _ensureCatalog() async {
     final engine = ref.read(syncEngineProvider);
@@ -69,8 +139,14 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     if (mounted) setState(() => _loadingCatalog = false);
   }
 
-  bool get _dirty =>
-      _qty.isNotEmpty || (_outlet != null && _outlet != widget.initialOutlet);
+  bool get _dirty {
+    if (_editing) {
+      return _qty.length != _originalQty.length ||
+          _qty.entries.any((e) => _originalQty[e.key] != e.value);
+    }
+    return _qty.isNotEmpty ||
+        (_outlet != null && _outlet != widget.initialOutlet);
+  }
 
   void _setQty(ProductRow p, int q) {
     setState(() {
@@ -95,9 +171,11 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Discard this order?'),
-        content: const Text(
-          'The outlet and quantities you entered will be lost.',
+        title: Text(_editing ? 'Discard your changes?' : 'Discard this order?'),
+        content: Text(
+          _editing
+              ? 'The invoice stays as it was, and still needs fixing.'
+              : 'The outlet and quantities you entered will be lost.',
         ),
         actions: [
           TextButton(
@@ -115,7 +193,44 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     return ok ?? false;
   }
 
+  Future<void> _reviewEdit(List<OrderLine> lines) async {
+    final inv = _original;
+    final outlet = _outlet;
+    if (inv == null || outlet == null) return;
+    var stale = false;
+    final saved = await showReviewOrderSheet(
+      context,
+      distributorName: inv.distributorName,
+      outlet: outlet,
+      lines: lines,
+      initialNote: inv.note,
+      saveLabel: 'Save and send',
+      onSave: (note) async {
+        stale = !await ref
+            .read(orderRepositoryProvider)
+            .resendEdited(id: inv.id, lines: lines, note: note);
+      },
+    );
+    if (saved != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    // Saved, or nothing left to fix: either way this screen is done.
+    _originalQty = Map.of(_qty);
+    Navigator.of(context).pop(!stale);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            stale
+                ? 'This invoice was already sent or deleted.'
+                : 'Invoice updated. It will sync automatically.',
+          ),
+        ),
+      );
+  }
+
   Future<void> _review(List<OrderLine> lines) async {
+    if (_editing) return _reviewEdit(lines);
     final session = ref.read(sessionProvider);
     if (session is! SignedIn) return;
     final outlet = _outlet;
@@ -178,6 +293,14 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       for (final p in products)
         if (_qty[p.id] != null) OrderLine(p, _qty[p.id]!),
     ];
+    // Editing: products in the order that the catalog no longer has.
+    final known = {for (final p in products) p.id};
+    final dropped = _editing && products.isNotEmpty && !_loadingCatalog
+        ? [
+            for (final l in _originalLines)
+              if (!known.contains(l['productId'])) l['name'] as String,
+          ]
+        : const <String>[];
     final q = _search.trim().toLowerCase();
     final visible = products.where((p) {
       if (_categoryId != null && p.categoryId != _categoryId) return false;
@@ -206,9 +329,22 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
         body: WarmBackground(
           child: Column(
             children: [
-              const SoftHeader(title: 'New Invoice'),
+              SoftHeader(title: _editing ? 'Edit Invoice' : 'New Invoice'),
               Expanded(
-                child: me.distributors.isEmpty
+                child: _editLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : _editGone
+                    ? const _Empty(
+                        icon: AppIcons.invoices,
+                        title: 'Nothing to fix',
+                        body:
+                            'This invoice was already sent or deleted. Check Sync status.',
+                      )
+                    : !_editing && me.distributors.isEmpty
                     ? const _Empty(
                         icon: AppIcons.distributors,
                         title: 'No distributor assigned',
@@ -231,7 +367,20 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
                                 const ClockWarning(
                                   padding: EdgeInsets.only(bottom: Space.x4),
                                 ),
-                                if (me.distributors.length > 1) ...[
+                                if (_original?.errorMessage
+                                    case final why?) ...[
+                                  _Notice(text: why, danger: true),
+                                  const SizedBox(height: Space.x3),
+                                ],
+                                if (dropped.isNotEmpty) ...[
+                                  _Notice(
+                                    text:
+                                        'No longer sold, so taken off this order: ${dropped.join(', ')}.',
+                                  ),
+                                  const SizedBox(height: Space.x3),
+                                ],
+                                if (!_editing &&
+                                    me.distributors.length > 1) ...[
                                   Text('Distributor', style: AppText.label),
                                   const SizedBox(height: Space.x2),
                                   SingleChildScrollView(
@@ -266,7 +415,8 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
                                 ],
                                 _OutletCard(
                                   outlet: _outlet,
-                                  onTap: _pickOutlet,
+                                  // The outlet can't change on an edit.
+                                  onTap: _editing ? null : _pickOutlet,
                                 ),
                                 const SectionHeader(title: 'Products'),
                                 SearchPill(
@@ -372,10 +522,46 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
 
 // ----------------------------------------------------------------- pieces
 
+/// A tinted line above the order when editing: why it was turned down, and
+/// what was taken off.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, this.danger = false});
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = danger ? AppColors.danger : AppColors.fg;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Space.x3),
+      decoration: BoxDecoration(
+        color: danger ? AppColors.dangerTint : AppColors.surface,
+        borderRadius: BorderRadius.circular(Radii.tile),
+        border: danger ? null : Border.all(color: AppColors.hairline),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            danger ? AppIcons.syncFailed : AppIcons.warning,
+            size: Sizes.icon,
+            color: fg,
+          ),
+          const SizedBox(width: Space.x2),
+          Expanded(
+            child: Text(text, style: AppText.caption.copyWith(color: fg)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _OutletCard extends StatelessWidget {
   const _OutletCard({required this.outlet, required this.onTap});
   final OutletRow? outlet;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -389,7 +575,11 @@ class _OutletCard extends StatelessWidget {
           ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     return SoftCard(
       onTap: onTap,
-      semanticLabel: o == null ? 'Choose outlet' : 'Outlet ${o.name}. Change',
+      semanticLabel: o == null
+          ? 'Choose outlet'
+          : onTap == null
+          ? 'Outlet ${o.name}'
+          : 'Outlet ${o.name}. Change',
       padding: const EdgeInsets.all(Space.x4),
       child: Row(
         children: [
@@ -425,19 +615,21 @@ class _OutletCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: Space.x2),
-          // At large text the chevron alone says "tap to change"; the
-          // outlet name needs the width (the label is still read out).
-          if (!isLargeText(context))
-            Text(
-              o == null ? '' : 'Change',
-              style: AppText.label.copyWith(color: AppColors.primary),
+          if (onTap != null) ...[
+            const SizedBox(width: Space.x2),
+            // At large text the chevron alone says "tap to change"; the
+            // outlet name needs the width (the label is still read out).
+            if (!isLargeText(context))
+              Text(
+                o == null ? '' : 'Change',
+                style: AppText.label.copyWith(color: AppColors.primary),
+              ),
+            const Icon(
+              AppIcons.chevronRight,
+              size: Sizes.icon,
+              color: AppColors.mutedFg,
             ),
-          const Icon(
-            AppIcons.chevronRight,
-            size: Sizes.icon,
-            color: AppColors.mutedFg,
-          ),
+          ],
         ],
       ),
     );

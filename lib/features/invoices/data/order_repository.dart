@@ -70,16 +70,7 @@ class OrderRepository {
               note: Value(
                 cleanNote == null || cleanNote.isEmpty ? null : cleanNote,
               ),
-              linesJson: jsonEncode([
-                for (final l in lines)
-                  {
-                    'productId': l.product.id,
-                    'name': l.product.name,
-                    'unit': l.product.unit,
-                    'price': l.product.invoicePrice,
-                    'qty': l.qty,
-                  },
-              ]),
+              linesJson: _linesJson(lines),
               itemCount: lines.length,
               total: fromPaisa(estimate),
             ),
@@ -104,6 +95,93 @@ class OrderRepository {
     TrackingBus.activity(); // an invoice resets the inactivity timer (BR-7.2)
     return id;
   }
+
+  /// The SO fixed an invoice the server turned down (offline-sync.md:
+  /// "`PRODUCT_INACTIVE` → the SO edits the order"). Replaces its lines and
+  /// note and queues it again with the same id, outlet, time and location:
+  /// a rejected invoice was never created, so the id is still free.
+  /// Returns false, changing nothing, unless it is still failed.
+  Future<bool> resendEdited({
+    required String id,
+    required List<OrderLine> lines,
+    String? note,
+  }) async {
+    if (lines.isEmpty) return false;
+    final cleanNote = note?.trim();
+    final keepNote = cleanNote == null || cleanNote.isEmpty ? null : cleanNote;
+    final estimate = lines.fold<int>(0, (s, l) => s + l.estimatePaisa);
+    final ok = await _db.transaction(() async {
+      final row =
+          await (_db.select(_db.outbox)..where(
+                (o) =>
+                    o.id.equals(id) &
+                    o.kind.equals('invoice') &
+                    o.status.equals('failed'),
+              ))
+              .getSingleOrNull();
+      if (row == null) return false;
+      final body = jsonDecode(row.payload) as Map<String, dynamic>
+        ..remove('note')
+        ..['items'] = [
+          for (final l in lines) {'productId': l.product.id, 'qty': l.qty},
+        ];
+      if (keepNote != null) body['note'] = keepNote;
+      await (_db.update(_db.outbox)..where((o) => o.id.equals(id))).write(
+        OutboxCompanion(
+          payload: Value(jsonEncode(body)),
+          status: const Value('pending'),
+          attempts: const Value(0),
+          nextAttemptAt: const Value(null),
+          lastErrorCode: const Value(null),
+          lastErrorMessage: const Value(null),
+        ),
+      );
+      await (_db.update(
+        _db.localInvoices,
+      )..where((i) => i.id.equals(id))).write(
+        LocalInvoicesCompanion(
+          note: Value(keepNote),
+          linesJson: Value(_linesJson(lines)),
+          itemCount: Value(lines.length),
+          total: Value(fromPaisa(estimate)),
+          syncStatus: const Value('pending'),
+          errorMessage: const Value(null),
+        ),
+      );
+      return true;
+    });
+    if (ok) unawaited(_engine.kick());
+    return ok;
+  }
+
+  /// A failed invoice to edit, with its outlet if still on this phone; null
+  /// once it was sent or deleted.
+  Future<(LocalInvoiceRow, OutletRow?)?> failedInvoice(String id) async {
+    final queued =
+        await (_db.select(_db.outbox)
+              ..where((o) => o.id.equals(id) & o.status.equals('failed')))
+            .getSingleOrNull();
+    if (queued == null || queued.kind != 'invoice') return null;
+    final inv = await (_db.select(
+      _db.localInvoices,
+    )..where((i) => i.id.equals(id))).getSingleOrNull();
+    if (inv == null) return null;
+    final outlet = await (_db.select(
+      _db.outlets,
+    )..where((o) => o.id.equals(inv.outletId))).getSingleOrNull();
+    return (inv, outlet);
+  }
+
+  static String _linesJson(List<OrderLine> lines) => jsonEncode([
+    for (final l in lines)
+      {
+        'productId': l.product.id,
+        'name': l.product.name,
+        'unit': l.product.unit,
+        'price': l.product.invoicePrice,
+        'qty': l.qty,
+      },
+  ]);
 
   Future<void> _attachFix(String id) async {
     final fix = await silentFix();

@@ -17,6 +17,8 @@ Future<bool?> showReviewOrderSheet(
   required OutletRow outlet,
   required List<OrderLine> lines,
   required Future<void> Function(String? note) onSave,
+  String? initialNote,
+  String saveLabel = 'Save invoice',
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -31,6 +33,8 @@ Future<bool?> showReviewOrderSheet(
       outlet: outlet,
       lines: lines,
       onSave: onSave,
+      initialNote: initialNote,
+      saveLabel: saveLabel,
     ),
   );
 }
@@ -41,19 +45,23 @@ class _ReviewSheet extends StatefulWidget {
     required this.outlet,
     required this.lines,
     required this.onSave,
+    this.initialNote,
+    required this.saveLabel,
   });
 
   final String distributorName;
   final OutletRow outlet;
   final List<OrderLine> lines;
   final Future<void> Function(String? note) onSave;
+  final String? initialNote;
+  final String saveLabel;
 
   @override
   State<_ReviewSheet> createState() => _ReviewSheetState();
 }
 
 class _ReviewSheetState extends State<_ReviewSheet> {
-  final _note = TextEditingController();
+  late final _note = TextEditingController(text: widget.initialNote);
   bool _saving = false;
   String? _error;
 
@@ -270,7 +278,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                             color: AppColors.onPrimary,
                           ),
                         )
-                      : const Text('Save invoice'),
+                      : Text(widget.saveLabel),
                 ),
               ),
             ),

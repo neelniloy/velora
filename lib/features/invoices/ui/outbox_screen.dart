@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/providers.dart';
@@ -123,6 +125,9 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
                               onRetry: () =>
                                   ref.read(syncEngineProvider).retry(e.id),
                               onDelete: (what) => _discard(e, what),
+                              onEdit: e.kind == 'invoice'
+                                  ? () => context.push(Routes.editInvoice(e.id))
+                                  : null,
                             ),
                             const SizedBox(height: Space.x3),
                           ],
@@ -177,18 +182,25 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
   }
 }
 
+/// Refusals that only an edited order can get past.
+const _editOnly = {'PRODUCT_INACTIVE', 'VALIDATION_ERROR'};
+
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
     required this.entry,
     required this.invoice,
     this.onRetry,
     this.onDelete,
+    this.onEdit,
   });
 
   final OutboxEntry entry;
   final LocalInvoiceRow? invoice;
   final VoidCallback? onRetry;
   final ValueChanged<String>? onDelete;
+
+  /// Failed invoices: change the order, then it is sent again.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +219,8 @@ class _EntryCard extends StatelessWidget {
         ? (e.kind == 'check_in' ? 'check-in' : 'check-out')
         : 'outlet';
     final failed = e.status == 'failed';
+    // Sending it unchanged would fail the same way.
+    final mustEdit = failed && _editOnly.contains(e.lastErrorCode);
 
     final details = isInvoice && invoice != null
         ? '${invoice!.itemCount} ${invoice!.itemCount == 1 ? 'product' : 'products'} · Estimated ${fmt.money(invoice!.total)}'
@@ -328,16 +342,37 @@ class _EntryCard extends StatelessWidget {
                   ),
                   child: const Text('Delete'),
                 ),
-                FilledButton(
-                  onPressed: onRetry,
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    minimumSize: const Size(0, 48),
+                if (onEdit != null && mustEdit)
+                  FilledButton(
+                    onPressed: onEdit,
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 48),
+                    ),
+                    child: const Text('Edit'),
+                  )
+                else
+                  FilledButton(
+                    onPressed: onRetry,
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 48),
+                    ),
+                    child: const Text('Try again'),
                   ),
-                  child: const Text('Try again'),
-                ),
               ],
             ),
+            // Other refusals may pass unchanged (try again) or after an
+            // edit: offer both.
+            if (onEdit != null && !mustEdit)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: onEdit,
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Edit order'),
+                ),
+              ),
           ],
         ],
       ),
