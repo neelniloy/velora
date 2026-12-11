@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (72 in the app now)
+- [x] Tests: 29 passing (75 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -61,7 +61,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [ ] Targets: set targets (`targets.manage`) and SO target history
 - [x] Primary sales, collections, outstanding (More → Primary Sales / Collections): month of entries, distributor chips (a picker beyond 4), month total, all-time outstanding or advance per distributor or summed, entry details, Void for `*.void` only; works offline from the last load (checked on the phone: Dec primary ৳ 6,45,000.00, collections ৳ 4,61,000.00, outstanding ৳ 12,72,000.00, matching Targets)
 - [ ] Primary sales / collections: recording form (`*.create`, Admin tool); Void not tried (needs an Admin); distributor list loads the first 100 only (enough for SOs, not for a large manager scope)
-- [ ] Payslips (read only)
+- [x] Payslips (read only, More → Payslips): months with net pay and Paid / Partly paid / Unpaid; detail with net pay, paid and due, earnings and gross, deductions in red incl. absence (days × day rate), payments, office note; works offline from the last load (checked on the phone: Nov 2026 ৳ 28,000.00 − ৳ 700.00 − ৳ 1,076.92 = ৳ 26,223.08)
 
 ## 4. Field tracking (overdue since 09/12)
 - [ ] Background location pings on the phone, screen locked

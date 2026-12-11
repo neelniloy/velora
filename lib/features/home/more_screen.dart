@@ -42,7 +42,12 @@ class MoreScreen extends ConsumerWidget {
         any: ['collections.view'],
         onTap: () => context.push(Routes.collections),
       ),
-      _Item('Payslips', AppIcons.payslips, any: ['payroll.own_payslip']),
+      _Item(
+        'Payslips',
+        AppIcons.payslips,
+        any: ['payroll.own_payslip'],
+        onTap: () => context.push(Routes.payslips),
+      ),
       _Item('Announcements', AppIcons.announcements),
     ].where((i) => i.allowed(me)).toList();
 
