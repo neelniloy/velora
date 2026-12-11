@@ -53,7 +53,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Outlet detail: details, Call, Open Map (opens Google Maps, checked), New Invoice with the outlet chosen, latest invoices (server + unsent)
 - [x] Attendance tab: today banner (also on Home), month grid with letters (P, I, A, O, H, S), day list with time spans, day sheet with both selfies (checked on the phone with Arif's real December)
 - [x] Check In / Check Out: in-app front camera (no gallery), GPS fix with accuracy, saved offline, sent as multipart with the selfie; a check-out waits for its check-in; Already checked in/out counts as done (6 sync tests)
-- [ ] Attendance: take a real check-in and check-out on the phone (camera not tried yet; creates a real record for the day)
+- [x] Real check-in on the phone: Arif, 11/12/2026 9:06 am, selfie stored, GPS ± 15 m, synced in 7 s
+- [ ] Real check-out on the phone
 - [ ] Attendance: holidays for SOs (`/settings/calendar` needs `attendance.view`; SOs see Fridays off only) and leave days (only in the managers' monthly view)
 - [ ] Attendance: team daily / monthly views for managers (`attendance.view`)
 - [ ] Targets (view only)
