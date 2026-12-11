@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/phone.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -42,9 +43,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     final phone = _phone.text.trim();
     final password = _password.text;
+    final phoneError = phone.isEmpty
+        ? 'Enter your phone number.'
+        : bdMobileError(phone);
     setState(() {
       _fieldErrors = {
-        if (phone.isEmpty) 'phone': 'Enter your phone number.',
+        'phone': ?phoneError,
         if (password.isEmpty) 'password': 'Enter your password.',
       };
       _error = null;
@@ -82,10 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.telephoneNumber],
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
-                LengthLimitingTextInputFormatter(20),
-              ],
+              inputFormatters: const [BdMobileFormatter()],
               errorText: _fieldErrors['phone'],
             ),
             const SizedBox(height: Space.x4),

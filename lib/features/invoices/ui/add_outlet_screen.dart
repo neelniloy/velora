@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../core/format/phone.dart';
 import '../../../core/location/quick_fix.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -45,8 +46,6 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
   bool _saving = false;
   bool _submitted = false;
 
-  static final _bdMobile = RegExp(r'^01[3-9]\d{8}$');
-
   @override
   void initState() {
     super.initState();
@@ -88,11 +87,7 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
   }
 
   String? get _phoneError {
-    final p = _phone.text.trim();
-    if (p.isEmpty) return null;
-    return _bdMobile.hasMatch(p)
-        ? null
-        : 'Enter an 11-digit mobile number, like 01711000000.';
+    return bdMobileError(_phone.text.trim());
   }
 
   Future<void> _save() async {
@@ -171,10 +166,7 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
                           keyboardType: TextInputType.phone,
                           errorText: _submitted ? _phoneError : null,
                           textInputAction: TextInputAction.next,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(11),
-                          ],
+                          inputFormatters: const [BdMobileFormatter()],
                           onChanged: (_) => setState(() {}),
                         ),
                         const SizedBox(height: Space.x4),

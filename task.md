@@ -25,6 +25,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Tests: 29 passing (122 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
+- [x] Phone number checked on the phone before sending: digits only, at most 11, `01[3-9]` + 8 digits; a pasted `+880…` becomes `01…` (same rule for Add outlet, `lib/core/format/phone.dart`, tests)
 
 ## 2. Design system (from the reference UI)
 - [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
