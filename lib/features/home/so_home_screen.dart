@@ -166,7 +166,12 @@ class SoHomeScreen extends ConsumerWidget {
         ],
       ),
       SectionHeader(title: 'This month', action: fmt.month(d.month)),
-      _MonthCard(d: d),
+      _MonthCard(
+        d: d,
+        onTap: me.can('targets.view')
+            ? () => context.push(Routes.targets)
+            : null,
+      ),
     ];
   }
 }
@@ -568,13 +573,17 @@ class _OverviewCard extends StatelessWidget {
 }
 
 class _MonthCard extends StatelessWidget {
-  const _MonthCard({required this.d});
+  const _MonthCard({required this.d, this.onTap});
   final SoDashboard d;
+
+  /// Opens the Targets screen.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = d.targets;
     return SoftCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(Space.x3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

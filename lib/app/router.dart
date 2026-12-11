@@ -13,6 +13,7 @@ import '../features/invoices/ui/invoice_detail_screen.dart';
 import '../features/invoices/ui/new_invoice_screen.dart';
 import '../features/invoices/ui/outbox_screen.dart';
 import '../features/outlets/ui/outlet_detail_screen.dart';
+import '../features/targets/ui/targets_screen.dart';
 import '../core/db/app_database.dart';
 
 abstract final class Routes {
@@ -25,6 +26,7 @@ abstract final class Routes {
   static const changePassword = '/change-password';
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
+  static const targets = '/targets';
   static String invoice(String id) => '/invoices/$id';
   static String outlet(String id) => '/outlets/$id';
 }
@@ -104,6 +106,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             OutletDetailScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
+      GoRoute(path: Routes.targets, builder: (_, _) => const TargetsScreen()),
     ],
   );
 });

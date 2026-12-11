@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (66 in the app now)
+- [x] Tests: 29 passing (69 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -57,7 +57,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [ ] Real check-out on the phone
 - [ ] Attendance: holidays for SOs (`/settings/calendar` needs `attendance.view`; SOs see Fridays off only) and leave days (only in the managers' monthly view)
 - [ ] Attendance: team daily / monthly views for managers (`attendance.view`)
-- [ ] Targets (view only)
+- [x] Targets (view only): own targets by month (More → Targets, or tap This month on Home), achieved of target, coloured progress, to go; managers also get team totals and each SO; works offline from the last load (checked on the phone)
+- [ ] Targets: set targets (`targets.manage`) and SO target history
 - [ ] Primary sales, collections, outstanding
 - [ ] Payslips (read only)
 
