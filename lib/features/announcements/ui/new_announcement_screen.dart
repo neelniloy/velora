@@ -108,7 +108,10 @@ class _State extends ConsumerState<NewAnnouncementScreen> {
             body: _body.text.trim(),
             audience: _audience,
           );
-      if (mounted) Navigator.of(context).pop(count);
+      if (!mounted) return;
+      // Close the keyboard first, or it covers the "Sent to …" message.
+      FocusManager.instance.primaryFocus?.unfocus();
+      Navigator.of(context).pop(count);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(

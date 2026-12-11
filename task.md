@@ -97,7 +97,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Announcements: list (received and sent, newest first), detail with line breaks kept (sender sees who it went to), opened from More and from `announcement` notifications; a removed one says so (checked on the phone with Arif's)
 - [x] New announcement (`announcements.send`): title and message with limits, Everyone or roles (with `users.view`) and/or zones, confirm before sending, `NO_RECIPIENTS` keeps the form (tests only: Arif can't send)
 - [x] Announcements as Farhana: Sent tags, "To: SO, ASM, RMM", form with roles and zones from the server (Rakibul and Mahmudul can't send)
-- [ ] Announcements: a real send (reaches real phones; waiting for the go-ahead)
+- [x] Announcements: real send as Farhana on 11/12 ("Test – please ignore", Chattogram only): shows as Sent, "To: Everyone in Chattogram"; Arif (Dhaka) didn't get it. Keyboard now closes so the "Sent to …" message shows
+- [ ] Announcements: check a Chattogram user received it (e.g. sign in as someone in Chattogram)
 - [ ] User detail for `user_approved` / `super_admin_created` (text for now)
 - [ ] App icon badge count: waits for FCM; the bell dot covers it in the app
 
