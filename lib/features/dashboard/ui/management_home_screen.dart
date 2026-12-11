@@ -617,7 +617,7 @@ class _TodayCard extends StatelessWidget {
                 child: _Compare(
                   trend: trendOf(today.invoiceValue, y.invoiceValue),
                   text:
-                      'Yesterday ${fmt.money(y.invoiceValue)} · ${fmt.number(y.invoiceCount)} invoices',
+                      'Yesterday ${fmt.money(y.invoiceValue)} · ${fmt.number(y.invoiceCount)} invoice${y.invoiceCount == 1 ? '' : 's'}',
                 ),
               ),
           ],

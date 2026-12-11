@@ -171,7 +171,8 @@ class _State extends ConsumerState<ApprovalsScreen> {
                     pad.bottom + Space.x8,
                   ),
                   children: [
-                    if (_loaded)
+                    // The empty card says it when nobody is waiting.
+                    if (_loaded && _total > 0)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.x1,

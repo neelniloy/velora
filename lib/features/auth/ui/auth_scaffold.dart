@@ -26,7 +26,12 @@ class AuthScaffold extends StatelessWidget {
     return Scaffold(
       appBar: leading == null
           ? null
-          : AppBar(leading: leading, automaticallyImplyLeading: false),
+          : AppBar(
+              leading: leading,
+              // Room for a text button ("Log Out") without wrapping.
+              leadingWidth: leading is TextButton ? 120 : null,
+              automaticallyImplyLeading: false,
+            ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

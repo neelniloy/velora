@@ -23,7 +23,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
 - [x] Tests: 29 passing (115 in the app now)
-- [ ] Verify the 2FA path on the phone with a manager account
+- [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
+- [ ] 2FA: entering a code (setup and login) not tried on the phone
 
 ## 2. Design system (from the reference UI)
 - [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
@@ -77,14 +78,16 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## 5. Manager and admin screens
 - [x] Management Home (`dashboard.management`): emerald hero with the month's secondary sales and target meter; month and zone filters; today vs yesterday; primary / secondary / collection with ▲/▼ against the comparison period; target % (taps to Targets); field card; approvals; sales by day (tap a bar); top SOs, needs attention, top zones, best sellers / slow movers; works offline from the last load (tests incl. a small-phone render)
-- [ ] Management Home checked on the phone with a manager login (built against the API docs; SO Home unchanged)
+- [x] Management Home checked on the phone (Rakibul; Farhana for zone chips): figures match the drill-down and Arif's Targets; fixed "1 invoices"
 - [x] Approvals (`users.approve` + `users.view`; More → Approvals with a red count, and the Management Home approvals row): pending users with role, phone, employee code, reports to, added by and when; Approve (confirm) and Reject (reason required); someone else deciding first or a role at/above mine handled; count and dashboard refresh after each decision (tests)
-- [ ] Approvals checked on the phone with a manager login
+- [x] Approvals opens for Admins only (Farhana; RMM and ASM correctly don't see it); empty state checked
+- [ ] Approvals: Approve / Reject on the phone (needs a pending user: someone below Admin adds one on the web)
 - [x] Drill-down (`reports.view`; Reports tab, and the Management Home month cards and Today card): zone › distributor › SO › the SO's invoices (or primary sales / collections), metric switch and period (today, this month, last month, custom up to 366 days) kept as you go deeper, tappable breadcrumb, back steps up a level, total and % of total per row, uncredited row not tappable, invoices open their detail, ledger entries their details (tests incl. the full tap path against a fake server)
-- [ ] Drill-down checked on the phone with a manager login
+- [x] Drill-down checked on the phone (Rakibul): zone › distributor › SO › invoices › invoice detail, totals add up at every level
 - [x] Field Activity (`tracking.view`, Field tab; the Management Home field card opens it on open alerts): team alerts newest first, Open / Today / 7 days / 30 days / type filters, SO, type, zone, started, how long, Open / Resolved, escalation level; re-read every minute and on return to the app; load more
 - [x] Alert detail: Call SO, location on an OpenStreetMap map (credit shown) with Open in Google Maps, escalation timeline (start, each manager buzzed or told and when they answered, the SO's answer, resolved by whom / automatically, note), Acknowledge with an optional note for `tracking.respond` (tests)
-- [ ] Field Activity checked on the phone with a manager login; live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
+- [x] Field Activity checked on the phone (Rakibul): 9 alerts in 30 days, detail with map and timeline
+- [ ] Field Activity: Acknowledge an open alert on the phone (none open); live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
 - [ ] Manager buzzer (full-screen alarm for `field_alert_buzzer`): waits for the Firebase files
 - [ ] Admin screens (by permission)
 
@@ -93,7 +96,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Notifications screen: inbox with All / Unread, unread dot and white rows, tap marks read and opens Targets (at the notification's month) / Approvals / alert detail by type and permission, otherwise the full text in a sheet; Mark all read; Load more; bell dot on both Homes from `unread-count`, re-read on resume and on return (checked on the phone with Arif's inbox)
 - [x] Announcements: list (received and sent, newest first), detail with line breaks kept (sender sees who it went to), opened from More and from `announcement` notifications; a removed one says so (checked on the phone with Arif's)
 - [x] New announcement (`announcements.send`): title and message with limits, Everyone or roles (with `users.view`) and/or zones, confirm before sending, `NO_RECIPIENTS` keeps the form (tests only: Arif can't send)
-- [ ] Announcements: check sending on the phone with a manager or Admin login
+- [x] Announcements as Farhana: Sent tags, "To: SO, ASM, RMM", form with roles and zones from the server (Rakibul and Mahmudul can't send)
+- [ ] Announcements: a real send (reaches real phones; waiting for the go-ahead)
 - [ ] User detail for `user_approved` / `super_admin_created` (text for now)
 - [ ] App icon badge count: waits for FCM; the bell dot covers it in the app
 
