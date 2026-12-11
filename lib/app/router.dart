@@ -23,6 +23,8 @@ import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
 import '../features/notifications/ui/notifications_screen.dart';
+import '../features/announcements/ui/announcements_screen.dart';
+import '../features/announcements/ui/new_announcement_screen.dart';
 import '../features/tracking/ui/tracking_setup_screen.dart';
 import '../core/db/app_database.dart';
 
@@ -46,6 +48,9 @@ abstract final class Routes {
   static const drill = '/drill';
   static const approvals = '/approvals';
   static const notifications = '/notifications';
+  static const announcements = '/announcements';
+  static const newAnnouncement = '/announcements/new';
+  static String announcement(String id) => '/announcements/$id';
 
   /// The drill-down for [metric] over `from`–`to` (inclusive YYYY-MM-DD).
   static String drillDown(String metric, String from, String to) => Uri(
@@ -161,6 +166,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: Routes.announcements,
+        builder: (_, _) => const AnnouncementsScreen(),
+      ),
+      // Before :id, so "new" isn't read as an id.
+      GoRoute(
+        path: Routes.newAnnouncement,
+        builder: (_, _) => const NewAnnouncementScreen(),
+      ),
+      GoRoute(
+        path: '/announcements/:id',
+        builder: (_, s) =>
+            AnnouncementDetailScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.drill,

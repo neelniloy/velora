@@ -27,6 +27,8 @@ class AppTextField extends StatefulWidget {
     this.prefixText,
     this.suffixText,
     this.autofocus = false,
+    this.minLines,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -50,6 +52,10 @@ class AppTextField extends StatefulWidget {
   final String? suffixText;
   final bool autofocus;
 
+  /// For a message box: e.g. minLines 5, maxLines 12.
+  final int? minLines;
+  final int? maxLines;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
@@ -71,6 +77,8 @@ class _AppTextFieldState extends State<AppTextField> {
           keyboardType: w.keyboardType,
           textInputAction: w.textInputAction,
           obscureText: _hidden,
+          minLines: w.obscure ? null : w.minLines,
+          maxLines: w.obscure ? 1 : w.maxLines,
           readOnly: w.readOnly,
           autofocus: w.autofocus,
           autofillHints: w.autofillHints,

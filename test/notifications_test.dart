@@ -93,6 +93,7 @@ void main() {
           targets: (m) => m == null ? '/targets' : '/targets?month=$m',
           approvals: '/approvals',
           fieldAlert: (id) => '/field/alerts/$id',
+          announcement: (id) => '/announcements/$id',
         );
     String? path(NotificationTarget x) => x is OpenRoute ? x.path : null;
 
@@ -113,7 +114,11 @@ void main() {
     );
     expect(t('field_alert_info', {'tracking.view'}), isA<ShowText>());
     expect(t('field_alert_resolved', {}, {'alertId': 'a9'}), isA<ShowText>());
-    expect(t('announcement', {'targets.view'}), isA<ShowText>());
+    expect(
+      path(t('announcement', {}, {'announcementId': 'an1'})),
+      '/announcements/an1',
+    );
+    expect(t('announcement', {}), isA<ShowText>());
     expect(t('something_new', {}), isA<ShowText>());
   });
 
@@ -149,7 +154,7 @@ void main() {
   }
 
   final rows = [
-    _n('n1', 'announcement', 'Eid stock plan', data: {'announcementId': 'an1'}),
+    _n('n1', 'user_approved', 'Eid stock plan', data: {'userId': 'u1'}),
     _n(
       'n2',
       'field_alert_resolved',
@@ -194,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.count('/notifications/n1/read'), 1);
-    // No announcement screen yet: the sheet shows the whole body.
+    // No user detail screen yet: the sheet shows the whole body.
     expect(find.text('Body of Eid stock plan'), findsNWidgets(2));
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();

@@ -50,7 +50,11 @@ class MoreScreen extends ConsumerWidget {
         any: ['payroll.own_payslip'],
         onTap: () => context.push(Routes.payslips),
       ),
-      _Item('Announcements', AppIcons.announcements),
+      _Item(
+        'Announcements',
+        AppIcons.announcements,
+        onTap: () => context.push(Routes.announcements),
+      ),
       if (me.tracking.enabled)
         _Item(
           'Field tracking',

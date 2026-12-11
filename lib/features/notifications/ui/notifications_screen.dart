@@ -110,6 +110,7 @@ class _State extends ConsumerState<NotificationsScreen> {
       targets: (m) => m == null ? Routes.targets : Routes.targetsFor(m),
       approvals: Routes.approvals,
       fieldAlert: Routes.fieldAlert,
+      announcement: Routes.announcement,
     );
     switch (target) {
       case OpenRoute(:final path):

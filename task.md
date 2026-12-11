@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (108 in the app now)
+- [x] Tests: 29 passing (115 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -91,7 +91,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 ## 6. Notifications
 - [ ] FCM token registration, `DELETE /devices` on logout
 - [x] Notifications screen: inbox with All / Unread, unread dot and white rows, tap marks read and opens Targets (at the notification's month) / Approvals / alert detail by type and permission, otherwise the full text in a sheet; Mark all read; Load more; bell dot on both Homes from `unread-count`, re-read on resume and on return (checked on the phone with Arif's inbox)
-- [ ] Announcements screen (and `announcement` notifications opening it; they show the text for now)
+- [x] Announcements: list (received and sent, newest first), detail with line breaks kept (sender sees who it went to), opened from More and from `announcement` notifications; a removed one says so (checked on the phone with Arif's)
+- [x] New announcement (`announcements.send`): title and message with limits, Everyone or roles (with `users.view`) and/or zones, confirm before sending, `NO_RECIPIENTS` keeps the form (tests only: Arif can't send)
+- [ ] Announcements: check sending on the phone with a manager or Admin login
 - [ ] User detail for `user_approved` / `super_admin_created` (text for now)
 - [ ] App icon badge count: waits for FCM; the bell dot covers it in the app
 

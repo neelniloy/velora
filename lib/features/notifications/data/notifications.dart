@@ -74,6 +74,7 @@ NotificationTarget targetOf(
   required String Function(String? month) targets,
   required String approvals,
   required String Function(String id) fieldAlert,
+  required String Function(String id) announcement,
 }) {
   switch (n.type) {
     case 'target_assigned':
@@ -91,9 +92,12 @@ NotificationTarget targetOf(
       return id != null && can('tracking.view')
           ? OpenRoute(fieldAlert(id))
           : const ShowText();
+    case 'announcement':
+      final id = n.str('announcementId');
+      return id != null ? OpenRoute(announcement(id)) : const ShowText();
     default:
-      // announcement, user_approved, super_admin_created: their screens
-      // come later; the text says what happened.
+      // user_approved, super_admin_created: the user detail screen comes
+      // later; the text says what happened.
       return const ShowText();
   }
 }

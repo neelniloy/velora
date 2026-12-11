@@ -27,6 +27,10 @@ Future<void> main() async {
   final db = AppDatabase();
 
   final app = ProviderScope(
+    // Riverpod 3 retries a failed provider for up to ~30 s by default, so a
+    // 404 or being offline showed a spinner that long. The API client
+    // already retries network failures once; screens offer Try again.
+    retry: (_, _) => null,
     overrides: [
       secureStoreProvider.overrideWithValue(store),
       deviceHeadersProvider.overrideWithValue(headers),
