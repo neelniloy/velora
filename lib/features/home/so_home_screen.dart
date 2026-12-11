@@ -11,6 +11,7 @@ import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/soft.dart';
+import '../attendance/ui/attendance_banner.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../invoices/data/invoice_models.dart';
@@ -84,6 +85,10 @@ class SoHomeScreen extends ConsumerWidget {
           const SizedBox(height: Space.x4),
           _StatusChips(offline: offline, result: dash.value),
           const SizedBox(height: Space.x5),
+          if (me.can('attendance.self')) ...[
+            const AttendanceBanner(),
+            const SizedBox(height: Space.x4),
+          ],
           ...switch (dash) {
             AsyncData(:final value) => _body(context, ref, me, value),
             AsyncError(:final error) => [

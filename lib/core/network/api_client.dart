@@ -208,6 +208,8 @@ class ApiClient {
     try {
       o.extra['retried'] = true;
       o.headers['Authorization'] = 'Bearer $_accessToken';
+      // A multipart body (attendance selfie) can only be sent once.
+      if (o.data is FormData) o.data = (o.data as FormData).clone();
       h.resolve(await _dio.fetch(o));
     } on DioException catch (e2) {
       h.next(e2);

@@ -52,6 +52,7 @@ const _messages = <String, String>{
   'NOT_CHECKED_IN': 'You haven\'t checked in today.',
   'SELFIE_REQUIRED': 'Take a selfie to check in.',
   'INVALID_SELFIE': 'That photo didn\'t work. Take the selfie again.',
+  'WEB_ATTENDANCE_NOT_ALLOWED': 'Check in from the app.',
 };
 
 /// The sentence to show for [error].

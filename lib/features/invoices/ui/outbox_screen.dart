@@ -99,7 +99,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
                           Text('Everything is synced', style: AppText.headline),
                           const SizedBox(height: Space.x1),
                           Text(
-                            'Invoices and outlets you save on this phone appear here until they reach the server.',
+                            'Invoices, outlets and check-ins you save on this phone appear here until they reach the server.',
                             style: AppText.caption,
                             textAlign: TextAlign.center,
                           ),
@@ -194,18 +194,31 @@ class _EntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry;
     final isInvoice = e.kind == 'invoice';
+    final isMark = e.kind == 'check_in' || e.kind == 'check_out';
     final body = jsonDecode(e.payload) as Map<String, dynamic>;
     final title = isInvoice
         ? (invoice?.outletName ?? 'Invoice')
+        : isMark
+        ? (e.kind == 'check_in' ? 'Check In' : 'Check Out')
         : (body['name'] as String? ?? 'Outlet');
-    final what = isInvoice ? 'invoice' : 'outlet';
+    final what = isInvoice
+        ? 'invoice'
+        : isMark
+        ? (e.kind == 'check_in' ? 'check-in' : 'check-out')
+        : 'outlet';
     final failed = e.status == 'failed';
 
     final details = isInvoice && invoice != null
         ? '${invoice!.itemCount} ${invoice!.itemCount == 1 ? 'product' : 'products'} · Estimated ${fmt.money(invoice!.total)}'
+        : isMark
+        ? 'Selfie and location saved'
         : 'New outlet';
     final when = fmt.dateTime(
-      isInvoice && invoice != null ? invoice!.clientCreatedAt : e.createdAt,
+      isInvoice && invoice != null
+          ? invoice!.clientCreatedAt
+          : isMark
+          ? DateTime.parse(body['recordedAt'] as String)
+          : e.createdAt,
     );
 
     final StatusPill pill;
@@ -238,7 +251,11 @@ class _EntryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconCircle(
-                icon: isInvoice ? AppIcons.invoices : AppIcons.outlets,
+                icon: isInvoice
+                    ? AppIcons.invoices
+                    : isMark
+                    ? AppIcons.attendance
+                    : AppIcons.outlets,
                 size: 40,
               ),
               const SizedBox(width: Space.x3),

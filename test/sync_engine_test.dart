@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -258,5 +259,85 @@ void main() {
     expect(await e.discard('i-1'), isTrue);
     expect(await db.select(db.outbox).get(), isEmpty);
     expect(await db.select(db.localInvoices).get(), isEmpty);
+  });
+
+  Future<File> queueMark(String id, String kind, {DateTime? created}) async {
+    final f = File('${Directory.systemTemp.path}/velora-test-$id.jpg')
+      ..writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xD9]);
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: id,
+            kind: kind,
+            payload: jsonEncode({
+              'id': id,
+              'recordedAt': '2026-12-10T03:00:00.000Z',
+              'lat': 23.78,
+              'lng': 90.40,
+              'accuracyM': 8,
+              'isMocked': false,
+              'selfiePath': f.path,
+            }),
+            createdAt: created ?? DateTime(2026, 12, 10, 9),
+            userId: const Value(_me),
+          ),
+        );
+    return f;
+  }
+
+  test(
+    'sends a check-in as multipart with the selfie, then deletes it',
+    () async {
+      final server = FakeServer(
+        (o) => (
+          201,
+          {
+            'data': {'id': 'c1'},
+          },
+        ),
+      );
+      final f = await queueMark('c1', 'check_in');
+      await engine(server).kick();
+
+      final call = server.calls.single;
+      expect(call.path, '/attendance/check-in');
+      final form = call.data as FormData;
+      expect(form.files.single.key, 'selfie');
+      expect({
+        for (final e in form.fields) e.key: e.value,
+      }, containsPair('accuracyM', '8'));
+      expect(form.fields.any((e) => e.key == 'selfiePath'), isFalse);
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(f.existsSync(), isFalse);
+    },
+  );
+
+  test('a check-out waits while the check-in is still on the phone', () async {
+    final server = FakeServer((o) => (503, _err('SERVER_ERROR')));
+    await queueMark('in', 'check_in', created: DateTime(2026, 12, 10, 9));
+    await queueMark('out', 'check_out', created: DateTime(2026, 12, 10, 18));
+    await engine(server).kick();
+    expect(server.count('/attendance/check-in'), 1);
+    expect(server.count('/attendance/check-out'), 0);
+  });
+
+  test('already checked in counts as done', () async {
+    final server = FakeServer((o) => (409, _err('ALREADY_CHECKED_IN')));
+    final f = await queueMark('c1', 'check_in');
+    await engine(server).kick();
+    expect(await db.select(db.outbox).get(), isEmpty);
+    expect(f.existsSync(), isFalse);
+  });
+
+  test('a lost selfie marks the check-in failed with a reason', () async {
+    final server = FakeServer((o) => (201, {'data': {}}));
+    final f = await queueMark('c1', 'check_in');
+    f.deleteSync();
+    await engine(server).kick();
+    final row = await db.select(db.outbox).getSingle();
+    expect(row.status, 'failed');
+    expect(row.lastErrorCode, 'SELFIE_MISSING');
+    expect(server.calls, isEmpty);
   });
 }

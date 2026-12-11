@@ -7,6 +7,7 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
 import 'home_tab.dart';
@@ -69,7 +70,7 @@ List<_Tab> _tabsFor(Me me) {
     'attendance',
     'Attendance',
     AppIcons.attendance,
-    (_) => const PlaceholderTab(title: 'Attendance'),
+    (_) => const AttendanceScreen(),
   );
 
   // Managers see monitoring first; field staff see their daily work first.

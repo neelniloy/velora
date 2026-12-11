@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -14,7 +16,8 @@ import 'reference_sync.dart';
 
 /// Sends the outbox to the server (docs/mobile/offline-sync.md):
 /// - one run at a time;
-/// - outlets before invoices, oldest first;
+/// - check-ins before check-outs, then outlets before invoices, oldest
+///   first;
 /// - the record's UUID is never regenerated, so a resend can't duplicate;
 /// - network trouble, 5xx or 429: stays pending, retried with backoff;
 /// - a business error (4xx with a code): failed, shown in "Needs attention".
@@ -32,8 +35,23 @@ class SyncEngine {
   final ApiClient _api;
   final ReferenceSync reference;
 
-  static const _order = ['outlet', 'invoice', 'alert', 'alert_response'];
-  static const _paths = {'outlet': '/outlets', 'invoice': '/invoices'};
+  static const _order = [
+    'check_in',
+    'check_out',
+    'outlet',
+    'invoice',
+    'alert',
+    'alert_response',
+  ];
+  static const _paths = {
+    'check_in': '/attendance/check-in',
+    'check_out': '/attendance/check-out',
+    'outlet': '/outlets',
+    'invoice': '/invoices',
+  };
+
+  /// Kinds sent as multipart with the selfie file named in `selfiePath`.
+  static const _attendance = {'check_in', 'check_out'};
   static const backoff = [
     Duration(seconds: 5),
     Duration(seconds: 30),
@@ -128,10 +146,14 @@ class SyncEngine {
   /// The SO chose to delete an unsent record. Returns false (and deletes
   /// nothing) if it is being sent at this moment.
   Future<bool> discard(String id) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.outbox,
+    )..where((o) => o.id.equals(id))).getSingleOrNull();
     final n = await (_db.delete(
       _db.outbox,
     )..where((o) => o.id.equals(id) & o.status.isNotValue('sending'))).go();
     if (n == 0) return false;
+    if (row != null) await _deleteSelfie(row);
     await (_db.delete(_db.localInvoices)..where((i) => i.id.equals(id))).go();
     await (_db.delete(
       _db.outlets,
@@ -184,6 +206,8 @@ class SyncEngine {
                 .get())
             .map((o) => o.id)
             .toSet();
+    // A check-out waits for the check-in still on this phone.
+    var checkInWaiting = await _hasCheckIn(uid);
 
     for (final row in due) {
       if (_userId != uid) return; // signed out mid-run
@@ -193,6 +217,7 @@ class SyncEngine {
       if (row.kind == 'invoice' && waitingOutlets.contains(body['outletId'])) {
         continue;
       }
+      if (row.kind == 'check_out' && checkInWaiting) continue;
 
       // Claim it atomically: if the SO deleted it meanwhile, skip.
       final claimed =
@@ -202,12 +227,22 @@ class SyncEngine {
               .write(const OutboxCompanion(status: Value('sending')));
       if (claimed == 0) continue;
       try {
-        final res = await _api.post<Map<String, dynamic>>(path, body: body);
+        final res = await _api.post<Map<String, dynamic>>(
+          path,
+          body: _attendance.contains(row.kind) ? await _multipart(body) : body,
+        );
         await _onSent(row, res.data);
         if (row.kind == 'outlet') waitingOutlets.remove(row.id);
+        if (row.kind == 'check_in') checkInWaiting = await _hasCheckIn(uid);
       } on ApiException catch (e) {
         final stop = await _onError(row, e);
         if (stop) return;
+      } on PathNotFoundException {
+        await _fail(
+          row,
+          'SELFIE_MISSING',
+          'The selfie for this was lost. Delete it and do it again.',
+        );
       } catch (e) {
         // Not an API error (bad payload, bug): park it where the SO sees it.
         await _fail(row, 'APP_ERROR', "This record couldn't be sent.");
@@ -235,6 +270,8 @@ class SyncEngine {
             await _db
                 .into(_db.outlets)
                 .insertOnConflictUpdate(outletFromJson(data));
+          case 'check_in' || 'check_out':
+            await _deleteSelfie(row);
         }
         await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
       });
@@ -266,6 +303,20 @@ class SyncEngine {
     if (e.code == 'INVOICE_ID_CONFLICT' && row.kind == 'invoice') {
       await _reassignInvoiceId(row);
       _again = true;
+      return false;
+    }
+    if (e.code == 'ATTENDANCE_ID_CONFLICT' && _attendance.contains(row.kind)) {
+      await _reassignId(row);
+      _again = true;
+      return false;
+    }
+
+    // The day already has this mark (sent from elsewhere, or an earlier
+    // copy): nothing left to send.
+    if ((e.code == 'ALREADY_CHECKED_IN' && row.kind == 'check_in') ||
+        (e.code == 'ALREADY_CHECKED_OUT' && row.kind == 'check_out')) {
+      await _deleteSelfie(row);
+      await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
       return false;
     }
 
@@ -305,6 +356,50 @@ class SyncEngine {
     await (_db.update(_db.localInvoices)..where((i) => i.id.equals(row.id)))
         .write(LocalInvoicesCompanion(id: Value(id)));
   });
+
+  Future<void> _reassignId(OutboxEntry row) => _db.transaction(() async {
+    final id = const Uuid().v4();
+    final body = jsonDecode(row.payload) as Map<String, dynamic>..['id'] = id;
+    await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
+    await _db
+        .into(_db.outbox)
+        .insert(
+          row.copyWith(id: id, payload: jsonEncode(body), status: 'pending'),
+        );
+  });
+
+  Future<bool> _hasCheckIn(String uid) async =>
+      (await (_db.select(_db.outbox)
+            ..where((o) => o.kind.equals('check_in') & o.userId.equals(uid))
+            ..limit(1))
+          .getSingleOrNull()) !=
+      null;
+
+  /// The check-in / check-out body as multipart, with the selfie file.
+  static Future<FormData> _multipart(Map<String, dynamic> body) async {
+    final path = body['selfiePath'] as String;
+    if (!await File(path).exists()) {
+      throw PathNotFoundException(path, const OSError());
+    }
+    return FormData.fromMap({
+      for (final e in body.entries)
+        if (e.key != 'selfiePath') e.key: '${e.value}',
+      'selfie': await MultipartFile.fromFile(
+        path,
+        filename: 'selfie.jpg',
+        contentType: DioMediaType('image', 'jpeg'),
+      ),
+    });
+  }
+
+  static Future<void> _deleteSelfie(OutboxEntry row) async {
+    if (!_attendance.contains(row.kind)) return;
+    final path = (jsonDecode(row.payload) as Map)['selfiePath'] as String?;
+    if (path == null) return;
+    try {
+      await File(path).delete();
+    } catch (_) {}
+  }
 
   /// One timer for the earliest pending retry.
   Future<void> _scheduleRetry() async {

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>For your check-in selfie.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Velora records where outlets are added, where orders are taken and your attendance check-ins.</string>
 	<key>CFBundleDevelopmentRegion</key>

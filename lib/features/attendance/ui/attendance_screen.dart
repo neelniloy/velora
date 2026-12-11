@@ -1,0 +1,726 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/format/format.dart' as fmt;
+import '../../../core/network/error_messages.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/soft.dart';
+import '../../auth/session_controller.dart';
+import '../data/attendance_models.dart';
+import '../data/attendance_repository.dart';
+import 'attendance_banner.dart';
+
+/// The Attendance tab (design guide §13.9): today's banner with Check In /
+/// Check Out, then a month of coloured squares and the list of days.
+class AttendanceScreen extends ConsumerStatefulWidget {
+  const AttendanceScreen({super.key});
+
+  @override
+  ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
+}
+
+class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
+  late String _month = fmt.apiMonth(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    if (session is! SignedIn) return const SizedBox.shrink();
+    final me = session.me;
+    final top = MediaQuery.paddingOf(context).top;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final thisMonth = fmt.apiMonth(DateTime.now());
+
+    return WarmBackground(
+      child: Stack(
+        children: [
+          RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () =>
+                ref.refresh(attendanceMonthProvider(_month).future),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                Space.x4,
+                top + Space.x4,
+                Space.x4,
+                bottom + Space.x6,
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x1),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Attendance',
+                      style: AppText.title.copyWith(fontSize: 26),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.x4),
+                const AttendanceBanner(),
+                if (me.can('attendance.self')) ...[
+                  const SizedBox(height: Space.x5),
+                  Row(
+                    children: [
+                      CircleIconButton(
+                        icon: AppIcons.backIos,
+                        tooltip: 'Previous month',
+                        onPressed: () =>
+                            setState(() => _month = shiftMonth(_month, -1)),
+                      ),
+                      Expanded(
+                        child: Text(
+                          fmt.month(_month),
+                          textAlign: TextAlign.center,
+                          style: AppText.headline,
+                        ),
+                      ),
+                      // No months after this one.
+                      if (_month == thisMonth)
+                        const SizedBox(width: Sizes.circleButton)
+                      else
+                        CircleIconButton(
+                          icon: AppIcons.chevronRight,
+                          tooltip: 'Next month',
+                          onPressed: () =>
+                              setState(() => _month = shiftMonth(_month, 1)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.x3),
+                  _Month(month: _month),
+                ],
+              ],
+            ),
+          ),
+          // Keeps scrolled content from running under the status bar.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top,
+            child: const ColoredBox(color: AppColors.canvasTop),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Month extends ConsumerWidget {
+  const _Month({required this.month});
+  final String month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(attendanceMonthProvider(month));
+    final calendar =
+        ref
+            .watch(workCalendarProvider(int.parse(month.substring(0, 4))))
+            .value ??
+        WorkCalendar.fallback;
+    final pending = ref.watch(pendingMarksProvider).value ?? const [];
+
+    return switch (data) {
+      AsyncData(:final value) => _content(
+        context,
+        value.days,
+        value.savedAt,
+        calendar,
+        pending,
+      ),
+      AsyncError(:final error) => SoftCard(
+        child: Column(
+          children: [
+            Text(
+              "Couldn't load this month",
+              style: AppText.cardTitle,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: Space.x1),
+            Text(
+              friendlyError(error),
+              style: AppText.caption,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: Space.x3),
+            OutlinedButton(
+              onPressed: () => ref.invalidate(attendanceMonthProvider(month)),
+              style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+      _ => const Padding(
+        padding: EdgeInsets.all(Space.x12),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      ),
+    };
+  }
+
+  Widget _content(
+    BuildContext context,
+    List<AttendanceDay> days,
+    DateTime? savedAt,
+    WorkCalendar calendar,
+    List<PendingMark> pending,
+  ) {
+    final today = fmt.apiDate(DateTime.now());
+    final byDate = {for (final d in days) d.date: d};
+    final waitingDates = {
+      for (final p in pending)
+        if (p.date.startsWith(month)) p.date,
+    };
+    final dates = datesOfMonth(month);
+    final kinds = {
+      for (final d in dates)
+        d: classifyDay(
+          date: d,
+          today: today,
+          day: byDate[d],
+          hasPending: waitingDates.contains(d),
+          calendar: calendar,
+        ),
+    };
+    final present = kinds.values
+        .where((k) => k == DayKind.present || k == DayKind.live)
+        .length;
+    final absent = kinds.values.where((k) => k == DayKind.absent).length;
+    final listed = [
+      for (final d in dates.reversed)
+        if (byDate[d] != null || waitingDates.contains(d)) d,
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (savedAt != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.x2),
+            child: Text(
+              'Offline · saved ${fmt.relative(savedAt)}',
+              style: AppText.caption,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        SoftCard(
+          padding: const EdgeInsets.all(Space.x4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: StatTile(label: 'Present', value: '$present'),
+                  ),
+                  const SizedBox(width: Space.x2),
+                  Expanded(
+                    child: StatTile(label: 'No check-in', value: '$absent'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.x4),
+              _Grid(
+                dates: dates,
+                kinds: kinds,
+                today: today,
+                onTap: (d) {
+                  final day = byDate[d];
+                  if (day != null) showDaySheet(context, day);
+                },
+              ),
+              const SizedBox(height: Space.x4),
+              const _Legend(),
+              if (!calendar.known) ...[
+                const SizedBox(height: Space.x2),
+                Text(
+                  'Fridays are shown as days off. Holidays come from your admin and may not show here.',
+                  style: AppText.caption.copyWith(fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SectionHeader(title: 'Days'),
+        if (listed.isEmpty)
+          Text('No attendance this month.', style: AppText.caption),
+        for (final d in listed) ...[
+          _DayRow(
+            date: d,
+            day: byDate[d],
+            pending: [
+              for (final p in pending)
+                if (p.date == d) p,
+            ],
+            kind: kinds[d]!,
+          ),
+          const SizedBox(height: Space.x3),
+        ],
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------------ grid
+
+({Color fg, Color bg}) _colours(DayKind k) => switch (k) {
+  DayKind.present => (fg: AppColors.onPrimary, bg: AppColors.success),
+  DayKind.live => (fg: AppColors.success, bg: AppColors.successTint),
+  DayKind.incomplete => (fg: AppColors.warning, bg: AppColors.warningTint),
+  DayKind.absent => (fg: AppColors.danger, bg: AppColors.dangerTint),
+  DayKind.dayOff => (fg: AppColors.neutral, bg: AppColors.neutralTint),
+  DayKind.holiday => (fg: AppColors.info, bg: AppColors.infoTint),
+  DayKind.waiting => (fg: AppColors.warning, bg: AppColors.surface),
+  DayKind.future ||
+  DayKind.none => (fg: AppColors.textTertiary, bg: AppColors.panel),
+};
+
+class _Grid extends StatelessWidget {
+  const _Grid({
+    required this.dates,
+    required this.kinds,
+    required this.today,
+    required this.onTap,
+  });
+
+  final List<String> dates;
+  final Map<String, DayKind> kinds;
+  final String today;
+  final ValueChanged<String> onTap;
+
+  // The week starts on Saturday: Bangladesh's work week, Friday last.
+  static const _heads = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'];
+
+  @override
+  Widget build(BuildContext context) {
+    // ISO weekday 6 (Saturday) → column 0.
+    final lead = (DateTime.parse(dates.first).weekday + 1) % 7;
+    final cells = <String?>[...List.filled(lead, null), ...dates];
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 6.0;
+        final size = (c.maxWidth - gap * 6) / 7;
+        return Column(
+          children: [
+            Row(
+              children: [
+                for (final (i, h) in _heads.indexed) ...[
+                  if (i > 0) const SizedBox(width: gap),
+                  SizedBox(
+                    width: size,
+                    child: Text(
+                      h,
+                      textAlign: TextAlign.center,
+                      style: AppText.caption.copyWith(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: gap),
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final d in cells)
+                  d == null
+                      ? SizedBox.square(dimension: size)
+                      : _Square(
+                          date: d,
+                          kind: kinds[d]!,
+                          isToday: d == today,
+                          size: size,
+                          onTap: () => onTap(d),
+                        ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Square extends StatelessWidget {
+  const _Square({
+    required this.date,
+    required this.kind,
+    required this.isToday,
+    required this.size,
+    required this.onTap,
+  });
+
+  final String date;
+  final DayKind kind;
+  final bool isToday;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _colours(kind);
+    final day = int.parse(date.substring(8));
+    return Semantics(
+      label: [
+        fmt.date(date),
+        if (kind.label.isNotEmpty) kind.label,
+        if (isToday) 'today',
+      ].join(', '),
+      excludeSemantics: true,
+      button:
+          kind == DayKind.present ||
+          kind == DayKind.live ||
+          kind == DayKind.incomplete,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: c.bg,
+            borderRadius: BorderRadius.circular(10),
+            border: isToday
+                ? Border.all(color: AppColors.primary, width: 2)
+                : kind == DayKind.live || kind == DayKind.waiting
+                ? Border.all(color: c.fg)
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '$day',
+                style: AppText.caption.copyWith(
+                  fontSize: 11,
+                  height: 1.1,
+                  color: c.fg,
+                ),
+              ),
+              if (kind.letter.isNotEmpty)
+                Text(
+                  kind.letter,
+                  style: AppText.label.copyWith(
+                    fontSize: 13,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                    color: c.fg,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    const shown = [
+      DayKind.present,
+      DayKind.incomplete,
+      DayKind.absent,
+      DayKind.dayOff,
+      DayKind.holiday,
+      DayKind.waiting,
+    ];
+    return Wrap(
+      spacing: Space.x3,
+      runSpacing: Space.x2,
+      children: [
+        for (final k in shown)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _colours(k).bg,
+                  borderRadius: BorderRadius.circular(5),
+                  border: k == DayKind.waiting
+                      ? Border.all(color: _colours(k).fg)
+                      : null,
+                ),
+                child: Text(
+                  k.letter,
+                  style: AppText.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: _colours(k).fg,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(k.label, style: AppText.caption.copyWith(fontSize: 12)),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------- day rows
+
+class _DayRow extends StatelessWidget {
+  const _DayRow({
+    required this.date,
+    required this.day,
+    required this.pending,
+    required this.kind,
+  });
+
+  final String date;
+  final AttendanceDay? day;
+  final List<PendingMark> pending;
+  final DayKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    DateTime? at(MarkKind k) =>
+        pending.where((p) => p.kind == k && !p.failed).firstOrNull?.recordedAt;
+    final inAt = day?.checkIn?.at ?? at(MarkKind.checkIn);
+    final outAt = day?.checkOut?.at ?? at(MarkKind.checkOut);
+    final c = _colours(kind);
+    final waiting = pending.any((p) => !p.failed);
+
+    return SoftCard(
+      onTap: day == null ? null : () => showDaySheet(context, day!),
+      padding: const EdgeInsets.all(Space.x4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${_weekday(date)}, ${fmt.date(date)}',
+                  style: AppText.bodyStrong,
+                ),
+              ),
+              StatusPill(
+                label: waiting && kind != DayKind.waiting
+                    ? 'Waiting to sync'
+                    : kind.label,
+                tone: switch (kind) {
+                  DayKind.present || DayKind.live => StatusTone.success,
+                  DayKind.incomplete || DayKind.waiting => StatusTone.warning,
+                  _ => StatusTone.neutral,
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.x3),
+          _Span(inAt: inAt, outAt: outAt, colour: c.fg),
+          if (day?.checkIn?.isMocked == true ||
+              day?.checkOut?.isMocked == true) ...[
+            const SizedBox(height: Space.x2),
+            Text(
+              'Mock location detected',
+              style: AppText.caption.copyWith(color: AppColors.danger),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _weekday(String date) => const [
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+][DateTime.parse(date).weekday - 1];
+
+/// `9:02 am ●── 8h 58m ──● 6:00 pm` (design guide §13.9).
+class _Span extends StatelessWidget {
+  const _Span({required this.inAt, required this.outAt, required this.colour});
+  final DateTime? inAt;
+  final DateTime? outAt;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.body.copyWith(fontFeatures: AppText.tabular);
+    Widget dot(bool filled) => Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? AppColors.primary : AppColors.surface,
+        border: Border.all(color: AppColors.primary, width: 2),
+      ),
+    );
+    final span = inAt != null && outAt != null
+        ? fmt.duration(outAt!.difference(inAt!))
+        : 'no check-out';
+    return Semantics(
+      label: inAt == null
+          ? 'No check-in'
+          : 'Checked in ${fmt.time(inAt)}, ${outAt == null ? 'no check-out' : 'checked out ${fmt.time(outAt)}, $span'}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Text(inAt == null ? '—' : fmt.time(inAt), style: style),
+          const SizedBox(width: Space.x2),
+          dot(true),
+          Expanded(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(height: 2, color: AppColors.hairline),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x2),
+                  color: AppColors.surface,
+                  child: Text(
+                    span,
+                    style: AppText.caption.copyWith(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          dot(outAt != null),
+          const SizedBox(width: Space.x2),
+          Text(outAt == null ? '—' : fmt.time(outAt), style: style),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------- day sheet
+
+/// One day's details with both selfies (fetched with the token, kept in
+/// memory only).
+Future<void> showDaySheet(BuildContext context, AttendanceDay day) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.x5, 0, Space.x5, Space.x5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_weekday(day.date)}, ${fmt.date(day.date)}',
+                style: AppText.headline,
+              ),
+              const SizedBox(height: Space.x4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _MarkColumn(
+                      title: 'Check In',
+                      dayId: day.id,
+                      which: 'in',
+                      mark: day.checkIn,
+                    ),
+                  ),
+                  const SizedBox(width: Space.x3),
+                  Expanded(
+                    child: _MarkColumn(
+                      title: 'Check Out',
+                      dayId: day.id,
+                      which: 'out',
+                      mark: day.checkOut,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+class _MarkColumn extends ConsumerWidget {
+  const _MarkColumn({
+    required this.title,
+    required this.dayId,
+    required this.which,
+    required this.mark,
+  });
+
+  final String title;
+  final String dayId;
+  final String which;
+  final AttendanceMark? mark;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = mark;
+    Widget photo;
+    if (m == null || !m.hasSelfie) {
+      photo = Center(
+        child: Text(
+          m == null ? 'Not yet' : 'No selfie',
+          style: AppText.caption,
+        ),
+      );
+    } else {
+      photo = switch (ref.watch(selfieProvider((dayId, which)))) {
+        AsyncData(:final value) => Image.memory(
+          value,
+          fit: BoxFit.cover,
+          semanticLabel: '$title selfie',
+        ),
+        AsyncError() => Center(
+          child: Text(
+            "Couldn't load the photo",
+            style: AppText.caption,
+            textAlign: TextAlign.center,
+          ),
+        ),
+        _ => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      };
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppText.label),
+        const SizedBox(height: Space.x2),
+        AspectRatio(
+          aspectRatio: 3 / 4,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.tile),
+            child: ColoredBox(color: AppColors.panel, child: photo),
+          ),
+        ),
+        const SizedBox(height: Space.x2),
+        Text(m == null ? '—' : fmt.time(m.at), style: AppText.bodyStrong),
+        if (m?.accuracyM != null)
+          Text(
+            '± ${m!.accuracyM!.round()} m',
+            style: AppText.caption.copyWith(fontSize: 12),
+          ),
+        if (m?.isMocked == true)
+          Text(
+            'Mock location',
+            style: AppText.caption.copyWith(color: AppColors.danger),
+          ),
+      ],
+    );
+  }
+}
