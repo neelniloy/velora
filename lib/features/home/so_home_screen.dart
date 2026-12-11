@@ -149,27 +149,22 @@ class SoHomeScreen extends ConsumerWidget {
         action: me.can('invoices.view') ? 'See all' : null,
         onAction: today,
       ),
-      Row(
+      AdaptiveRow(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _OverviewCard(
-              icon: AppIcons.invoices,
-              value: fmt.number(d.todayCount),
-              label: d.todayCount == 1 ? 'Invoice' : 'Invoices',
-              footer: fmt.date(d.todayDate),
-              onTap: today,
-            ),
+          _OverviewCard(
+            icon: AppIcons.invoices,
+            value: fmt.number(d.todayCount),
+            label: d.todayCount == 1 ? 'Invoice' : 'Invoices',
+            footer: fmt.date(d.todayDate),
+            onTap: today,
           ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: _OverviewCard(
-              icon: AppIcons.collections,
-              value: fmt.moneyCompact(d.todayValue),
-              label: 'Sales value',
-              footer: fmt.money(d.todayValue),
-              onTap: today,
-            ),
+          _OverviewCard(
+            icon: AppIcons.collections,
+            value: fmt.moneyCompact(d.todayValue),
+            label: 'Sales value',
+            footer: fmt.money(d.todayValue),
+            onTap: today,
           ),
         ],
       ),
@@ -463,42 +458,38 @@ class _DistributorCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: Space.x5),
-          Row(
+          AdaptiveRow(
+            flex: [
+              if (me.can('invoices.create')) 3,
+              if (me.can('outlets.view')) 2,
+            ],
             children: [
               if (me.can('invoices.create'))
-                Expanded(
-                  flex: 3,
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(Routes.newInvoice),
-                    style: FilledButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(0, Sizes.buttonLg),
-                    ),
-                    icon: const Icon(AppIcons.plus, size: Sizes.icon),
-                    label: const Text(
-                      'New Invoice',
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
+                FilledButton.icon(
+                  onPressed: () => context.push(Routes.newInvoice),
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, Sizes.buttonLg),
+                  ),
+                  icon: const Icon(AppIcons.plus, size: Sizes.icon),
+                  label: const Text(
+                    'New Invoice',
+                    maxLines: 1,
+                    softWrap: false,
                   ),
                 ),
-              if (me.can('invoices.create') && me.can('outlets.view'))
-                const SizedBox(width: Space.x3),
               if (me.can('outlets.view'))
-                Expanded(
-                  flex: 2,
-                  child: OutlinedButton(
-                    onPressed: () => ProviderScope.containerOf(
-                      context,
-                    ).read(homeTabProvider.notifier).select('outlets'),
-                    style: OutlinedButton.styleFrom(
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size(0, Sizes.buttonLg),
-                      side: const BorderSide(color: AppColors.borderStrong),
-                      foregroundColor: AppColors.fg,
-                    ),
-                    child: const Text('Outlets'),
+                OutlinedButton(
+                  onPressed: () => ProviderScope.containerOf(
+                    context,
+                  ).read(homeTabProvider.notifier).select('outlets'),
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, Sizes.buttonLg),
+                    side: const BorderSide(color: AppColors.borderStrong),
+                    foregroundColor: AppColors.fg,
                   ),
+                  child: const Text('Outlets'),
                 ),
             ],
           ),
@@ -638,28 +629,20 @@ class _MonthCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: StatTile(
-                  label: 'Primary',
-                  value: fmt.moneyCompact(d.primarySales),
-                ),
+          StatTileRow(
+            tiles: [
+              StatTile(
+                label: 'Primary',
+                value: fmt.moneyCompact(d.primarySales),
               ),
-              const SizedBox(width: Space.x2),
-              Expanded(
-                child: StatTile(
-                  label: 'Secondary',
-                  value: fmt.moneyCompact(d.secondarySales),
-                  highlight: true,
-                ),
+              StatTile(
+                label: 'Secondary',
+                value: fmt.moneyCompact(d.secondarySales),
+                highlight: true,
               ),
-              const SizedBox(width: Space.x2),
-              Expanded(
-                child: StatTile(
-                  label: 'Collection',
-                  value: fmt.moneyCompact(d.collection),
-                ),
+              StatTile(
+                label: 'Collection',
+                value: fmt.moneyCompact(d.collection),
               ),
             ],
           ),

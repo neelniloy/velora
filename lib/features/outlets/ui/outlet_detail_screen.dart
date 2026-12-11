@@ -165,32 +165,25 @@ class _Body extends ConsumerWidget {
                   ),
                 if (hasPhone || located) ...[
                   const SizedBox(height: Space.x4),
-                  Row(
+                  AdaptiveRow(
                     children: [
                       if (hasPhone)
-                        Expanded(
-                          child: _SmallAction(
-                            icon: AppIcons.call,
-                            label: 'Call',
-                            onTap: () => _open(
-                              context,
-                              Uri(scheme: 'tel', path: o.phone),
-                            ),
-                          ),
+                        _SmallAction(
+                          icon: AppIcons.call,
+                          label: 'Call',
+                          onTap: () =>
+                              _open(context, Uri(scheme: 'tel', path: o.phone)),
                         ),
-                      if (hasPhone && located) const SizedBox(width: Space.x3),
                       if (located)
-                        Expanded(
-                          child: _SmallAction(
-                            icon: AppIcons.field,
-                            label: 'Open Map',
-                            onTap: () => _open(
-                              context,
-                              Uri.https('www.google.com', '/maps/search/', {
-                                'api': '1',
-                                'query': '${o.lat},${o.lng}',
-                              }),
-                            ),
+                        _SmallAction(
+                          icon: AppIcons.field,
+                          label: 'Open Map',
+                          onTap: () => _open(
+                            context,
+                            Uri.https('www.google.com', '/maps/search/', {
+                              'api': '1',
+                              'query': '${o.lat},${o.lng}',
+                            }),
                           ),
                         ),
                     ],
@@ -281,9 +274,13 @@ class _Invoices extends ConsumerWidget {
               horizontal: Space.x4,
               vertical: Space.x3,
             ),
-            child: Row(
+            child: Flex(
+              direction: isLargeText(context) ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: isLargeText(context)
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
-                Expanded(
+                _GrowWide(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -302,8 +299,16 @@ class _Invoices extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                const SizedBox(width: Space.x3, height: Space.x2),
+                Wrap(
+                  direction: isLargeText(context)
+                      ? Axis.horizontal
+                      : Axis.vertical,
+                  crossAxisAlignment: isLargeText(context)
+                      ? WrapCrossAlignment.center
+                      : WrapCrossAlignment.end,
+                  spacing: isLargeText(context) ? Space.x3 : Space.x1,
+                  runSpacing: Space.x2,
                   children: [
                     Text(
                       fmt.money(r.amount),
@@ -311,7 +316,6 @@ class _Invoices extends ConsumerWidget {
                         fontFeatures: AppText.tabular,
                       ),
                     ),
-                    const SizedBox(height: Space.x1),
                     invoiceStatusPill(r.state),
                   ],
                 ),
@@ -380,4 +384,14 @@ class _Gone extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Takes the free width in a row; its natural size when stacked.
+class _GrowWide extends StatelessWidget {
+  const _GrowWide({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      isLargeText(context) ? child : Expanded(child: child);
 }

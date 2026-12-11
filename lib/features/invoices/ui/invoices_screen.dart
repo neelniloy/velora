@@ -241,6 +241,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
               right: Space.x5,
               bottom: bottom + Space.x4,
               child: FloatingActionButton(
+                heroTag: null,
                 onPressed: () => context.push(Routes.newInvoice),
                 tooltip: 'New Invoice',
                 shape: const CircleBorder(),
@@ -396,7 +397,7 @@ class _Summary extends StatelessWidget {
         Expanded(
           child: Text(
             '${fmt.number(count)} ${count == 1 ? 'invoice' : 'invoices'} · $dates',
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppText.caption.copyWith(fontFeatures: AppText.tabular),
           ),
@@ -448,6 +449,62 @@ class InvoiceRow extends StatelessWidget {
         ? fmt.date(r.date)
         : '${fmt.shortDate(r.date)}, ${fmt.time(r.when)}';
     final pill = invoiceStatusPill(r.state);
+    final amount = Text(
+      fmt.money(r.amount),
+      style: AppText.bodyStrong.copyWith(
+        fontFeatures: AppText.tabular,
+        decoration: r.state == RowState.cancelled
+            ? TextDecoration.lineThrough
+            : null,
+        color: r.state == RowState.cancelled ? AppColors.mutedFg : AppColors.fg,
+      ),
+    );
+    final estimated = Text(
+      'Estimated',
+      style: AppText.caption.copyWith(fontSize: 12),
+    );
+    final details = <Widget>[
+      Text(
+        number,
+        style: AppText.caption.copyWith(fontFeatures: AppText.tabular),
+      ),
+      Text(
+        [when, if (r.soId != meId) ?r.soName].join(' · '),
+        maxLines: isLargeText(context) ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.caption.copyWith(fontSize: 12),
+      ),
+    ];
+
+    if (isLargeText(context)) {
+      // Large text: everything full width, amount and status on their own
+      // line, so names and numbers aren't cut to a few letters.
+      return SoftCard(
+        onTap: onTap,
+        semanticLabel:
+            '${r.outletName}, $number, $when, ${r.isEstimate ? 'estimated ' : ''}${fmt.money(r.amount)}, ${pill.label}',
+        padding: const EdgeInsets.all(Space.x4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              r.outletName,
+              style: AppText.bodyStrong,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            ...details,
+            const SizedBox(height: Space.x2),
+            Wrap(
+              spacing: Space.x3,
+              runSpacing: Space.x2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [amount, if (r.isEstimate) estimated, pill],
+            ),
+          ],
+        ),
+      );
+    }
 
     return SoftCard(
       onTap: onTap,
@@ -475,18 +532,7 @@ class InvoiceRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(
-                  number,
-                  style: AppText.caption.copyWith(
-                    fontFeatures: AppText.tabular,
-                  ),
-                ),
-                Text(
-                  [when, if (r.soId != meId) ?r.soName].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(fontSize: 12),
-                ),
+                ...details,
               ],
             ),
           ),
@@ -494,23 +540,8 @@ class InvoiceRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                fmt.money(r.amount),
-                style: AppText.bodyStrong.copyWith(
-                  fontFeatures: AppText.tabular,
-                  decoration: r.state == RowState.cancelled
-                      ? TextDecoration.lineThrough
-                      : null,
-                  color: r.state == RowState.cancelled
-                      ? AppColors.mutedFg
-                      : AppColors.fg,
-                ),
-              ),
-              if (r.isEstimate)
-                Text(
-                  'Estimated',
-                  style: AppText.caption.copyWith(fontSize: 12),
-                ),
+              amount,
+              if (r.isEstimate) estimated,
               const SizedBox(height: Space.x1),
               pill,
             ],

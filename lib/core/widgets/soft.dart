@@ -228,6 +228,56 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
+/// True when body text (14) is drawn at 1.25× or more. Side-by-side
+/// layouts switch to stacked ones then. Measured at body size because
+/// Android 14+ scales large text less than small text.
+bool isLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) >= 14 * 1.25;
+
+/// Children side by side sharing the width (by [flex]), or stacked full
+/// width at large text sizes, for pairs of buttons or cards whose labels
+/// would otherwise be cut or wrapped mid-word.
+class AdaptiveRow extends StatelessWidget {
+  const AdaptiveRow({
+    super.key,
+    required this.children,
+    this.gap = Space.x3,
+    this.flex,
+    this.crossAxisAlignment = CrossAxisAlignment.center,
+  });
+
+  final List<Widget> children;
+  final double gap;
+  final List<int>? flex;
+
+  /// Alignment when side by side.
+  final CrossAxisAlignment crossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) SizedBox(height: gap),
+            c,
+          ],
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: crossAxisAlignment,
+      children: [
+        for (final (i, c) in children.indexed) ...[
+          if (i > 0) SizedBox(width: gap),
+          Expanded(flex: flex?[i] ?? 1, child: c),
+        ],
+      ],
+    );
+  }
+}
+
 /// A small figure tile: label over a big value. [highlight] paints it in the
 /// champagne tint for the one figure that matters most in a group.
 class StatTile extends StatelessWidget {
@@ -236,11 +286,28 @@ class StatTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.highlight = false,
+    this.inline = false,
   });
 
   final String label;
   final String value;
   final bool highlight;
+
+  /// Label and value on one line (label left, value right): used when the
+  /// tiles are stacked at large text sizes.
+  final bool inline;
+
+  static TextStyle _labelStyle(bool highlight) => AppText.caption.copyWith(
+    fontSize: 12,
+    color: highlight ? AppColors.secondaryStrong : AppColors.textTertiary,
+  );
+
+  static const _padding = EdgeInsets.fromLTRB(
+    Space.x3,
+    Space.x3,
+    Space.x2,
+    Space.x3,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -248,47 +315,113 @@ class StatTile extends StatelessWidget {
       label: '$label, $value',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          Space.x3,
-          Space.x3,
-          Space.x2,
-          Space.x3,
-        ),
+        padding: inline
+            ? const EdgeInsets.symmetric(
+                horizontal: Space.x4,
+                vertical: Space.x3,
+              )
+            : _padding,
         decoration: BoxDecoration(
           color: highlight ? AppColors.secondarySubtle : AppColors.panel,
           borderRadius: BorderRadius.circular(Radii.tile),
         ),
-        child: Column(
+        child: inline
+            ? Row(
+                children: [
+                  Expanded(child: Text(label, style: _labelStyle(highlight))),
+                  const SizedBox(width: Space.x3),
+                  Text(value, style: _valueStyle),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _labelStyle(highlight),
+                  ),
+                  const SizedBox(height: Space.x1),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, maxLines: 1, style: _valueStyle),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  static final _valueStyle = AppText.headline.copyWith(
+    fontSize: 19,
+    fontWeight: FontWeight.w600,
+    fontFeatures: AppText.tabular,
+  );
+}
+
+/// Stat tiles side by side; stacked one per line, label left and value
+/// right, when a label would not fit its tile at the phone's text size
+/// (e.g. "Collection" in a third of a small phone at the largest font).
+class StatTileRow extends StatelessWidget {
+  const StatTileRow({super.key, required this.tiles, this.flex});
+
+  final List<StatTile> tiles;
+
+  /// Width shares when side by side; equal when null.
+  final List<int>? flex;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final gaps = Space.x2 * (tiles.length - 1);
+        final shares = flex ?? List.filled(tiles.length, 1);
+        final total = shares.fold<int>(0, (a, b) => a + b);
+        var fits = true;
+        for (var i = 0; i < tiles.length; i++) {
+          final t = tiles[i];
+          final width = (c.maxWidth - gaps) * shares[i] / total;
+          final label = TextPainter(
+            text: TextSpan(
+              text: t.label,
+              style: StatTile._labelStyle(t.highlight),
+            ),
+            textScaler: scaler,
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+          )..layout();
+          if (label.width + StatTile._padding.horizontal > width) fits = false;
+          label.dispose();
+        }
+        if (!fits) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, t) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(height: Space.x2),
+                StatTile(
+                  label: t.label,
+                  value: t.value,
+                  highlight: t.highlight,
+                  inline: true,
+                ),
+              ],
+            ],
+          );
+        }
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.caption.copyWith(
-                fontSize: 12,
-                color: highlight
-                    ? AppColors.secondaryStrong
-                    : AppColors.textTertiary,
-              ),
-            ),
-            const SizedBox(height: Space.x1),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                maxLines: 1,
-                style: AppText.headline.copyWith(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppText.tabular,
-                ),
-              ),
-            ),
+            for (final (i, t) in tiles.indexed) ...[
+              if (i > 0) const SizedBox(width: Space.x2),
+              Expanded(flex: shares[i], child: t),
+            ],
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

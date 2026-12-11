@@ -167,29 +167,15 @@ class _Body extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: Space.x4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        label: 'Started',
-                        value: fmt.time(a.startedAt),
-                      ),
+                StatTileRow(
+                  tiles: [
+                    StatTile(label: 'Started', value: fmt.time(a.startedAt)),
+                    StatTile(
+                      label: a.open ? 'Open for' : 'Lasted',
+                      value: lasted,
+                      highlight: a.open,
                     ),
-                    const SizedBox(width: Space.x2),
-                    Expanded(
-                      child: StatTile(
-                        label: a.open ? 'Open for' : 'Lasted',
-                        value: lasted,
-                        highlight: a.open,
-                      ),
-                    ),
-                    const SizedBox(width: Space.x2),
-                    Expanded(
-                      child: StatTile(
-                        label: 'Level',
-                        value: '${a.currentLevel}',
-                      ),
-                    ),
+                    StatTile(label: 'Level', value: '${a.currentLevel}'),
                   ],
                 ),
                 const SizedBox(height: Space.x2),

@@ -214,15 +214,10 @@ class _Month extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: StatTile(label: 'Present', value: '$present'),
-                  ),
-                  const SizedBox(width: Space.x2),
-                  Expanded(
-                    child: StatTile(label: 'No check-in', value: '$absent'),
-                  ),
+              StatTileRow(
+                tiles: [
+                  StatTile(label: 'Present', value: '$present'),
+                  StatTile(label: 'No check-in', value: '$absent'),
                 ],
               ),
               const SizedBox(height: Space.x4),

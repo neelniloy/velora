@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text.dart';
+import 'soft.dart';
 
 class FloatingNavItem {
   const FloatingNavItem({required this.icon, required this.label});
@@ -35,7 +36,10 @@ class FloatingNavBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: Sizes.navGap),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+        // A little more room for the selected label at large text sizes.
+        padding: EdgeInsets.symmetric(
+          horizontal: isLargeText(context) ? Space.x3 : Space.x4,
+        ),
         child: Container(
           height: Sizes.navBar,
           padding: const EdgeInsets.all(Space.x2),
@@ -44,22 +48,59 @@ class FloatingNavBar extends StatelessWidget {
             borderRadius: BorderRadius.circular(Radii.pill),
             boxShadow: Shadows.nav,
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  flex: i == selectedIndex ? 2 : 1,
-                  child: _NavButton(
-                    item: items[i],
-                    selected: i == selectedIndex,
-                    onTap: () => onSelected(i),
-                  ),
-                ),
-            ],
+          child: MediaQuery.withClampedTextScaling(
+            // Fixed-height bar: its one label grows less than body text.
+            maxScaleFactor: 1.2,
+            child: LayoutBuilder(
+              builder: (context, c) => Row(
+                children: [
+                  for (final (i, w) in _widths(context, c.maxWidth).indexed)
+                    SizedBox(
+                      width: w,
+                      child: _NavButton(
+                        item: items[i],
+                        selected: i == selectedIndex,
+                        onTap: () => onSelected(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Label text in the selected tab.
+TextStyle get _labelStyle => AppText.label.copyWith(
+  color: AppColors.primary,
+  fontWeight: FontWeight.w600,
+);
+
+/// Room around the selected tab's icon and label: icon, gap, side padding
+/// and the 2 dp margins.
+const _selectedChrome = Sizes.iconBar - 2 + 6 + Space.x4 * 2 + 4;
+
+extension on FloatingNavBar {
+  /// The selected tab gets the width its label needs (at least twice an
+  /// idle tab's); the others share the rest, never below a touch target.
+  List<double> _widths(BuildContext context, double total) {
+    final n = items.length;
+    final label = TextPainter(
+      text: TextSpan(text: items[selectedIndex].label, style: _labelStyle),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final need = label.width + _selectedChrome;
+    label.dispose();
+    final fair = total * 2 / (n + 1);
+    final most = total - (n - 1) * Sizes.touchTarget;
+    final selected = need.clamp(fair, most < fair ? fair : most);
+    final other = (total - selected) / (n - 1);
+    return [for (var i = 0; i < n; i++) i == selectedIndex ? selected : other];
   }
 }
 
@@ -120,10 +161,7 @@ class _NavButton extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.fade,
                         softWrap: false,
-                        style: AppText.label.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: _labelStyle,
                       ),
                     ),
                   ],

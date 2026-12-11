@@ -580,31 +580,21 @@ class _TodayCard extends StatelessWidget {
                 ],
               ),
             ),
-            Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: StatTile(
-                    label: 'Sales',
-                    value: fmt.moneyCompact(today.invoiceValue),
-                    highlight: true,
-                  ),
+            StatTileRow(
+              flex: const [5, 4, 4],
+              tiles: [
+                StatTile(
+                  label: 'Sales',
+                  value: fmt.moneyCompact(today.invoiceValue),
+                  highlight: true,
                 ),
-                const SizedBox(width: Space.x2),
-                Expanded(
-                  flex: 4,
-                  child: StatTile(
-                    label: 'Invoices',
-                    value: fmt.number(today.invoiceCount),
-                  ),
+                StatTile(
+                  label: 'Invoices',
+                  value: fmt.number(today.invoiceCount),
                 ),
-                const SizedBox(width: Space.x2),
-                Expanded(
-                  flex: 4,
-                  child: StatTile(
-                    label: 'Active SOs',
-                    value: fmt.number(today.activeSOs),
-                  ),
+                StatTile(
+                  label: 'Active SOs',
+                  value: fmt.number(today.activeSOs),
                 ),
               ],
             ),

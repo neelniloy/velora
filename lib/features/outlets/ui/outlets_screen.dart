@@ -215,6 +215,7 @@ class _OutletsScreenState extends ConsumerState<OutletsScreen> {
               right: Space.x5,
               bottom: bottom + Space.x4,
               child: FloatingActionButton(
+                heroTag: null,
                 onPressed: () =>
                     addOutletFlow(context, me, distributorId: _distributorId),
                 tooltip: 'Add outlet',
@@ -311,22 +312,24 @@ class OutletTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const IconCircle(icon: AppIcons.outlets, size: 40),
-          const SizedBox(width: Space.x3),
+          if (!isLargeText(context)) ...[
+            const IconCircle(icon: AppIcons.outlets, size: 40),
+            const SizedBox(width: Space.x3),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   o.name,
-                  maxLines: 1,
+                  maxLines: isLargeText(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.bodyStrong,
                 ),
                 if (sub.isNotEmpty)
                   Text(
                     sub,
-                    maxLines: 1,
+                    maxLines: isLargeText(context) ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.caption,
                   ),

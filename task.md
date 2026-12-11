@@ -31,7 +31,12 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
 - [x] Shared pieces in `lib/core/widgets/soft.dart`: circle icon button, stat tile, pill chips with counts, search pill, status pill, gold tag, progress bar, section header
 - [ ] Restyle the sign-in screens to match
-- [ ] Run the ui-ux-pro-max pre-delivery checklist on every screen (largest text size, small phone)
+- [~] Largest text size on a small phone (font 2.0 → the app's 1.4 cap, 360 dp wide), screen by screen on the phone:
+  - Shared: `isLargeText` (body text ≥ 1.25×), `AdaptiveRow` (side by side, or stacked full width), `StatTileRow` (stacks when a label won't fit, measured with the real font); tab bar sizes the selected tab to its label, keeps 48 dp tabs, label capped at 1.2× (tests with the real fonts)
+  - [x] SO Home: buttons and Today cards stacked, month tiles stacked
+  - [x] Invoices: rows stacked (full name and number; amount and status on their own line), range line wraps; filter sheet; invoice detail
+  - [x] Outlets: names and owners wrap, icon dropped; outlet detail: Call / Open Map stacked, latest invoices stacked
+  - [ ] Attendance, More and its screens, New Invoice, Sync status, sign-in screens, manager screens
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)

@@ -90,6 +90,7 @@ class _State extends ConsumerState<AnnouncementsScreen> {
       backgroundColor: AppColors.bg,
       floatingActionButton: canSend
           ? FloatingActionButton.extended(
+              heroTag: null,
               onPressed: _compose,
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.onPrimary,
