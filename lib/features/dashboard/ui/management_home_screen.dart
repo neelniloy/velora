@@ -13,6 +13,9 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../attendance/data/attendance_models.dart' show shiftMonth;
 import '../../reports/data/drill_down.dart' show monthPeriod;
+import '../../field/data/field_alerts.dart'
+    show alertFilterProvider, AlertFilter;
+import '../../home/home_tab.dart';
 import '../../auth/models/me.dart' hide Ref;
 import '../../auth/models/me.dart' as me_model show Ref;
 import '../../auth/session_controller.dart';
@@ -205,7 +208,15 @@ class _State extends ConsumerState<ManagementHomeScreen> {
       ),
       if (me.can('tracking.view')) ...[
         const SectionHeader(title: 'In the field'),
-        _FieldCard(f: d.field),
+        _FieldCard(
+          f: d.field,
+          onTap: () {
+            ref
+                .read(alertFilterProvider.notifier)
+                .set(const AlertFilter(openOnly: true, days: 30));
+            ref.read(homeTabProvider.notifier).select('field');
+          },
+        ),
       ],
       if (me.can('users.approve') && d.pendingApprovals > 0) ...[
         const SizedBox(height: Space.x4),
@@ -809,8 +820,9 @@ class _TargetKpi extends StatelessWidget {
 // ---------------------------------------------------------------- field
 
 class _FieldCard extends StatelessWidget {
-  const _FieldCard({required this.f});
+  const _FieldCard({required this.f, this.onTap});
   final FieldCounts f;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -840,6 +852,7 @@ class _FieldCard extends StatelessWidget {
       ),
     );
     return SoftCard(
+      onTap: onTap,
       color: alarm ? AppColors.dangerTint : AppColors.surface,
       padding: const EdgeInsets.symmetric(
         horizontal: Space.x2,

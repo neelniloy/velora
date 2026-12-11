@@ -9,6 +9,7 @@ import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../dashboard/ui/management_home_screen.dart';
 import '../reports/ui/drill_down_screen.dart';
+import '../field/ui/field_activity_screen.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
@@ -67,7 +68,7 @@ List<_Tab> _tabsFor(Me me) {
     'field',
     'Field',
     AppIcons.field,
-    (_) => const PlaceholderTab(title: 'Field Activity'),
+    (_) => const FieldActivityScreen(),
     permission: 'tracking.view',
   );
   final attendance = _Tab(

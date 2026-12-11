@@ -17,6 +17,7 @@ import '../features/ledger/data/ledger.dart' show LedgerKind;
 import '../features/ledger/ui/ledger_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
+import '../features/field/ui/alert_detail_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
@@ -46,6 +47,7 @@ abstract final class Routes {
     queryParameters: {'metric': metric, 'from': from, 'to': to},
   ).toString();
   static String payslip(String id) => '/payslips/$id';
+  static String fieldAlert(String id) => '/field/alerts/$id';
   static String invoice(String id) => '/invoices/$id';
   static String outlet(String id) => '/outlets/$id';
 }
@@ -138,6 +140,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.tracking,
         builder: (_, _) => const TrackingSetupScreen(),
+      ),
+      GoRoute(
+        path: '/field/alerts/:id',
+        builder: (_, s) => AlertDetailScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.drill,
