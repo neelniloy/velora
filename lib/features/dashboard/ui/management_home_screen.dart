@@ -159,54 +159,41 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               ),
       ),
       SectionHeader(title: 'This month', action: fmt.month(d.month)),
-      Row(
+      AdaptiveRow(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _Kpi(
-              icon: AppIcons.invoices,
-              label: 'Secondary sales',
-              value: d.secondarySales,
-              before: prev?.secondary,
-              beforeLabel: prevLabel,
-              highlight: true,
-              onTap: drill?.call('secondary'),
-            ),
+          _Kpi(
+            icon: AppIcons.invoices,
+            label: 'Secondary sales',
+            value: d.secondarySales,
+            before: prev?.secondary,
+            beforeLabel: prevLabel,
+            highlight: true,
+            onTap: drill?.call('secondary'),
           ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: _Kpi(
-              icon: AppIcons.primarySales,
-              label: 'Primary sales',
-              value: d.primarySales,
-              before: prev?.primary,
-              beforeLabel: prevLabel,
-              onTap: drill?.call('primary'),
-            ),
+          _Kpi(
+            icon: AppIcons.primarySales,
+            label: 'Primary sales',
+            value: d.primarySales,
+            before: prev?.primary,
+            beforeLabel: prevLabel,
+            onTap: drill?.call('primary'),
           ),
         ],
       ),
       const SizedBox(height: Space.x3),
-      Row(
+      AdaptiveRow(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _Kpi(
-              icon: AppIcons.collections,
-              label: 'Collection',
-              value: d.collection,
-              before: prev?.collection,
-              beforeLabel: prevLabel,
-              onTap: drill?.call('collection'),
-            ),
+          _Kpi(
+            icon: AppIcons.collections,
+            label: 'Collection',
+            value: d.collection,
+            before: prev?.collection,
+            beforeLabel: prevLabel,
+            onTap: drill?.call('collection'),
           ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: _TargetKpi(
-              d: d,
-              onTap: me.can('targets.view') ? targets : null,
-            ),
-          ),
+          _TargetKpi(d: d, onTap: me.can('targets.view') ? targets : null),
         ],
       ),
       if (me.can('tracking.view')) ...[
@@ -1152,62 +1139,80 @@ class _RankCard extends StatelessWidget {
         children: [
           for (final (i, (name, sub, amount)) in rows.indexed) ...[
             if (i > 0) const Divider(height: 1, color: AppColors.hairline),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: Space.x3),
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: i == 0
-                          ? AppColors.secondarySubtle
-                          : AppColors.panel,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: AppText.caption.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: i == 0
-                            ? AppColors.secondaryStrong
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: Space.x3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.bodyStrong,
-                        ),
-                        if (sub != null)
-                          Text(
-                            sub,
-                            style: AppText.caption.copyWith(fontSize: 12),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: Space.x2),
-                  Text(
-                    amount,
-                    style: AppText.label.copyWith(
-                      color: AppColors.fg,
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ],
+            _RankRow(rank: i + 1, name: name, sub: sub, amount: amount),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RankRow extends StatelessWidget {
+  const _RankRow({
+    required this.rank,
+    required this.name,
+    required this.sub,
+    required this.amount,
+  });
+
+  final int rank;
+  final String name;
+  final String? sub;
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = rank == 1;
+    // Large text: the amount goes under the name, which keeps the width.
+    final large = isLargeText(context);
+    final amountText = Text(
+      amount,
+      style: AppText.label.copyWith(
+        color: AppColors.fg,
+        fontFeatures: AppText.tabular,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.x3),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: first ? AppColors.secondarySubtle : AppColors.panel,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '$rank',
+              style: AppText.caption.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: first
+                    ? AppColors.secondaryStrong
+                    : AppColors.textSecondary,
               ),
             ),
-          ],
+          ),
+          const SizedBox(width: Space.x3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: large ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodyStrong,
+                ),
+                if (sub != null)
+                  Text(sub!, style: AppText.caption.copyWith(fontSize: 12)),
+                if (large) amountText,
+              ],
+            ),
+          ),
+          if (!large) ...[const SizedBox(width: Space.x2), amountText],
         ],
       ),
     );
@@ -1236,7 +1241,7 @@ class _LaggingCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       s.name,
-                      maxLines: 1,
+                      maxLines: isLargeText(context) ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.bodyStrong,
                     ),
@@ -1313,39 +1318,34 @@ class _ProductsCardState extends State<_ProductsCard> {
             if (i > 0) const Divider(height: 1, color: AppColors.hairline),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.x3),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.bodyStrong,
-                        ),
-                        Text(
-                          [
-                            '${fmt.number(p.unitsSold)} ${p.unit}'.trim(),
-                            ?p.category,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(fontSize: 12),
-                        ),
-                      ],
+              child: AdaptiveTrailing(
+                main: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.name,
+                      maxLines: isLargeText(context) ? 3 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodyStrong,
                     ),
-                  ),
-                  const SizedBox(width: Space.x2),
-                  Text(
-                    fmt.money(p.salesValue),
-                    style: AppText.label.copyWith(
-                      color: AppColors.fg,
-                      fontFeatures: AppText.tabular,
+                    Text(
+                      [
+                        '${fmt.number(p.unitsSold)} ${p.unit}'.trim(),
+                        ?p.category,
+                      ].join(' · '),
+                      maxLines: isLargeText(context) ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(fontSize: 12),
                     ),
+                  ],
+                ),
+                trailing: Text(
+                  fmt.money(p.salesValue),
+                  style: AppText.label.copyWith(
+                    color: AppColors.fg,
+                    fontFeatures: AppText.tabular,
                   ),
-                ],
+                ),
               ),
             ),
           ],

@@ -463,16 +463,22 @@ class StatTileRow extends StatelessWidget {
         for (var i = 0; i < tiles.length; i++) {
           final t = tiles[i];
           final width = (c.maxWidth - gaps) * shares[i] / total;
+          // Measured as the Text widget draws it: merged into the
+          // inherited default style; 2 dp spare for rounding.
           final label = TextPainter(
             text: TextSpan(
               text: t.label,
-              style: StatTile._labelStyle(t.highlight),
+              style: DefaultTextStyle.of(
+                context,
+              ).style.merge(StatTile._labelStyle(t.highlight)),
             ),
             textScaler: scaler,
             textDirection: TextDirection.ltr,
             maxLines: 1,
           )..layout();
-          if (label.width + StatTile._padding.horizontal > width) fits = false;
+          if (label.width + StatTile._padding.horizontal + 2 > width) {
+            fits = false;
+          }
           label.dispose();
         }
         if (!fits) {

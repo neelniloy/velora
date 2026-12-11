@@ -107,6 +107,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               onPressed: () => ref.read(sessionProvider.notifier).logout(),
               child: const Text('Log Out'),
             )
+          // Opened from More: a way back besides the system gesture.
+          : Navigator.of(context).canPop()
+          ? const BackButton()
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,6 +148,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: Space.x1),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     ok ? AppIcons.check : AppIcons.minus,
@@ -154,10 +158,12 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                         : (_tried ? AppColors.danger : AppColors.mutedFg),
                   ),
                   const SizedBox(width: Space.x2),
-                  Text(
-                    label,
-                    style: AppText.caption.copyWith(
-                      color: ok ? AppColors.text : AppColors.mutedFg,
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: AppText.caption.copyWith(
+                        color: ok ? AppColors.text : AppColors.mutedFg,
+                      ),
                     ),
                   ),
                 ],

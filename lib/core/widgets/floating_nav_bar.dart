@@ -89,12 +89,15 @@ extension on FloatingNavBar {
   List<double> _widths(BuildContext context, double total) {
     final n = items.length;
     final label = TextPainter(
-      text: TextSpan(text: items[selectedIndex].label, style: _labelStyle),
+      text: TextSpan(
+        text: items[selectedIndex].label,
+        style: DefaultTextStyle.of(context).style.merge(_labelStyle),
+      ),
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
-    final need = label.width + _selectedChrome;
+    final need = label.width + _selectedChrome + 2;
     label.dispose();
     final fair = total * 2 / (n + 1);
     final most = total - (n - 1) * Sizes.touchTarget;
