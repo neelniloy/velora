@@ -7,6 +7,7 @@ import 'package:velora/features/auth/models/me.dart';
 import 'package:velora/features/auth/session_controller.dart';
 import 'package:velora/features/dashboard/data/management_dashboard.dart';
 import 'package:velora/features/dashboard/ui/management_home_screen.dart';
+import 'package:velora/core/widgets/clock_warning.dart';
 
 // The example from docs/api/dashboard-reports.md, with figures filled in.
 const Map<String, Object?> _dash = {
@@ -139,6 +140,11 @@ class _SignedIn extends SessionController {
   SessionState build() => SignedIn(Me.fromJson(_meJson));
 }
 
+class _ClockFine extends ClockSkewNotifier {
+  @override
+  Duration? build() => Duration.zero;
+}
+
 void main() {
   setUpAll(fmt.initFormats);
 
@@ -183,6 +189,7 @@ void main() {
       ProviderScope(
         overrides: [
           sessionProvider.overrideWith(_SignedIn.new),
+          clockSkewProvider.overrideWith(_ClockFine.new),
           managementDashboardProvider.overrideWith(
             (ref, q) async => Saved(dash),
           ),

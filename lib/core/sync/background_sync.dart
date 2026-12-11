@@ -1,0 +1,80 @@
+import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../db/app_database.dart';
+import '../network/api_client.dart';
+import '../network/device_headers.dart';
+import '../storage/secure_store.dart';
+import 'sync_engine.dart';
+
+/// Sends the outbox while the app is closed (docs/mobile/offline-sync.md:
+/// "a periodic background task, every ~15 minutes, best effort"). Android
+/// WorkManager runs it when the phone has a network; Android decides the
+/// exact time and may delay it on low battery.
+///
+/// It shares the session with the app and the tracking service: tokens
+/// come from secure storage, and a refresh goes through the same
+/// cross-isolate lock, so a rotated refresh token is never sent twice.
+abstract final class BackgroundSync {
+  static const task = 'velora.outbox';
+
+  /// Called once at app start. iOS isn't set up (BGTaskScheduler needs
+  /// native config and a Mac to test); there the app syncs when opened.
+  static Future<void> register() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await Workmanager().initialize(backgroundSyncDispatcher);
+      await Workmanager().registerPeriodicTask(
+        task,
+        task,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      );
+    } catch (e) {
+      // Never block the app's start on this.
+      debugPrint('Background sync not registered: $e');
+    }
+  }
+
+  /// One pass. Does nothing when signed out or when nothing is due.
+  static Future<void> run() async {
+    final store = SecureStore();
+    if (await store.readRefreshToken() == null) return;
+    final cached = await store.readCachedMe();
+    if (cached == null) return;
+    final userId = (jsonDecode(cached) as Map<String, dynamic>)['id'];
+    if (userId is! String) return;
+
+    final db = AppDatabase.background();
+    try {
+      final headers = DeviceHeaders(store);
+      final api = ApiClient(store: store, deviceHeaders: headers);
+      final engine = SyncEngine(db: db, api: api);
+      // Checked before any network call: most runs have nothing to send.
+      if (!await engine.hasDue(userId)) return;
+      await headers.init();
+      await api.adoptStoredAccessToken();
+      await engine.drainOnce(userId);
+    } finally {
+      await db.close();
+    }
+  }
+}
+
+/// WorkManager's entry point, in its own isolate.
+@pragma('vm:entry-point')
+void backgroundSyncDispatcher() {
+  Workmanager().executeTask((task, input) async {
+    try {
+      await BackgroundSync.run();
+    } catch (e) {
+      debugPrint('Background sync failed: $e');
+    }
+    // Always "done": the outbox keeps its own retry schedule.
+    return true;
+  });
+}

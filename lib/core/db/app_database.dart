@@ -207,6 +207,11 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
+  /// Live queries only notice this connection's writes; after another
+  /// connection (background sync) wrote, tell them to re-read.
+  void refreshLiveQueries() =>
+      markTablesUpdated([outbox, localInvoices, outlets]);
+
   Future<String?> readMeta(String key) async => (await (select(
     syncMeta,
   )..where((m) => m.key.equals(key))).getSingleOrNull())?.value;

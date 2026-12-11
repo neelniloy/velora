@@ -12,6 +12,7 @@ import 'core/format/format.dart';
 import 'core/network/device_headers.dart';
 import 'core/providers.dart';
 import 'core/storage/secure_store.dart';
+import 'core/sync/background_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,11 @@ Future<void> main() async {
       databaseProvider.overrideWithValue(db),
     ],
     child: const VeloraApp(),
+  );
+
+  // After the first frame, so it never delays the app's start.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => BackgroundSync.register(),
   );
 
   if (!ErrorReporting.enabled) {

@@ -126,6 +126,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(deviceHeadersProvider).refreshTimeZone();
+      // The background job may have sent rows through its own database
+      // connection, which this one's live queries don't see: re-read them.
+      ref.read(databaseProvider).refreshLiveQueries();
       ref.read(sessionProvider.notifier).reloadMe().catchError((_) {});
       _startSync();
     }

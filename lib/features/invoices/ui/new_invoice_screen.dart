@@ -19,6 +19,7 @@ import '../../auth/session_controller.dart';
 import '../data/order_repository.dart';
 import 'outlet_picker_screen.dart';
 import 'review_order_sheet.dart';
+import '../../../core/widgets/clock_warning.dart';
 
 /// New Invoice (outlets-invoices.md "App implementation"): pick the
 /// distributor (when there are several) and outlet, then quantities from the
@@ -227,6 +228,9 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
                             ),
                             sliver: SliverList.list(
                               children: [
+                                const ClockWarning(
+                                  padding: EdgeInsets.only(bottom: Space.x4),
+                                ),
                                 if (me.distributors.length > 1) ...[
                                   Text('Distributor', style: AppText.label),
                                   const SizedBox(height: Space.x2),

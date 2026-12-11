@@ -340,4 +340,47 @@ void main() {
     expect(row.lastErrorCode, 'SELFIE_MISSING');
     expect(server.calls, isEmpty);
   });
+
+  group('background pass', () {
+    test('hasDue: only this user, pending, due now, kinds it sends', () async {
+      final e = engine(FakeServer((_) => (200, null)));
+      expect(await e.hasDue(_me), isFalse);
+      await queueOutlet('o-other', user: 'user-2');
+      expect(await e.hasDue(_me), isFalse);
+      await queueOutlet('o1');
+      expect(await e.hasDue(_me), isTrue);
+      // Waiting on its retry timer: not due yet.
+      await (db.update(db.outbox)..where((o) => o.id.equals('o1'))).write(
+        OutboxCompanion(
+          nextAttemptAt: Value(DateTime.now().add(const Duration(minutes: 5))),
+        ),
+      );
+      expect(await e.hasDue(_me), isFalse);
+    });
+
+    test('drainOnce sends what is due, outlet before invoice', () async {
+      final server = FakeServer(
+        (o) => o.path == '/outlets'
+            ? (201, _outletJson('o1'))
+            : (201, _invoiceJson('i1')),
+      );
+      final e = engine(server);
+      await queueOutlet('o1');
+      await queueInvoice('i1', 'o1');
+      await e.drainOnce(_me);
+      expect(server.calls.map((c) => c.path), ['/outlets', '/invoices']);
+      expect(await db.select(db.outbox).get(), isEmpty);
+    });
+
+    test('a row another connection is already sending is left alone', () async {
+      final server = FakeServer((_) => (201, _outletJson('o1')));
+      final e = engine(server);
+      await queueOutlet('o1');
+      await (db.update(db.outbox)..where((o) => o.id.equals('o1'))).write(
+        const OutboxCompanion(status: Value('sending')),
+      );
+      await e.drainOnce(_me);
+      expect(server.calls, isEmpty);
+    });
+  });
 }

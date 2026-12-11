@@ -15,6 +15,7 @@ import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
+import '../../../core/widgets/clock_warning.dart';
 
 /// Check In / Check Out (design guide §13.9, BR-11.2): a selfie from the
 /// in-app front camera (no gallery) and an exact GPS fix taken at the same
@@ -210,6 +211,9 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
                   Space.x4,
                 ),
                 children: [
+                  const ClockWarning(
+                    padding: EdgeInsets.only(bottom: Space.x4),
+                  ),
                   Text(
                     _photo == null
                         ? 'Take a selfie for your ${widget.kind == MarkKind.checkIn ? 'check-in' : 'check-out'}.'

@@ -161,6 +161,34 @@ class SyncEngine {
     return true;
   });
 
+  /// The background job (app closed): one pass over what is due for
+  /// [userId], with no listeners or timers. Rows are claimed one by one,
+  /// so the app sending at the same moment can't send a row twice.
+  Future<void> drainOnce(String userId) async {
+    _userId = userId;
+    try {
+      await _drain();
+    } finally {
+      _userId = null;
+    }
+  }
+
+  /// Whether [userId] has anything this engine sends that is due now.
+  Future<bool> hasDue(String userId, {DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final rows =
+        await (_db.select(_db.outbox)..where(
+              (o) =>
+                  o.status.equals('pending') &
+                  o.userId.equals(userId) &
+                  o.kind.isIn(_paths.keys),
+            ))
+            .get();
+    return rows.any(
+      (r) => r.nextAttemptAt == null || !r.nextAttemptAt!.isAfter(at),
+    );
+  }
+
   /// Drains what is due. Concurrent calls fold into one more pass.
   Future<void> kick() async {
     if (_userId == null) return;

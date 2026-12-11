@@ -24,6 +24,7 @@ import '../attendance/data/attendance_repository.dart'
 import '../tracking/data/tracking_rules.dart';
 import '../tracking/tracking_controller.dart';
 import '../notifications/ui/notifications_screen.dart';
+import '../../core/widgets/clock_warning.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
 /// greeting, status chips, distributor card with the New Invoice action,
@@ -86,6 +87,7 @@ class SoHomeScreen extends ConsumerWidget {
         ),
         children: [
           _Header(me: me),
+          const ClockWarning(padding: EdgeInsets.only(top: Space.x4)),
           const SizedBox(height: Space.x6),
           const _Headline(),
           const SizedBox(height: Space.x4),

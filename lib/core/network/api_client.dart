@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:uuid/uuid.dart';
 
 import '../config/env.dart';
@@ -8,6 +9,7 @@ import '../errors/error_reporting.dart';
 import '../storage/secure_store.dart';
 import 'api_exception.dart';
 import 'isolate_lock.dart';
+import 'clock_skew.dart';
 import 'device_headers.dart';
 
 /// A successful response: the API wraps everything in `{ data, meta? }`.
@@ -47,7 +49,17 @@ class ApiClient {
              ),
            ) {
     _dio.interceptors.add(
-      InterceptorsWrapper(onRequest: _onRequest, onError: _onError),
+      InterceptorsWrapper(
+        onRequest: _onRequest,
+        onResponse: (r, h) {
+          _noteServerDate(r);
+          h.next(r);
+        },
+        onError: (e, h) {
+          if (e.response != null) _noteServerDate(e.response!);
+          unawaited(_onError(e, h));
+        },
+      ),
     );
   }
 
@@ -81,6 +93,16 @@ class ApiClient {
   void Function()? onAccessRestricted;
 
   bool get hasAccessToken => _accessToken != null;
+
+  /// The phone's clock minus the server's, from the latest response's
+  /// `Date` header (null until a response arrives). Drives the clock
+  /// warning: invoices and check-ins carry the phone's time.
+  final clockSkew = ValueNotifier<Duration?>(null);
+
+  void _noteServerDate(Response<dynamic> r) {
+    final skew = skewFrom(r.headers.value('date'), DateTime.now());
+    if (skew != null) clockSkew.value = skew;
+  }
 
   /// Stores tokens from login, 2FA verify or refresh. The refresh token goes
   /// to secure storage at once: it rotates, and losing the new one ends the

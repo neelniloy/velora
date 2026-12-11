@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (115 in the app now)
+- [x] Tests: 29 passing (122 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
 
@@ -43,9 +43,10 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Silent GPS fix attached to the invoice when permission already exists (BR-4.10)
 - [x] Logout warns about unsent work and clears the phone's data
 - [x] First real sync against the server: INV-2612-000173 (Arif, New Rupali Store, ৳ 450.00, 10/12/2026). Test data: an Admin can cancel it
-- [ ] Background sync when the app is closed (WorkManager, every ~15 min)
+- [x] Background sync when the app is closed (Android WorkManager, every ~15 min with a network; one pass, rows claimed one by one so the app and the job never send a row twice; shares the token lock; live lists re-read on return to the app). Checked on the phone: invoice saved offline, app process stopped, network on; the job sent it at its next run (INV-2612-000174, Arif, New Rupali Store, ৳ 350.00, test data an Admin can cancel)
+- [ ] Background sync on iOS (BGTaskScheduler; needs native config and a Mac)
 - [ ] Edit a failed invoice (e.g. remove an inactive product) instead of only retry/delete
-- [ ] Warn when the phone clock is off by more than 5 minutes (`/auth/me` serverTime)
+- [x] Clock warning: the phone's clock vs the server's `Date` header on every response; a red card on Home (SO and manager), New Invoice and check-in when off by more than 5 minutes, with "Open date & time settings" (Android); clears on the next response once fixed (tests; not seen on the phone: the phone's clock is right)
 - [x] Invoices tab: search, date chips (Today, Yesterday, 7 days, This month, Custom), status filter, paging, unsent invoices first, offline falls back to this phone's copy (checked on the phone: 34 this month)
 - [x] Invoice detail: lines, totals, copyable number, cancelled reason, Share PDF (checked on the phone), Cancel with reason (`invoices.cancel` only; not tried yet: needs an Admin)
 - [x] After saving a new invoice, its detail opens

@@ -45,6 +45,18 @@ class MainActivity : FlutterActivity() {
                         setShowOverLock(call.arguments as? Boolean ?: false)
                         result.success(null)
                     }
+                    // The clock warning: Settings → Date & time.
+                    "openDateSettings" -> {
+                        try {
+                            startActivity(
+                                Intent(android.provider.Settings.ACTION_DATE_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
