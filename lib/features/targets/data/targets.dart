@@ -1,13 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_exception.dart';
+import '../../../core/db/saved.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart' show StatusTone;
 import '../../home/so_dashboard.dart' show TargetLine;
+
+export '../../../core/db/saved.dart' show Saved;
 
 /// A target-with-achievement object (docs/api/targets.md). Every figure is
 /// the server's; the app only displays it.
@@ -71,13 +71,6 @@ List<Targets> sortTeam(List<Targets> rows) {
   });
 }
 
-/// A result and, when it came from the phone's saved copy, when that was.
-class Saved<T> {
-  const Saved(this.data, {this.savedAt});
-  final T data;
-  final DateTime? savedAt;
-}
-
 class TargetsRepository {
   TargetsRepository(this._api, this._db);
   final ApiClient _api;
@@ -105,33 +98,11 @@ class TargetsRepository {
     ],
   );
 
-  /// Live when it can; offline, the last copy saved for this month.
   Future<Saved<T>> _cached<T>(
     String key,
     Future<Object?> Function() fetch,
     T Function(Object? json) parse,
-  ) async {
-    try {
-      final json = await fetch();
-      await _db.writeMeta(
-        key,
-        jsonEncode({
-          'at': DateTime.now().toUtc().toIso8601String(),
-          'data': json,
-        }),
-      );
-      return Saved(parse(json));
-    } on ApiException catch (e) {
-      if (!e.isRetryable) rethrow;
-      final saved = await _db.readMeta(key);
-      if (saved == null) rethrow;
-      final m = jsonDecode(saved) as Map<String, dynamic>;
-      return Saved(
-        parse(m['data']),
-        savedAt: DateTime.parse(m['at'] as String),
-      );
-    }
-  }
+  ) => cachedFetch(_db, key, fetch, parse);
 }
 
 final targetsRepositoryProvider = Provider<TargetsRepository>(

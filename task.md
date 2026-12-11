@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (69 in the app now)
+- [x] Tests: 29 passing (72 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -59,7 +59,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [ ] Attendance: team daily / monthly views for managers (`attendance.view`)
 - [x] Targets (view only): own targets by month (More → Targets, or tap This month on Home), achieved of target, coloured progress, to go; managers also get team totals and each SO; works offline from the last load (checked on the phone)
 - [ ] Targets: set targets (`targets.manage`) and SO target history
-- [ ] Primary sales, collections, outstanding
+- [x] Primary sales, collections, outstanding (More → Primary Sales / Collections): month of entries, distributor chips (a picker beyond 4), month total, all-time outstanding or advance per distributor or summed, entry details, Void for `*.void` only; works offline from the last load (checked on the phone: Dec primary ৳ 6,45,000.00, collections ৳ 4,61,000.00, outstanding ৳ 12,72,000.00, matching Targets)
+- [ ] Primary sales / collections: recording form (`*.create`, Admin tool); Void not tried (needs an Admin); distributor list loads the first 100 only (enough for SOs, not for a large manager scope)
 - [ ] Payslips (read only)
 
 ## 4. Field tracking (overdue since 09/12)

@@ -13,6 +13,8 @@ import '../features/invoices/ui/invoice_detail_screen.dart';
 import '../features/invoices/ui/new_invoice_screen.dart';
 import '../features/invoices/ui/outbox_screen.dart';
 import '../features/outlets/ui/outlet_detail_screen.dart';
+import '../features/ledger/data/ledger.dart' show LedgerKind;
+import '../features/ledger/ui/ledger_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
 import '../core/db/app_database.dart';
 
@@ -27,6 +29,8 @@ abstract final class Routes {
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
   static const targets = '/targets';
+  static const primarySales = '/primary-sales';
+  static const collections = '/collections';
   static String invoice(String id) => '/invoices/$id';
   static String outlet(String id) => '/outlets/$id';
 }
@@ -107,6 +111,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
       GoRoute(path: Routes.targets, builder: (_, _) => const TargetsScreen()),
+      GoRoute(
+        path: Routes.primarySales,
+        builder: (_, _) => const LedgerScreen(kind: LedgerKind.primary),
+      ),
+      GoRoute(
+        path: Routes.collections,
+        builder: (_, _) => const LedgerScreen(kind: LedgerKind.collection),
+      ),
     ],
   );
 });
