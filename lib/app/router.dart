@@ -18,6 +18,7 @@ import '../features/ledger/ui/ledger_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
 import '../features/field/ui/alert_detail_screen.dart';
+import '../features/users/ui/approvals_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
@@ -40,6 +41,7 @@ abstract final class Routes {
   static const payslips = '/payslips';
   static const tracking = '/tracking';
   static const drill = '/drill';
+  static const approvals = '/approvals';
 
   /// The drill-down for [metric] over `from`–`to` (inclusive YYYY-MM-DD).
   static String drillDown(String metric, String from, String to) => Uri(
@@ -144,6 +146,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/field/alerts/:id',
         builder: (_, s) => AlertDetailScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.approvals,
+        builder: (_, _) => const ApprovalsScreen(),
       ),
       GoRoute(
         path: Routes.drill,

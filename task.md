@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (98 in the app now)
+- [x] Tests: 29 passing (102 in the app now)
 - [ ] Verify the 2FA path on the phone with a manager account
 
 ## 2. Design system (from the reference UI)
@@ -78,7 +78,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 ## 5. Manager and admin screens
 - [x] Management Home (`dashboard.management`): emerald hero with the month's secondary sales and target meter; month and zone filters; today vs yesterday; primary / secondary / collection with ▲/▼ against the comparison period; target % (taps to Targets); field card; approvals; sales by day (tap a bar); top SOs, needs attention, top zones, best sellers / slow movers; works offline from the last load (tests incl. a small-phone render)
 - [ ] Management Home checked on the phone with a manager login (built against the API docs; SO Home unchanged)
-- [ ] Management Home: approvals open the approvals list (that screen comes next)
+- [x] Approvals (`users.approve` + `users.view`; More → Approvals with a red count, and the Management Home approvals row): pending users with role, phone, employee code, reports to, added by and when; Approve (confirm) and Reject (reason required); someone else deciding first or a role at/above mine handled; count and dashboard refresh after each decision (tests)
+- [ ] Approvals checked on the phone with a manager login
 - [x] Drill-down (`reports.view`; Reports tab, and the Management Home month cards and Today card): zone › distributor › SO › the SO's invoices (or primary sales / collections), metric switch and period (today, this month, last month, custom up to 366 days) kept as you go deeper, tappable breadcrumb, back steps up a level, total and % of total per row, uncredited row not tappable, invoices open their detail, ledger entries their details (tests incl. the full tap path against a fake server)
 - [ ] Drill-down checked on the phone with a manager login
 - [x] Field Activity (`tracking.view`, Field tab; the Management Home field card opens it on open alerts): team alerts newest first, Open / Today / 7 days / 30 days / type filters, SO, type, zone, started, how long, Open / Resolved, escalation level; re-read every minute and on return to the app; load more

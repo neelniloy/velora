@@ -11,6 +11,7 @@ import '../auth/models/me.dart';
 import '../../core/providers.dart';
 import '../auth/session_controller.dart';
 import '../tracking/tracking_controller.dart';
+import '../users/data/approvals.dart';
 
 /// The More tab: a grouped list of everything not on a tab (design guide
 /// §7). Each item appears only with its permission. Items without a screen
@@ -59,11 +60,14 @@ class MoreScreen extends ConsumerWidget {
     ].where((i) => i.allowed(me)).toList();
 
     final admin = <_Item>[
-      _Item(
-        'Users & Approvals',
-        AppIcons.users,
-        any: ['users.view', 'users.approve'],
-      ),
+      if (me.can('users.approve') && me.can('users.view'))
+        _Item(
+          'Approvals',
+          AppIcons.check,
+          badge: ref.watch(pendingCountProvider).value,
+          onTap: () => context.push(Routes.approvals),
+        ),
+      _Item('Users', AppIcons.users, any: ['users.view']),
       _Item('Roles', AppIcons.shield, any: ['roles.manage']),
       _Item('Zones & Areas', AppIcons.zones, any: ['zones.manage']),
       _Item(
@@ -162,11 +166,14 @@ class MoreScreen extends ConsumerWidget {
 }
 
 class _Item {
-  _Item(this.label, this.icon, {this.any, this.onTap});
+  _Item(this.label, this.icon, {this.any, this.onTap, this.badge});
   final String label;
   final IconData icon;
   final List<String>? any;
   final VoidCallback? onTap;
+
+  /// A red count (hidden at 0 or while unknown).
+  final int? badge;
 
   bool allowed(Me me) => any == null || me.canAny(any!);
 }
@@ -198,9 +205,36 @@ class _Group extends StatelessWidget {
                     minTileHeight: 52,
                     leading: Icon(items[i].icon, color: AppColors.text),
                     title: Text(items[i].label, style: AppText.body),
-                    trailing: const Icon(
-                      AppIcons.chevronRight,
-                      color: AppColors.mutedFg,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if ((items[i].badge ?? 0) > 0)
+                          Container(
+                            constraints: const BoxConstraints(minWidth: 24),
+                            height: 24,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.x2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.alert,
+                              borderRadius: BorderRadius.circular(Radii.pill),
+                            ),
+                            child: Text(
+                              '${items[i].badge}',
+                              semanticsLabel: '${items[i].badge} waiting',
+                              style: AppText.caption.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: Space.x1),
+                        const Icon(
+                          AppIcons.chevronRight,
+                          color: AppColors.mutedFg,
+                        ),
+                      ],
                     ),
                     onTap:
                         items[i].onTap ??

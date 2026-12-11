@@ -220,7 +220,12 @@ class _State extends ConsumerState<ManagementHomeScreen> {
       ],
       if (me.can('users.approve') && d.pendingApprovals > 0) ...[
         const SizedBox(height: Space.x4),
-        _ApprovalsRow(count: d.pendingApprovals),
+        _ApprovalsRow(
+          count: d.pendingApprovals,
+          onTap: me.can('users.view')
+              ? () => context.push(Routes.approvals)
+              : null,
+        ),
       ],
       const SectionHeader(title: 'Sales by day'),
       _TrendCard(
@@ -902,12 +907,14 @@ class _FieldCard extends StatelessWidget {
 }
 
 class _ApprovalsRow extends StatelessWidget {
-  const _ApprovalsRow({required this.count});
+  const _ApprovalsRow({required this.count, this.onTap});
   final int count;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return SoftCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(Space.x4),
       child: Row(
         children: [
