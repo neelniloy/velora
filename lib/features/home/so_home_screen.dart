@@ -23,6 +23,7 @@ import '../attendance/data/attendance_repository.dart'
     show todayAttendanceProvider;
 import '../tracking/data/tracking_rules.dart';
 import '../tracking/tracking_controller.dart';
+import '../notifications/ui/notifications_screen.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
 /// greeting, status chips, distributor card with the New Invoice action,
@@ -181,12 +182,6 @@ class SoHomeScreen extends ConsumerWidget {
   }
 }
 
-void _comingNext(BuildContext context, String what) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$what is coming next.')));
-}
-
 // ------------------------------------------------------------------ header
 
 class _Header extends StatelessWidget {
@@ -262,11 +257,7 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        CircleIconButton(
-          icon: AppIcons.notifications,
-          tooltip: 'Notifications',
-          onPressed: () => _comingNext(context, 'Notifications'),
-        ),
+        const NotificationBell(),
       ],
     );
   }

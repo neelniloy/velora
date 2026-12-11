@@ -22,6 +22,7 @@ import '../features/users/ui/approvals_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
+import '../features/notifications/ui/notifications_screen.dart';
 import '../features/tracking/ui/tracking_setup_screen.dart';
 import '../core/db/app_database.dart';
 
@@ -36,12 +37,15 @@ abstract final class Routes {
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
   static const targets = '/targets';
+  static String targetsFor(String month) =>
+      Uri(path: targets, queryParameters: {'month': month}).toString();
   static const primarySales = '/primary-sales';
   static const collections = '/collections';
   static const payslips = '/payslips';
   static const tracking = '/tracking';
   static const drill = '/drill';
   static const approvals = '/approvals';
+  static const notifications = '/notifications';
 
   /// The drill-down for [metric] over `from`–`to` (inclusive YYYY-MM-DD).
   static String drillDown(String metric, String from, String to) => Uri(
@@ -129,7 +133,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             OutletDetailScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(path: Routes.outbox, builder: (_, _) => const OutboxScreen()),
-      GoRoute(path: Routes.targets, builder: (_, _) => const TargetsScreen()),
+      GoRoute(
+        path: Routes.targets,
+        builder: (_, s) => TargetsScreen(month: s.uri.queryParameters['month']),
+      ),
       GoRoute(
         path: Routes.primarySales,
         builder: (_, _) => const LedgerScreen(kind: LedgerKind.primary),
@@ -150,6 +157,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.approvals,
         builder: (_, _) => const ApprovalsScreen(),
+      ),
+      GoRoute(
+        path: Routes.notifications,
+        builder: (_, _) => const NotificationsScreen(),
       ),
       GoRoute(
         path: Routes.drill,

@@ -18,14 +18,28 @@ import '../data/targets.dart';
 /// edit control. An SO sees their own three targets; a manager sees the
 /// team's sum and each SO below them, lowest secondary % first.
 class TargetsScreen extends ConsumerStatefulWidget {
-  const TargetsScreen({super.key});
+  const TargetsScreen({super.key, this.month});
+
+  /// YYYY-MM to open at (e.g. from a "Targets set" notification); the
+  /// current month when null, malformed or past next month.
+  final String? month;
 
   @override
   ConsumerState<TargetsScreen> createState() => _TargetsScreenState();
 }
 
 class _TargetsScreenState extends ConsumerState<TargetsScreen> {
-  late String _month = fmt.apiMonth(DateTime.now());
+  late String _month = _start();
+
+  String _start() {
+    final now = fmt.apiMonth(DateTime.now());
+    final m = widget.month;
+    if (m == null || !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(m)) {
+      return now;
+    }
+    // Same-width YYYY-MM strings compare as dates.
+    return m.compareTo(shiftMonth(now, 1)) > 0 ? now : m;
+  }
 
   @override
   Widget build(BuildContext context) {
