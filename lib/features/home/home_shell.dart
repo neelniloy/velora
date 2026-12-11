@@ -7,6 +7,7 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../dashboard/ui/management_home_screen.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
@@ -34,7 +35,9 @@ List<_Tab> _tabsFor(Me me) {
     'home',
     'Home',
     AppIcons.home,
-    (_) => me.can('dashboard.so')
+    (_) => me.can('dashboard.management')
+        ? const ManagementHomeScreen()
+        : me.can('dashboard.so')
         ? const SoHomeScreen()
         : const PlaceholderTab(title: 'Home', isHome: true),
   );
