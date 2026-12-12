@@ -24,8 +24,9 @@ WorkCalendar _calendar(WidgetRef ref, String date) =>
 /// A person's day as words and a tone, for the team list.
 (String, StatusTone) _status(DayKind k, {required bool isToday}) => switch (k) {
   DayKind.present => ('Present', StatusTone.success),
+  DayKind.late => ('Late', StatusTone.warning),
   DayKind.live => ('Checked in', StatusTone.success),
-  DayKind.incomplete => ('No check-out', StatusTone.warning),
+  DayKind.incomplete => ('Missed check-out', StatusTone.warning),
   DayKind.absent => ('No check-in', StatusTone.danger),
   DayKind.leave => ('Leave', StatusTone.info),
   DayKind.dayOff => ('Day off', StatusTone.neutral),
@@ -78,14 +79,16 @@ class _TeamDayViewState extends ConsumerState<TeamDayView> {
       for (final r in saved.data)
         (
           row: r,
-          kind: classifyDay(
-            date: date,
-            today: today,
-            day: r.day,
-            hasPending: false,
-            calendar: calendar,
-            onLeave: r.leave != null,
-          ),
+          kind: r.status != null
+              ? kindFromStatus(r.status!, date: date, today: today, day: r.day)
+              : classifyDay(
+                  date: date,
+                  today: today,
+                  day: r.day,
+                  hasPending: false,
+                  calendar: calendar,
+                  onLeave: r.leave != null,
+                ),
         ),
     ];
     int count(TeamStatus s) =>
@@ -274,7 +277,8 @@ class TeamMonthView extends ConsumerWidget {
           for (final r in saved.data) ...[
             _PersonMonth(
               row: r,
-              tally: MonthTally.of(
+              tally: MonthTally.forRow(
+                r,
                 r.kinds(month, today: today, calendar: calendar).values,
               ),
               onTap: () =>
@@ -336,12 +340,14 @@ class _PersonMonth extends StatelessWidget {
                   runSpacing: Space.x1,
                   children: [
                     figure('present', tally.present, AppColors.success),
+                    if (tally.late > 0)
+                      figure('late', tally.late, AppColors.warning),
                     figure('absent', tally.absent, AppColors.danger),
                     if (tally.leave > 0)
                       figure('leave', tally.leave, AppColors.info),
                     if (tally.noCheckOut > 0)
                       figure(
-                        'no check-out',
+                        'missed check-out',
                         tally.noCheckOut,
                         AppColors.warning,
                       ),
@@ -462,7 +468,7 @@ class _TeamMemberScreenState extends ConsumerState<TeamMemberScreen> {
   ) {
     final today = fmt.apiDate(DateTime.now());
     final kinds = row.kinds(_month, today: today, calendar: calendar);
-    final tally = MonthTally.of(kinds.values);
+    final tally = MonthTally.forRow(row, kinds.values);
     final dates = datesOfMonth(_month);
     final listed = [
       for (final d in dates.reversed)
@@ -481,10 +487,14 @@ class _TeamMemberScreenState extends ConsumerState<TeamMemberScreen> {
               StatTileRow(
                 tiles: [
                   StatTile(label: 'Present', value: '${tally.present}'),
+                  StatTile(label: 'Late', value: '${tally.late}'),
                   StatTile(label: 'No check-in', value: '${tally.absent}'),
-                  StatTile(label: 'Leave', value: '${tally.leave}'),
                 ],
               ),
+              if (row.totals case final t?) ...[
+                const SizedBox(height: Space.x3),
+                MonthSummary(totals: t),
+              ],
               const SizedBox(height: Space.x4),
               AttendanceGrid(
                 dates: dates,

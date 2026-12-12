@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,8 @@ import 'package:velora/core/providers.dart';
 import 'package:velora/core/storage/secure_store.dart';
 import 'package:velora/features/attendance/data/attendance_models.dart';
 import 'package:velora/features/attendance/data/attendance_repository.dart';
+import 'package:velora/features/attendance/data/team_attendance.dart';
+import 'package:velora/features/attendance/ui/attendance_screen.dart';
 import 'package:velora/features/attendance/ui/missed_checkout_layer.dart';
 import 'package:velora/features/auth/models/me.dart';
 import 'package:velora/features/auth/session_controller.dart';
@@ -326,6 +329,205 @@ void main() {
           isNull,
         );
         expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('server statuses', () {
+    final open = AttendanceDay.fromJson(day());
+    final missed = AttendanceDay.fromJson(day(status: 'missed_checkout'));
+    final done = AttendanceDay.fromJson({
+      ...day(status: 'checked_out'),
+      'checkOut': {'at': '2026-12-10T12:00:00.000Z', 'hasSelfie': true},
+    });
+
+    test('statuses map to squares', () {
+      DayKind k(String s, {AttendanceDay? d, String date = '2026-12-10'}) =>
+          kindFromStatus(s, date: date, today: '2026-12-12', day: d);
+      expect(k('present', d: done), DayKind.present);
+      expect(k('late', d: done), DayKind.late);
+      expect(k('late', d: missed), DayKind.incomplete);
+      expect(k('present', d: open, date: '2026-12-12'), DayKind.live);
+      expect(k('absent'), DayKind.absent);
+      expect(k('leave'), DayKind.leave);
+      expect(k('weekend'), DayKind.dayOff);
+      expect(k('holiday'), DayKind.holiday);
+      expect(k('upcoming'), DayKind.future);
+      expect(k('before_joining'), DayKind.none);
+      expect(k('pending'), DayKind.none);
+    });
+
+    test('the tally follows the server totals', () {
+      final row = TeamMonthRow.fromJson({
+        'user': {'id': 'u', 'name': 'A', 'role': 'SO'},
+        'since': '2026-11-01',
+        'days': [day(status: 'missed_checkout')],
+        'leaves': [],
+        'statuses': [
+          {'date': '2026-12-10', 'status': 'late'},
+          {'date': '2026-12-09', 'status': 'absent'},
+        ],
+        'totals': {'present': 7, 'absent': 1, 'late': 2, 'leave': 1},
+      });
+      final kinds = row.kinds(
+        '2026-12',
+        today: '2026-12-12',
+        calendar: WorkCalendar.fallback,
+      );
+      expect(kinds['2026-12-10'], DayKind.incomplete);
+      expect(kinds['2026-12-09'], DayKind.absent);
+      final t = MonthTally.forRow(row, kinds.values);
+      expect(
+        (t.present, t.absent, t.late, t.leave, t.noCheckOut),
+        (7, 1, 2, 1, 1),
+      );
+    });
+  });
+
+  group('my month', () {
+    setUpAll(() async {
+      // The app's real fonts, so widths at 1.4× match the phone.
+      final loader = FontLoader('Poppins');
+      for (final f in ['Regular', 'Medium', 'SemiBold']) {
+        loader.addFont(rootBundle.load('assets/fonts/Poppins-$f.ttf'));
+      }
+      await loader.load();
+    });
+    late AppDatabase db;
+    setUp(() => db = AppDatabase(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    final today = fmt.apiDate(DateTime.now());
+    final month = fmt.apiMonth(DateTime.now());
+    // Two earlier days this month, when there are any.
+    final d1 = '$month-01', d2 = '$month-02';
+    final early = today.compareTo(d2) <= 0;
+
+    for (final text in [1.0, 1.4]) {
+      testWidgets('statuses, totals, a late day\'s reason (text $text×)', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        FlutterSecureStorage.setMockInitialValues({});
+        Object? reason;
+        final server = FakeServer(
+          (o) => switch (o.path) {
+            '/attendance/me/month' => (
+              200,
+              {
+                'data': {
+                  'user': {'id': 'me', 'name': 'Arif Hossain', 'role': 'SO'},
+                  'since': '2026-01-01',
+                  'leftOn': null,
+                  'days': [
+                    {
+                      ...day(date: d1, status: 'checked_out', late: true),
+                      'checkOut': {
+                        'at': '${d1}T12:00:00.000Z',
+                        'hasSelfie': true,
+                      },
+                      'workedMinutes': 419,
+                    },
+                    day(date: d2, status: 'missed_checkout'),
+                  ],
+                  'leaves': [],
+                  'statuses': [
+                    {'date': d1, 'status': 'late'},
+                    {'date': d2, 'status': 'present'},
+                  ],
+                  'totals': {
+                    'workingDays': 26,
+                    'workingDaysOver': 2,
+                    'present': 2,
+                    'absent': 0,
+                    'late': 1,
+                    'earlyCheckOut': 0,
+                    'leave': 0,
+                    'totalWorkedMinutes': 419,
+                    'averageWorkedMinutes': 419,
+                    'attendanceRate': 1,
+                  },
+                },
+              },
+            ),
+            '/settings/calendar' => (
+              403,
+              {
+                'error': {'code': 'FORBIDDEN'},
+              },
+            ),
+            final p when p.endsWith('/reason') => () {
+              reason = o.data;
+              return (200, {'data': day(date: d1, late: true)});
+            }(),
+            _ => (404, null),
+          },
+        );
+        final store = SecureStore();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith(_So.new),
+              databaseProvider.overrideWithValue(db),
+              apiClientProvider.overrideWithValue(
+                ApiClient(
+                  store: store,
+                  deviceHeaders: DeviceHeaders(store),
+                  dio: Dio(BaseOptions(baseUrl: 'https://api.test/api/v1'))
+                    ..httpClientAdapter = server,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: ThemeData(fontFamily: 'Poppins'),
+              home: const Scaffold(body: AttendanceScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          server.calls
+              .firstWhere((c) => c.path == '/attendance/me/month')
+              .queryParameters['month'],
+          month,
+        );
+        expect(find.text('Late'), findsWidgets); // tile, legend, pill
+        expect(find.textContaining('100.0% attendance'), findsOneWidget);
+        if (early) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pump(Duration.zero);
+          return; // the 1st and 2nd aren't over yet
+        }
+
+        await tester.scrollUntilVisible(
+          find.text('Add a reason for being late'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Missed check-out'), findsWidgets);
+        expect(find.textContaining('6h 59m'), findsNWidgets(2)); // summary, day
+        // Into the middle of the screen, clear of the edges.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add a reason for being late'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Traffic on the bridge');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(reason, {'kind': 'late', 'reason': 'Traffic on the bridge'});
+        expect(find.text('Reason saved'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5)); // the snack bar
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        // Drift closes its streams on a zero timer: let it run.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(Duration.zero);
       });
     }
   });

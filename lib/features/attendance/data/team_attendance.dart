@@ -45,14 +45,18 @@ class Leave {
 
 /// One person on one day (`GET /attendance/daily`).
 class TeamDayRow {
-  const TeamDayRow({required this.person, this.day, this.leave});
+  const TeamDayRow({required this.person, this.day, this.leave, this.status});
 
   final TeamPerson person;
   final AttendanceDay? day;
   final Leave? leave;
 
+  /// The server's day status (attendance.md "Day statuses").
+  final String? status;
+
   factory TeamDayRow.fromJson(Map<String, dynamic> j) => TeamDayRow(
     person: TeamPerson.fromJson(j['user'] as Map<String, dynamic>),
+    status: j['status'] as String?,
     day: j['day'] is Map
         ? AttendanceDay.fromJson(j['day'] as Map<String, dynamic>)
         : null,
@@ -60,16 +64,23 @@ class TeamDayRow {
   );
 }
 
-/// One person over one month (`GET /attendance/monthly`).
+/// One person over one month (`GET /attendance/monthly`, and the
+/// caller's own from `GET /attendance/me/month`).
 class TeamMonthRow {
   const TeamMonthRow({
     required this.person,
     required this.since,
     required this.days,
     required this.leaves,
+    this.statuses = const {},
+    this.totals,
   });
 
   final TeamPerson person;
+
+  /// Date → the server's day status, every day of the month.
+  final Map<String, String> statuses;
+  final MonthTotals? totals;
 
   /// The Dhaka date the account was created: earlier days aren't absences.
   final String? since;
@@ -77,7 +88,9 @@ class TeamMonthRow {
   final Map<String, Leave> leaves;
 
   factory TeamMonthRow.fromJson(Map<String, dynamic> j) => TeamMonthRow(
-    person: TeamPerson.fromJson(j['user'] as Map<String, dynamic>),
+    person: j['user'] is Map
+        ? TeamPerson.fromJson((j['user'] as Map).cast())
+        : const TeamPerson(id: '', name: '', role: null),
     since: j['since'] as String?,
     days: {
       for (final d in (j['days'] as List? ?? const []))
@@ -90,24 +103,32 @@ class TeamMonthRow {
           in (j['leaves'] as List? ?? const []).map(Leave.fromJson).nonNulls)
         leave.date: leave,
     },
+    statuses: {
+      for (final s in (j['statuses'] as List? ?? const []))
+        if (s is Map) s['date'] as String: s['status'] as String,
+    },
+    totals: MonthTotals.fromJson(j['totals']),
   );
 
-  /// Every date of [month] classified for the grid.
+  /// Every date of [month] classified for the grid: the server's statuses
+  /// when it sent them, otherwise worked out here.
   Map<String, DayKind> kinds(
     String month, {
     required String today,
     required WorkCalendar calendar,
   }) => {
     for (final d in datesOfMonth(month))
-      d: classifyDay(
-        date: d,
-        today: today,
-        day: days[d],
-        hasPending: false,
-        calendar: calendar,
-        since: since,
-        onLeave: leaves.containsKey(d),
-      ),
+      d: statuses[d] != null
+          ? kindFromStatus(statuses[d]!, date: d, today: today, day: days[d])
+          : classifyDay(
+              date: d,
+              today: today,
+              day: days[d],
+              hasPending: false,
+              calendar: calendar,
+              since: since,
+              onLeave: leaves.containsKey(d),
+            ),
   };
 }
 
@@ -118,22 +139,42 @@ class MonthTally {
     required this.absent,
     required this.leave,
     required this.noCheckOut,
+    this.late = 0,
   });
 
-  /// Days with a check-in (with or without a check-out).
+  /// The server's totals where it sent them (design guide: show what the
+  /// server says); missed check-outs are counted from the days.
+  factory MonthTally.forRow(TeamMonthRow row, Iterable<DayKind> kinds) {
+    final counted = MonthTally.of(kinds);
+    final t = row.totals;
+    if (t == null) return counted;
+    return MonthTally(
+      present: t.present,
+      absent: t.absent,
+      leave: t.leave,
+      late: t.late,
+      noCheckOut: counted.noCheckOut,
+    );
+  }
+
+  /// Days with a check-in (with or without a check-out); late ones too.
   final int present;
   final int absent;
   final int leave;
+  final int late;
 
   /// Past days checked in and never out (BR-11.5).
   final int noCheckOut;
 
   factory MonthTally.of(Iterable<DayKind> kinds) {
-    var p = 0, a = 0, l = 0, i = 0;
+    var p = 0, a = 0, l = 0, i = 0, lt = 0;
     for (final k in kinds) {
       switch (k) {
         case DayKind.present || DayKind.live:
           p++;
+        case DayKind.late:
+          p++;
+          lt++;
         case DayKind.incomplete:
           p++;
           i++;
@@ -144,7 +185,7 @@ class MonthTally {
         default:
       }
     }
-    return MonthTally(present: p, absent: a, leave: l, noCheckOut: i);
+    return MonthTally(present: p, absent: a, leave: l, noCheckOut: i, late: lt);
   }
 }
 
@@ -153,6 +194,7 @@ enum TeamStatus { checkedIn, notIn, leave, off }
 
 TeamStatus teamStatus(DayKind k) => switch (k) {
   DayKind.present ||
+  DayKind.late ||
   DayKind.live ||
   DayKind.incomplete ||
   DayKind.waiting => TeamStatus.checkedIn,

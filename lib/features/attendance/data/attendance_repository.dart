@@ -10,7 +10,9 @@ import '../../../core/location/quick_fix.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../../core/db/saved.dart';
 import 'attendance_models.dart';
+import 'team_attendance.dart';
 
 /// Check-in, check-out, breaks and missed check-outs
 /// (docs/api/attendance.md), sent at the tap. Plus the history.
@@ -123,40 +125,25 @@ class AttendanceRepository {
           jsonEncode(draft),
         );
 
-  /// The user's days in [month] (`YYYY-MM`). Offline, the last copy saved.
-  Future<({List<AttendanceDay> days, DateTime? savedAt})> month(
-    String month,
-  ) async {
-    final key = 'attendance.me.$month';
-    final dates = datesOfMonth(month);
-    try {
-      final res = await _api.get<List<dynamic>>(
-        '/attendance/me',
-        query: {'from': dates.first, 'to': dates.last, 'limit': 100},
-      );
-      await _db.writeMeta(
-        key,
-        jsonEncode({
-          'at': DateTime.now().toUtc().toIso8601String(),
-          'data': res.data,
-        }),
-      );
-      return (days: _days(res.data), savedAt: null);
-    } on ApiException catch (e) {
-      if (!e.isRetryable) rethrow;
-      final saved = await _db.readMeta(key);
-      if (saved == null) rethrow;
-      final m = jsonDecode(saved) as Map<String, dynamic>;
-      return (
-        days: _days(m['data'] as List),
-        savedAt: DateTime.parse(m['at'] as String),
-      );
-    }
+  /// The user's [month] (`YYYY-MM`) as the server judged it: every day's
+  /// status and the totals (`GET /attendance/me/month`). Offline, the last
+  /// copy saved.
+  Future<MyMonth> month(String month) async {
+    final saved = await cachedFetch(
+      _db,
+      'attendance.me.month.$month',
+      () async => (await _api.get<Map<String, dynamic>>(
+        '/attendance/me/month',
+        query: {'month': month},
+      )).data,
+      (j) => TeamMonthRow.fromJson((j as Map).cast()),
+    );
+    return (
+      days: saved.data.days.values.toList(),
+      savedAt: saved.savedAt,
+      detail: saved.data,
+    );
   }
-
-  static List<AttendanceDay> _days(List<dynamic> rows) => [
-    for (final r in rows) AttendanceDay.fromJson(r as Map<String, dynamic>),
-  ];
 
   /// Working days for [year]; the default (Friday off) when it can't be
   /// read, e.g. without `attendance.view`.
@@ -214,8 +201,14 @@ final pendingMarksProvider = StreamProvider.autoDispose<List<PendingMark>>((
       .map((rows) => rows.map(PendingMark.fromOutbox).nonNulls.toList());
 });
 
+typedef MyMonth = ({
+  List<AttendanceDay> days,
+  DateTime? savedAt,
+  TeamMonthRow detail,
+});
+
 final attendanceMonthProvider = FutureProvider.autoDispose
-    .family<({List<AttendanceDay> days, DateTime? savedAt}), String>(
+    .family<MyMonth, String>(
       (ref, month) => ref.watch(attendanceRepositoryProvider).month(month),
     );
 

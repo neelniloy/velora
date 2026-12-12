@@ -14,6 +14,7 @@ import '../../auth/session_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
 import '../data/team_attendance.dart';
+import 'attendance_actions.dart';
 import 'attendance_banner.dart';
 import 'team_attendance_views.dart';
 
@@ -265,7 +266,7 @@ class _Month extends ConsumerWidget {
     return switch (data) {
       AsyncData(:final value) => _content(
         context,
-        value.days,
+        value.detail,
         value.savedAt,
         calendar,
         pending,
@@ -304,13 +305,13 @@ class _Month extends ConsumerWidget {
 
   Widget _content(
     BuildContext context,
-    List<AttendanceDay> days,
+    TeamMonthRow detail,
     DateTime? savedAt,
     WorkCalendar calendar,
     List<PendingMark> pending,
   ) {
     final today = fmt.apiDate(DateTime.now());
-    final byDate = {for (final d in days) d.date: d};
+    final byDate = detail.days;
     // A mark the server refused isn't waiting: it shows as not accepted.
     final waitingDates = {
       for (final p in pending)
@@ -321,23 +322,20 @@ class _Month extends ConsumerWidget {
         if (p.date.startsWith(month) && p.failed) p.date,
     };
     final dates = datesOfMonth(month);
+    // The server judges every day (the calculator payroll uses); a mark
+    // still on this phone from an older version shows as waiting.
     final kinds = {
-      for (final d in dates)
-        d: classifyDay(
-          date: d,
-          today: today,
-          day: byDate[d],
-          hasPending: waitingDates.contains(d),
-          calendar: calendar,
-        ),
+      for (final e
+          in detail.kinds(month, today: today, calendar: calendar).entries)
+        e.key: byDate[e.key] == null && waitingDates.contains(e.key)
+            ? DayKind.waiting
+            : e.value,
     };
-    final present = kinds.values
-        .where((k) => k == DayKind.present || k == DayKind.live)
-        .length;
-    final absent = kinds.values.where((k) => k == DayKind.absent).length;
+    final tally = MonthTally.forRow(detail, kinds.values);
     final listed = [
       for (final d in dates.reversed)
         if (byDate[d] != null ||
+            detail.leaves.containsKey(d) ||
             waitingDates.contains(d) ||
             refusedDates.contains(d))
           d,
@@ -362,10 +360,15 @@ class _Month extends ConsumerWidget {
             children: [
               StatTileRow(
                 tiles: [
-                  StatTile(label: 'Present', value: '$present'),
-                  StatTile(label: 'No check-in', value: '$absent'),
+                  StatTile(label: 'Present', value: '${tally.present}'),
+                  StatTile(label: 'Late', value: '${tally.late}'),
+                  StatTile(label: 'No check-in', value: '${tally.absent}'),
                 ],
               ),
+              if (detail.totals case final t?) ...[
+                const SizedBox(height: Space.x3),
+                MonthSummary(totals: t),
+              ],
               const SizedBox(height: Space.x4),
               AttendanceGrid(
                 dates: dates,
@@ -378,7 +381,7 @@ class _Month extends ConsumerWidget {
               ),
               const SizedBox(height: Space.x4),
               const AttendanceLegend(),
-              if (!calendar.known) ...[
+              if (!calendar.known && detail.statuses.isEmpty) ...[
                 const SizedBox(height: Space.x2),
                 Text(
                   'Fridays are shown as days off. Holidays come from your admin and may not show here.',
@@ -395,6 +398,7 @@ class _Month extends ConsumerWidget {
           _DayRow(
             date: d,
             day: byDate[d],
+            leave: detail.leaves[d],
             pending: [
               for (final p in pending)
                 if (p.date == d) p,
@@ -408,10 +412,39 @@ class _Month extends ConsumerWidget {
   }
 }
 
+/// "Worked 56h 30m · 7h 4m a day · 87.5% attendance", from the server's
+/// totals.
+class MonthSummary extends StatelessWidget {
+  const MonthSummary({super.key, required this.totals});
+  final MonthTotals totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = totals;
+    final parts = [
+      if (t.totalWorkedMinutes > 0)
+        'Worked ${fmt.duration(Duration(minutes: t.totalWorkedMinutes))}',
+      if (t.averageWorkedMinutes > 0)
+        '${fmt.duration(Duration(minutes: t.averageWorkedMinutes))} a day',
+      if (t.attendanceRate != null)
+        '${(t.attendanceRate! * 100).toStringAsFixed(1)}% attendance',
+      if (t.leave > 0) '${t.leave} leave',
+      if (t.earlyCheckOut > 0) '${t.earlyCheckOut} left early',
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Text(
+      parts.join(' · '),
+      style: AppText.caption.copyWith(fontFeatures: AppText.tabular),
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
 // ------------------------------------------------------------------ grid
 
 ({Color fg, Color bg}) dayColours(DayKind k) => switch (k) {
   DayKind.present => (fg: AppColors.onPrimary, bg: AppColors.success),
+  DayKind.late => (fg: AppColors.onPrimary, bg: AppColors.warning),
   DayKind.live => (fg: AppColors.success, bg: AppColors.successTint),
   DayKind.incomplete => (fg: AppColors.warning, bg: AppColors.warningTint),
   DayKind.absent => (fg: AppColors.danger, bg: AppColors.dangerTint),
@@ -518,6 +551,7 @@ class _Square extends StatelessWidget {
       excludeSemantics: true,
       button:
           kind == DayKind.present ||
+          kind == DayKind.late ||
           kind == DayKind.live ||
           kind == DayKind.incomplete,
       child: InkWell(
@@ -578,16 +612,10 @@ class AttendanceLegend extends StatelessWidget {
 
   final List<DayKind> shown;
 
-  static const mine = [
-    DayKind.present,
-    DayKind.incomplete,
-    DayKind.absent,
-    DayKind.dayOff,
-    DayKind.holiday,
-    DayKind.waiting,
-  ];
+  static const mine = team;
   static const team = [
     DayKind.present,
+    DayKind.late,
     DayKind.incomplete,
     DayKind.absent,
     DayKind.leave,
@@ -636,31 +664,34 @@ class AttendanceLegend extends StatelessWidget {
 
 // ------------------------------------------------------------- day rows
 
-class _DayRow extends StatelessWidget {
+class _DayRow extends ConsumerWidget {
   const _DayRow({
     required this.date,
     required this.day,
     required this.pending,
     required this.kind,
+    this.leave,
   });
 
   final String date;
   final AttendanceDay? day;
   final List<PendingMark> pending;
   final DayKind kind;
+  final Leave? leave;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     DateTime? at(MarkKind k) =>
         pending.where((p) => p.kind == k && !p.failed).firstOrNull?.recordedAt;
-    final inAt = day?.checkIn?.at ?? at(MarkKind.checkIn);
-    final outAt = day?.checkOut?.at ?? at(MarkKind.checkOut);
+    final d = day;
+    final inAt = d?.checkIn?.at ?? at(MarkKind.checkIn);
+    final outAt = d?.checkOut?.at ?? at(MarkKind.checkOut);
     final c = dayColours(kind);
     final waiting = pending.any((p) => !p.failed);
-    final refused = !waiting && day == null && pending.any((p) => p.failed);
+    final refused = !waiting && d == null && pending.any((p) => p.failed);
 
     return SoftCard(
-      onTap: day == null ? null : () => showDaySheet(context, day!),
+      onTap: d == null ? null : () => showDaySheet(context, d),
       padding: const EdgeInsets.all(Space.x4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,26 +714,83 @@ class _DayRow extends StatelessWidget {
                     ? StatusTone.danger
                     : switch (kind) {
                         DayKind.present || DayKind.live => StatusTone.success,
+                        DayKind.late ||
                         DayKind.incomplete ||
                         DayKind.waiting => StatusTone.warning,
+                        DayKind.leave => StatusTone.info,
                         _ => StatusTone.neutral,
                       },
               ),
             ],
           ),
-          const SizedBox(height: Space.x3),
-          AttendanceSpan(inAt: inAt, outAt: outAt, colour: c.fg),
-          if (day?.checkIn?.isMocked == true ||
-              day?.checkOut?.isMocked == true) ...[
+          if (leave != null && d == null) ...[
             const SizedBox(height: Space.x2),
-            Text(
-              'Mock location detected',
-              style: AppText.caption.copyWith(color: AppColors.danger),
+            Text(leave!.reason, style: AppText.caption),
+          ] else ...[
+            const SizedBox(height: Space.x3),
+            AttendanceSpan(
+              inAt: inAt,
+              outAt: outAt,
+              colour: c.fg,
+              worked: d?.workedMinutes == null || outAt == null
+                  ? null
+                  : Duration(minutes: d!.workedMinutes!),
             ),
           ],
+          if (d != null) ..._details(context, ref, d),
         ],
       ),
     );
+  }
+
+  List<Widget> _details(BuildContext context, WidgetRef ref, AttendanceDay d) {
+    final notes = <String>[
+      if (d.breakMinutes > 0)
+        'Breaks ${fmt.duration(Duration(minutes: d.breakMinutes))}',
+      if (d.flags.earlyCheckOut) 'Left early',
+      if (d.flags.overtime) 'Overtime',
+      if (d.checkIn?.isMocked == true || d.checkOut?.isMocked == true)
+        'Mock location detected',
+    ];
+    return [
+      if (notes.isNotEmpty) ...[
+        const SizedBox(height: Space.x2),
+        Text(
+          notes.join(' · '),
+          style: AppText.caption.copyWith(
+            color: notes.contains('Mock location detected')
+                ? AppColors.danger
+                : null,
+          ),
+        ),
+      ],
+      for (final (k, text) in reasonsFor(d))
+        if (text != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.x2),
+            child: Text(
+              '${k == ReasonKind.late ? 'Late' : 'Left early'}: $text',
+              style: AppText.caption,
+            ),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () =>
+                  showReasonSheet(context, ref, date: d.date, kind: k),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(
+                k == ReasonKind.late
+                    ? 'Add a reason for being late'
+                    : 'Add a reason for leaving early',
+              ),
+            ),
+          ),
+    ];
   }
 }
 
@@ -723,10 +811,14 @@ class AttendanceSpan extends StatelessWidget {
     required this.inAt,
     required this.outAt,
     required this.colour,
+    this.worked,
   });
   final DateTime? inAt;
   final DateTime? outAt;
   final Color colour;
+
+  /// The server's worked time (breaks taken off); else out − in.
+  final Duration? worked;
 
   @override
   Widget build(BuildContext context) {
@@ -741,7 +833,7 @@ class AttendanceSpan extends StatelessWidget {
       ),
     );
     final span = inAt != null && outAt != null
-        ? fmt.duration(outAt!.difference(inAt!))
+        ? fmt.duration(worked ?? outAt!.difference(inAt!))
         : 'no check-out';
     return Semantics(
       label: inAt == null
@@ -821,11 +913,33 @@ Future<void> showDaySheet(BuildContext context, AttendanceDay day) =>
                   ),
                 ],
               ),
+              for (final line in _dayFacts(day)) ...[
+                const SizedBox(height: Space.x2),
+                Text(line, style: AppText.caption),
+              ],
             ],
           ),
         ),
       ),
     );
+
+/// Worked time, breaks, flags, reasons and notes for the day sheet.
+List<String> _dayFacts(AttendanceDay d) => [
+  if (d.missedCheckOut) 'Missed check-out: counts 0 worked minutes until fixed',
+  if (d.workedMinutes != null && d.checkOut != null)
+    [
+      'Worked ${fmt.duration(Duration(minutes: d.workedMinutes!))}',
+      if (d.breakMinutes > 0)
+        'breaks ${fmt.duration(Duration(minutes: d.breakMinutes))}',
+    ].join(' · '),
+  if (d.flags.late) 'Late${d.lateReason == null ? '' : ': ${d.lateReason}'}',
+  if (d.flags.earlyCheckOut)
+    'Left early${d.earlyCheckOutReason == null ? '' : ': ${d.earlyCheckOutReason}'}',
+  if (d.flags.overtime) 'Overtime',
+  if (d.checkIn?.address case final a? when a.isNotEmpty) 'In: $a',
+  if (d.checkOut?.address case final a? when a.isNotEmpty) 'Out: $a',
+  if (d.notes case final n? when n.isNotEmpty) 'Notes: $n',
+];
 
 class _MarkColumn extends ConsumerWidget {
   const _MarkColumn({

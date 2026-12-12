@@ -80,8 +80,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Online only: send check-in / check-out at the tap (no outbox), retry a lost response with the same `id`; stop sending `recordedAt`; handle `NOT_TODAY`, `ALREADY_*`, `SELFIE_REQUIRED`
   - [x] Missed check-out popup at app start (`GET /attendance/me/blocking`), not closable: time + reason (≥ 10) + suggestion chips, draft kept; also opened on `409 MISSED_CHECKOUT_PENDING`
   - [x] Start break / End break while checked in (home banner)
-  - [x] "Add a reason" on late or early check-out days (home banner; not yet on past days in the month list) (`PUT /attendance/me/days/:date/reason`)
-  - [ ] Show `flags` (late badge) and `workedMinutes`; day statuses `missed_checkout`, `not_checked_in`; use `statuses`/`totals` from `/attendance/me/month` and `/attendance/monthly` instead of judging days in the app
+  - [x] "Add a reason" on late or early check-out days (home banner and the month's day list) (`PUT /attendance/me/days/:date/reason`)
+  - [x] Month screen from the server: `/attendance/me/month` statuses and totals (Present / Late / No check-in, worked, attendance %), late days `Lt`, missed check-out, worked minutes and breaks per day, "Add a reason" on past days, reasons and notes in the day sheet; team views use `statuses`/`totals` too
   - [x] Selfie optional for Admin and Super Admin ("without a photo" button); tracking still follows `me.tracking.enabled`
   - [x] Check-out notes (`address` not sent: no reverse geocoding in the app)
   - [ ] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`

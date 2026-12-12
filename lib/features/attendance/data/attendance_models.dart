@@ -300,6 +300,7 @@ TodayAttendance todayAttendance({
 /// What a day square shows (design guide §12): a colour and a letter.
 enum DayKind {
   present, // P
+  late, // Lt: checked in after the late threshold (BR-11.8)
   live, // P, today, checked in and not out
   incomplete, // I: a past day with no check-out
   absent, // A: a past working day with no check-in
@@ -314,6 +315,7 @@ enum DayKind {
 extension DayKindLabel on DayKind {
   String get letter => switch (this) {
     DayKind.present || DayKind.live => 'P',
+    DayKind.late => 'Lt',
     DayKind.incomplete => 'I',
     DayKind.absent => 'A',
     DayKind.dayOff => 'O',
@@ -325,8 +327,9 @@ extension DayKindLabel on DayKind {
 
   String get label => switch (this) {
     DayKind.present => 'Present',
+    DayKind.late => 'Late',
     DayKind.live => 'Checked in now',
-    DayKind.incomplete => 'No check-out',
+    DayKind.incomplete => 'Missed check-out',
     DayKind.absent => 'No check-in',
     DayKind.dayOff => 'Day off',
     DayKind.holiday => 'Holiday',
@@ -359,6 +362,84 @@ DayKind classifyDay({
   if (date == today) return DayKind.none;
   if (since != null && date.compareTo(since) < 0) return DayKind.none;
   return DayKind.absent;
+}
+
+/// A day square from the server's day status (attendance.md "Day
+/// statuses", the same calculator payroll uses). [day] tells a finished day
+/// from one still open or a missed check-out.
+DayKind kindFromStatus(
+  String status, {
+  required String date,
+  required String today,
+  AttendanceDay? day,
+}) {
+  switch (status) {
+    case 'present' || 'late':
+      if (day != null && day.checkIn != null && day.checkOut == null) {
+        return date == today && !day.missedCheckOut
+            ? DayKind.live
+            : DayKind.incomplete;
+      }
+      return status == 'late' ? DayKind.late : DayKind.present;
+    case 'holiday':
+      return DayKind.holiday;
+    case 'weekend':
+      return DayKind.dayOff;
+    case 'leave':
+      return DayKind.leave;
+    case 'absent':
+      return DayKind.absent;
+    case 'upcoming':
+      return DayKind.future;
+    default: // before_joining, after_leaving, pending (today, not yet in)
+      return DayKind.none;
+  }
+}
+
+/// A month's totals from the server (BR-11.8). [present] includes late days.
+class MonthTotals {
+  const MonthTotals({
+    required this.workingDays,
+    required this.workingDaysOver,
+    required this.present,
+    required this.absent,
+    required this.late,
+    required this.earlyCheckOut,
+    required this.leave,
+    required this.totalWorkedMinutes,
+    required this.averageWorkedMinutes,
+    required this.attendanceRate,
+  });
+
+  final int workingDays;
+  final int workingDaysOver;
+  final int present;
+  final int absent;
+  final int late;
+  final int earlyCheckOut;
+  final int leave;
+  final int totalWorkedMinutes;
+  final int averageWorkedMinutes;
+
+  /// 0–1; null while nothing is expected yet.
+  final double? attendanceRate;
+
+  static MonthTotals? fromJson(Object? j) {
+    if (j is! Map) return null;
+    int n(String k) => (j[k] as num?)?.toInt() ?? 0;
+    return MonthTotals(
+      workingDays: n('workingDays'),
+      workingDaysOver: n('workingDaysOver'),
+      present: n('present'),
+      absent: n('absent'),
+      late: n('late'),
+      earlyCheckOut: n('earlyCheckOut'),
+      leave: n('leave'),
+      totalWorkedMinutes: n('totalWorkedMinutes'),
+      averageWorkedMinutes: n('averageWorkedMinutes'),
+      attendanceRate: (j['attendanceRate'] as num?)?.toDouble(),
+    );
+  }
 }
 
 /// Every date of [month] (`YYYY-MM`), as `YYYY-MM-DD`.
