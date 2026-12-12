@@ -111,6 +111,7 @@ class _State extends ConsumerState<NotificationsScreen> {
       approvals: Routes.approvals,
       fieldAlert: Routes.fieldAlert,
       announcement: Routes.announcement,
+      attendance: Routes.attendanceOn,
     );
     switch (target) {
       case OpenRoute(:final path):
@@ -287,6 +288,9 @@ IconData _iconFor(String type) => switch (type) {
   'super_admin_created' => AppIcons.users,
   'field_alert_buzzer' || 'field_alert_info' => AppIcons.alarm,
   'field_alert_resolved' => AppIcons.check,
+  'checkout_request_submitted' ||
+  'checkout_request_approved' ||
+  'checkout_request_rejected' => AppIcons.attendance,
   _ => AppIcons.notifications,
 };
 

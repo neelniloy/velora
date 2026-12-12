@@ -54,6 +54,10 @@ abstract final class Routes {
   static const tracking = '/tracking';
   static const attendance = '/attendance';
 
+  /// Own attendance on the month of [date] (`YYYY-MM-DD`).
+  static String attendanceOn(String date) =>
+      '/attendance?month=${date.substring(0, 7)}';
+
   /// One team member's attendance month (`attendance.view`).
   static String teamAttendance(String userId, String month) => Uri(
     path: '/attendance/team/$userId',
@@ -187,7 +191,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.attendance,
-        builder: (_, _) => const Scaffold(body: AttendanceScreen(pushed: true)),
+        builder: (_, s) => Scaffold(
+          body: AttendanceScreen(
+            pushed: true,
+            month: s.uri.queryParameters['month'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/attendance/team/:userId',

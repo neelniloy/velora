@@ -94,6 +94,7 @@ void main() {
           approvals: '/approvals',
           fieldAlert: (id) => '/field/alerts/$id',
           announcement: (id) => '/announcements/$id',
+          attendance: (d) => '/attendance?month=${d.substring(0, 7)}',
         );
     String? path(NotificationTarget x) => x is OpenRoute ? x.path : null;
 
@@ -120,6 +121,38 @@ void main() {
     );
     expect(t('announcement', {}), isA<ShowText>());
     expect(t('something_new', {}), isA<ShowText>());
+    expect(
+      path(
+        t(
+          'checkout_request_rejected',
+          {'attendance.self'},
+          {'requestId': 'r1', 'date': '2026-11-28', 'priority': 'high'},
+        ),
+      ),
+      '/attendance?month=2026-11',
+    );
+    expect(
+      path(
+        t(
+          'checkout_request_approved',
+          {'attendance.self'},
+          {'date': '2026-12-09'},
+        ),
+      ),
+      '/attendance?month=2026-12',
+    );
+    expect(
+      t('checkout_request_approved', {}, {'date': '2026-12-09'}),
+      isA<ShowText>(),
+    );
+    expect(
+      t(
+        'checkout_request_submitted',
+        {'attendance.self'},
+        {'date': '2026-12-09'},
+      ),
+      isA<ShowText>(),
+    );
   });
 
   Future<FakeServer> pump(

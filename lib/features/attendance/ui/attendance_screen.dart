@@ -23,9 +23,12 @@ import 'team_attendance_views.dart';
 /// With `attendance.view`, the team too: everyone on one day, or each
 /// person's month (overview.md §5.9). [pushed] when opened from More.
 class AttendanceScreen extends ConsumerStatefulWidget {
-  const AttendanceScreen({super.key, this.pushed = false});
+  const AttendanceScreen({super.key, this.pushed = false, this.month});
 
   final bool pushed;
+
+  /// The month to open on (`YYYY-MM`); this month when null.
+  final String? month;
 
   @override
   ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -34,7 +37,7 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 enum _View { mine, teamDay, teamMonth }
 
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
-  late String _month = fmt.apiMonth(DateTime.now());
+  late String _month = widget.month ?? fmt.apiMonth(DateTime.now());
   late String _date = fmt.apiDate(DateTime.now());
   _View? _view;
 

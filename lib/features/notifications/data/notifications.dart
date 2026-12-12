@@ -75,6 +75,7 @@ NotificationTarget targetOf(
   required String approvals,
   required String Function(String id) fieldAlert,
   required String Function(String id) announcement,
+  String Function(String date)? attendance,
 }) {
   switch (n.type) {
     case 'target_assigned':
@@ -95,7 +96,19 @@ NotificationTarget targetOf(
     case 'announcement':
       final id = n.str('announcementId');
       return id != null ? OpenRoute(announcement(id)) : const ShowText();
+    case 'checkout_request_approved':
+    case 'checkout_request_rejected':
+      // The employee's own day: approved keeps their time, rejected sets
+      // the admin's.
+      final date = n.str('date');
+      return date != null &&
+              date.length >= 7 &&
+              attendance != null &&
+              can('attendance.self')
+          ? OpenRoute(attendance(date))
+          : const ShowText();
     default:
+      // checkout_request_submitted: reviewing requests is on the web.
       // user_approved, super_admin_created: the user detail screen comes
       // later; the text says what happened.
       return const ShowText();

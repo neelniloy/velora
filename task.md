@@ -84,8 +84,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Month screen from the server: `/attendance/me/month` statuses and totals (Present / Late / No check-in, worked, attendance %), late days `Lt`, missed check-out, worked minutes and breaks per day, "Add a reason" on past days, reasons and notes in the day sheet; team views use `statuses`/`totals` too
   - [x] Selfie optional for Admin and Super Admin ("without a photo" button); tracking still follows `me.tracking.enabled`
   - [x] Check-out notes (`address` not sent: no reverse geocoding in the app)
-  - [ ] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
-  - [ ] Notification types `checkout_request_*` (open attendance history)
+  - [x] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
+  - [x] Notification types `checkout_request_*`: approved and rejected open the day's month in Attendance; submitted (Admins) shows the text, since reviewing is on the web
 - [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner (send package name + debug/release SHA-1)
 - [x] A failed record now keeps the field the server refused and why (Sync status showed only "Some fields are not valid") (test)
 - [x] Tracking stops when there's no check-in after all (a refused or deleted one started it while it waited to send; only a check-out stopped it). Seen on the phone 12/12: service running with Arif not checked in; stopped after the fix

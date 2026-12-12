@@ -82,8 +82,10 @@ class PayslipDetailScreen extends ConsumerWidget {
   List<Widget> _body(Saved<Payslip> saved) {
     final p = saved.data;
     final absent = p.absentDates.length;
+    final late = p.lateDeductionDays;
+    final days = p.deductionDays ?? absent + late;
     final hasAbsence =
-        absent > 0 || (double.tryParse(p.absenceDeduction) ?? 0) > 0;
+        days > 0 || (double.tryParse(p.absenceDeduction) ?? 0) > 0;
     final payments = p.activePayments;
     return [
       if (saved.savedAt != null)
@@ -150,10 +152,15 @@ class PayslipDetailScreen extends ConsumerWidget {
             _Line(c.name, _minus(c.amount), red: true),
           if (hasAbsence)
             _Line(
-              'Absence',
+              late > 0 ? 'Absence and late days' : 'Absence',
               _minus(p.absenceDeduction),
-              hint:
-                  '$absent day${absent == 1 ? '' : 's'} × ${fmt.money(p.dayRate)}',
+              hint: [
+                if (late > 0)
+                  '$absent absent + $late for late days'
+                else
+                  '$days day${days == 1 ? '' : 's'}',
+                fmt.money(p.dayRate),
+              ].join(' × '),
               red: true,
             ),
           if (p.deductionParts.isEmpty && !hasAbsence)
@@ -163,6 +170,21 @@ class PayslipDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(top: Space.x1),
               child: Text(
                 'Absent on ${p.absentDates.map(fmt.shortDate).join(', ')}',
+                style: AppText.caption,
+              ),
+            ),
+          if (p.lateDates.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.x1),
+              child: Text(
+                [
+                  '${p.lateDates.length} late day${p.lateDates.length == 1 ? '' : 's'}'
+                      '${p.lateDates.length <= 6 ? ': ${p.lateDates.map(fmt.shortDate).join(', ')}' : ''}',
+                  if (p.lateRule != null)
+                    'every ${p.lateRule} late days cost a day\'s pay',
+                  if (p.lateDaysUntilNext != null && !p.locked)
+                    '${p.lateDaysUntilNext} more until the next',
+                ].join(' · '),
                 style: AppText.caption,
               ),
             ),

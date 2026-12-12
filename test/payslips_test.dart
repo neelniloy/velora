@@ -61,6 +61,25 @@ void main() {
     expect(p.activePayments.map((x) => x.id), ['pay2']);
   });
 
+  test('late days and the late rule are read (BR-11.13)', () {
+    final p = Payslip.fromJson({
+      ...json,
+      'lateDates': ['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-18'],
+      'lateRule': 3,
+      'lateDeductionDays': 1,
+      'lateDaysUntilNext': 2,
+      'deductionDays': 3,
+    });
+    expect(p.lateDates, hasLength(4));
+    expect((p.lateRule, p.lateDeductionDays, p.lateDaysUntilNext), (3, 1, 2));
+    expect(p.deductionDays, 3);
+    // An older payslip without them.
+    final old = Payslip.fromJson(json);
+    expect(old.lateDates, isEmpty);
+    expect(old.lateDeductionDays, 0);
+    expect(old.deductionDays, isNull);
+  });
+
   test('payment status labels and tones', () {
     expect(PayStatus.parse('paid').tone, StatusTone.success);
     expect(PayStatus.parse('partial').label, 'Partly paid');

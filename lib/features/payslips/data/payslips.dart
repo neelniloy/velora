@@ -84,6 +84,11 @@ class Payslip {
     required this.workingDays,
     required this.attendanceThrough,
     required this.absentDates,
+    this.lateDates = const [],
+    this.lateRule,
+    this.lateDeductionDays = 0,
+    this.lateDaysUntilNext,
+    this.deductionDays,
     required this.dayRate,
     required this.absenceDeduction,
     required this.net,
@@ -108,6 +113,16 @@ class Payslip {
   final int? workingDays;
   final String? attendanceThrough;
   final List<String> absentDates;
+
+  /// Late days (BR-11.13): every [lateRule] of them cost one more day's pay
+  /// ([lateDeductionDays]); [lateDaysUntilNext] more until the next one.
+  final List<String> lateDates;
+  final int? lateRule;
+  final int lateDeductionDays;
+  final int? lateDaysUntilNext;
+
+  /// Absent days plus late-rule days: what [absenceDeduction] is for.
+  final int? deductionDays;
   final String dayRate;
   final String absenceDeduction;
   final String net;
@@ -152,6 +167,13 @@ class Payslip {
       absentDates: [
         for (final d in (j['absentDates'] as List? ?? const [])) d as String,
       ],
+      lateDates: [
+        for (final d in (j['lateDates'] as List? ?? const [])) d as String,
+      ],
+      lateRule: (j['lateRule'] as num?)?.toInt(),
+      lateDeductionDays: (j['lateDeductionDays'] as num?)?.toInt() ?? 0,
+      lateDaysUntilNext: (j['lateDaysUntilNext'] as num?)?.toInt(),
+      deductionDays: (j['deductionDays'] as num?)?.toInt(),
       dayRate: j['dayRate'] as String? ?? '0.00',
       absenceDeduction: j['absenceDeduction'] as String? ?? '0.00',
       net: j['net'] as String? ?? '0.00',
