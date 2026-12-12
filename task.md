@@ -131,7 +131,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Field Activity (`tracking.view`, Field tab; the Management Home field card opens it on open alerts): team alerts newest first, Open / Today / 7 days / 30 days / type filters, SO, type, zone, started, how long, Open / Resolved, escalation level; re-read every minute and on return to the app; load more
 - [x] Alert detail: Call SO, location on an OpenStreetMap map (credit shown) with Open in Google Maps, escalation timeline (start, each manager buzzed or told and when they answered, the SO's answer, resolved by whom / automatically, note), Acknowledge with an optional note for `tracking.respond` (tests)
 - [x] Field Activity checked on the phone (Rakibul): 9 alerts in 30 days, detail with map and timeline
-- [ ] Field Activity: Acknowledge an open alert on the phone (none open); live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
+- [x] Field Activity: Acknowledge on the phone: Rakibul 12/12, 6:14 pm, Shakil's zone-exit alert (open 3h 56m, level 3) with a note; the screen shows Resolved, the timeline ends "Resolved by Rakibul Islam" with the note, and the server has it resolved
+- [ ] Field Activity live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
 - [ ] Manager buzzer (full-screen alarm for `field_alert_buzzer`): waits for the Firebase files
 - [ ] Admin screens (by permission)
 
