@@ -409,7 +409,14 @@ class StatTile extends StatelessWidget {
                 children: [
                   Expanded(child: Text(label, style: _labelStyle(highlight))),
                   const SizedBox(width: Space.x3),
-                  Text(value, style: _valueStyle),
+                  // A long amount shrinks rather than overflowing.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(value, maxLines: 1, style: _valueStyle),
+                    ),
+                  ),
                 ],
               )
             : Column(

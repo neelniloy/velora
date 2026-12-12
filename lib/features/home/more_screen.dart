@@ -71,6 +71,18 @@ class MoreScreen extends ConsumerWidget {
           AppIcons.field,
           onTap: () => context.push(Routes.tracking),
         ),
+      _Item(
+        'Distributors',
+        AppIcons.distributors,
+        any: ['distributors.manage', 'reports.view'],
+        onTap: () => context.push(Routes.distributors),
+      ),
+      _Item(
+        'Products',
+        AppIcons.products,
+        any: ['products.view'],
+        onTap: () => context.push(Routes.products),
+      ),
     ].where((i) => i.allowed(me)).toList();
 
     final admin = <_Item>[
@@ -89,12 +101,6 @@ class MoreScreen extends ConsumerWidget {
       ),
       _Item('Roles', AppIcons.shield, any: ['roles.manage']),
       _Item('Zones & Areas', AppIcons.zones, any: ['zones.manage']),
-      _Item(
-        'Distributors',
-        AppIcons.distributors,
-        any: ['distributors.manage'],
-      ),
-      _Item('Products', AppIcons.products, any: ['products.manage']),
       _Item(
         'Settings',
         AppIcons.settings,

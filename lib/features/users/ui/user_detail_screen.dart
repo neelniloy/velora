@@ -177,12 +177,6 @@ class _Body extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: Space.x4),
-          Text(
-            'Editing people, roles and passwords is on the web.',
-            style: AppText.caption,
-            textAlign: TextAlign.center,
-          ),
         ],
       ),
     );
