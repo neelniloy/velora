@@ -5,7 +5,7 @@
 
 ## Outlets
 
-> **Implemented** (local only; not deployed yet).
+> **Implemented** (live in production).
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Moves every invoice of `:id` to the target and deactivates `:id` (it isn't delet
 
 ## Invoices
 
-> **Implemented** (local only; not deployed yet).
+> **Implemented** (live in production).
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|

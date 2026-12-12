@@ -1,6 +1,6 @@
 # Products, Categories, Pricing, Excel Import
 
-> **Status:** categories, products, pricing settings and Excel import implemented (local; not deployed yet) · Features: F-08, F-09, F-10
+> **Status:** categories, products, pricing settings and Excel import implemented (live in production) · Features: F-08, F-09, F-10
 
 The catalog is the same for everyone: reads need `products.view` and aren't scoped.
 
@@ -89,7 +89,7 @@ Formula: `TP = MRP × (1 − TP%/100)`, rounded half up to 2 decimals. The same 
 | POST | `/products/import?dryRun=true` | `products.import` | `multipart/form-data`, one field `file`. Validates and returns a preview; writes nothing (200) |
 | POST | `/products/import` | `products.import` | Same file; applies every row in **one transaction** (200) |
 
-**File:** `.xlsx` only (extension, MIME type and zip signature are checked), at most 5 MB (`413 PAYLOAD_TOO_LARGE`) and 5,000 product rows. The first sheet is read. A file that can't be read, lacks a required column or has no rows is `400 VALIDATION_ERROR` with field `file`.
+**File:** `.xlsx` only (extension, MIME type and zip signature are checked), at most 5 MB (`413 PAYLOAD_TOO_LARGE`), at most 64 MB once unzipped (`400 VALIDATION_ERROR`, "too large once unzipped") and 5,000 product rows. The first sheet is read. A file that can't be read, lacks a required column or has no rows is `400 VALIDATION_ERROR` with field `file`.
 
 **Columns** (row 1, any order, case ignored): `Category` · `Brand` (optional) · `Product Name` · `SKU` (optional) · `Unit` · `MRP` · `TP % Override` (optional) · `DP % Override` (optional) · `Active` (`Y`/`N`, blank = `Y`). Text limits match `POST /products` (category 100, brand 100, name 150, SKU 50, unit 20). `MRP` may contain thousands commas; percentages may end in `%`. Type percentages as plain numbers (`10` = 10 %): a cell formatted as an Excel percentage stores `0.1` and imports as 0.1 %.
 

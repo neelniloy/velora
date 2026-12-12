@@ -1,6 +1,6 @@
 # Payroll
 
-> **Status:** built 2026-12-05 (F-36 to F-39, D-048, local only; not deployed yet). Rules: [BR-9](../business-rules.md). Day-rate settings: [settings-audit.md](settings-audit.md#work-calendar-f-48-br-115). **Mobile:** the app shows the user's own payslips, read-only: [Own payslips](#own-payslips-app).
+> **Status:** built 2026-12-05 (F-36 to F-39, D-048; live in production). Rules: [BR-9](../business-rules.md). Day-rate settings: [settings-audit.md](settings-audit.md#work-calendar-f-48-br-115). **Mobile:** the app shows the user's own payslips, read-only: [Own payslips](#own-payslips-app).
 
 Money is a 2-decimal string everywhere (`"25000.00"`), in requests too: never a float (SD-002). Dates are `YYYY-MM-DD` and months `YYYY-MM`, Asia/Dhaka.
 
@@ -83,7 +83,9 @@ A run (`GET /payroll/runs/:id`):
 
 ## Payslips and payments (F-38)
 
-A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, dayRateBasis, dayRateBase, dayRate, absenceDeduction, net, paidAmount, due, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
+A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, lateDates, lateRule, lateDeductionDays, lateDaysUntilNext, deductionDays, dayRateBasis, dayRateBase, dayRate, absenceDeduction, net, paidAmount, due, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
+
+`deductionDays = absentDates.length + lateDeductionDays` and `absenceDeduction = deductionDays × dayRate` (BR-11.13). `lateRule` is the current setting while the payslip is unlocked and the one it was worked out with once locked.
 
 `PATCH /payroll/payslips/:id` takes any of `basic`, `components` (replaces the month's parts, e.g. to add a festival bonus) and `note` (shown on the payslip; `""` clears it). Absences stay as counted; the figures are worked out again. Changing `basic` or `components` sets `edited: true`: from then on recalculating keeps this month's pay (a `note` alone doesn't). Audited with before and after.
 

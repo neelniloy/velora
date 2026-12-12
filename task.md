@@ -75,7 +75,18 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Real check-in on the phone: Arif, 11/12/2026 9:06 am, selfie stored, GPS ± 15 m, synced in 7 s
 - [ ] Real check-out on the phone
 - [x] **Check-ins refused since 12/12** (`400 VALIDATION_ERROR`, `date: date must be a valid ISO 8601 date string`): the server now wants a `date` field (not in our docs copy). The app sends `date` = the Dhaka day of `recordedAt` with every check-in and check-out (and `recordedAt` in milliseconds). Arif's check-in went through on the phone (Tracking on) (test)
-- [ ] **Server stamps the send time, not `recordedAt`**: Arif's photo was taken at 10:03, the server shows 10:38 (when it was sent). Offline check-ins would get the wrong time. Ask the server team what `date` is meant to be and whether `recordedAt` is still read; re-download docs/api from `/dev-docs` (Admin)
+- [x] **Server stamps the send time, not `recordedAt`**: by design since 2026-12-11 (changelog): check-in and check-out are today only, at the server's time; `recordedAt` is ignored. Docs re-downloaded 12/12
+- [ ] **Attendance rework for the 2026-12-11 rules (launch blocker)**, spec in docs/api/attendance.md "App implementation":
+  - [ ] Online only: send check-in / check-out at the tap (no outbox), retry a lost response with the same `id`; stop sending `recordedAt`; handle `NOT_TODAY`, `ALREADY_*`, `SELFIE_REQUIRED`
+  - [ ] Missed check-out popup at app start (`GET /attendance/me/blocking`), not closable: time + reason (≥ 10) + suggestion chips, draft kept; also opened on `409 MISSED_CHECKOUT_PENDING`
+  - [ ] Start break / End break while checked in
+  - [ ] "Add a reason" on late or early check-out days (`PUT /attendance/me/days/:date/reason`)
+  - [ ] Show `flags` (late badge) and `workedMinutes`; day statuses `missed_checkout`, `not_checked_in`; use `statuses`/`totals` from `/attendance/me/month` and `/attendance/monthly` instead of judging days in the app
+  - [ ] Selfie optional for Admin and Super Admin; tracking only for SOs
+  - [ ] Check-out notes and optional `address`
+  - [ ] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
+  - [ ] Notification types `checkout_request_*` (open attendance history)
+- [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner (send package name + debug/release SHA-1)
 - [x] A failed record now keeps the field the server refused and why (Sync status showed only "Some fields are not valid") (test)
 - [x] Tracking stops when there's no check-in after all (a refused or deleted one started it while it waited to send; only a check-out stopped it). Seen on the phone 12/12: service running with Arif not checked in; stopped after the fix
 - [x] Attendance days list: a check-in the server refused shows "Not accepted" in red, not "Waiting to sync" (seen on the phone)

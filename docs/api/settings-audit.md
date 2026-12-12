@@ -10,6 +10,7 @@ Typed groups (preferred):
 |---|---|---|---|
 | GET / PUT | `/settings/pricing` | `products.view` / `pricing.manage` | [products.md](products.md#pricing-settings) |
 | GET / PUT | `/settings/tracking` | `tracking.settings` | [tracking.md](tracking.md#settings-shape-settingstracking-usersidtracking-settings) |
+| GET / PUT | `/settings/attendance` | `attendance.self` / `settings.manage` | [Attendance rules](#attendance-rules-br-117) below |
 | GET / PUT | `/settings/calendar` | `attendance.view` / `settings.manage` | [Work calendar](#work-calendar-f-48-br-115) below |
 | POST / DELETE | `/settings/holidays`, `/settings/holidays/:id` | `settings.manage` | [Work calendar](#work-calendar-f-48-br-115) below |
 | GET / PUT | `/settings/payroll` | `payroll.view` / `payroll.manage` | [Payroll settings](#payroll-settings-br-94-br-97-d-054) below |
@@ -31,6 +32,9 @@ All settings changes are audited (`settings.update`, entity `setting`, `entityId
 | `escalationTimeoutMinutes` | integer 1–60 |
 
 Numbers must be JSON numbers, not strings. Per-SO overrides are `/users/:id/tracking-settings` ([tracking.md](tracking.md)). A change sends every active tracked user a silent `tracking_config_changed` push.
+
+### Attendance rules (BR-11.7)
+`GET` → `{ "officeStart": "10:00", "lateThreshold": "10:20", "earlyCheckOutThreshold": "18:00", "officeClose": "18:00", "lateRuleDays": 3, "timeZone": "Asia/Dhaka" }` (the defaults). `PUT` takes any subset except `timeZone` (fixed) and returns all. Times are `HH:mm`; the result must keep office start < late threshold < closing and office start < early check-out ≤ closing (`400 VALIDATION_ERROR` naming the field). `lateRuleDays` is an integer 1–31. Changes apply to flags set from then on; days already flagged keep their flags.
 
 ### Work calendar (F-48, BR-11.5)
 Working days are every day except the weekly off days and the holidays. Absences are counted only on working days, and the `working_days` day rate divides by their number in the month (BR-9.4).

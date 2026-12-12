@@ -357,7 +357,9 @@ A full-width strip at the top of a screen for where things stand right now: a 44
 - Animate in once (around 600 ms), not under reduce motion.
 
 ### Map
-OpenStreetMap tiles (free) with the "© OpenStreetMap contributors" credit visible. Markers are a white-ringed dot in a status colour. An "Open in Google Maps" link opens the Google Maps app or website from coordinates (free, no key).
+Google Maps (D-056), the same provider as the web: the Maps SDK for Android and iOS through `react-native-maps` (Google provider) or `google_maps_flutter`. Markers are a white-ringed dot in a status colour. An "Open in Google Maps" link opens the Google Maps app or website from coordinates (free, no key).
+
+**API key:** the app needs its own key, restricted to the app (Android package name plus signing SHA-1, iOS bundle ID) and to the Maps SDKs only. The web keys won't work. Send the package name, bundle ID and the debug and release SHA-1s to the project owner, who creates the key in the client's Google Cloud project (`velora-517313`). Never commit the key; it goes in the build config.
 
 ---
 
@@ -493,7 +495,9 @@ Opened from the sync chip. Groups: **Needs attention** (failed, with the reason 
 List with search; rows show the name, area and a `map-pin` if it has a location. **Add outlet:** name, owner, phone, address, and **location captured from GPS** (show "Location captured ± 12 m" with a refresh button and a small map preview). Works offline.
 
 ### 13.9 Attendance
-- Banner with today's state and the **Check In / Check Out** button.
+- **First thing at app start:** the missed check-out popup when `GET /attendance/me/blocking` returns a day (a sheet that can't be dismissed: the date, a time field, a reason box with up to 3 suggestion chips that hide once typing starts, a primary **Submit**; the draft survives closing the app).
+- Banner with today's state and the **Check In / Check Out** button; while checked in, **Start break / End break**.
+- Late or early check-out days show a `warning` badge and an "Add a reason" link.
 - Check In opens the **in-app camera** (front camera, no gallery): a round or 3:4 frame, a capture button, retake / use photo, and the GPS accuracy shown. Then a confirmation toast.
 - History below: a month view with a coloured square per day (section 12 colours, with a letter for colour-blind users: P, A, L, …) and a list of days with check-in and check-out times as a time span (`9:02 am ●── 8h 58m ──● 6:00 pm`).
 

@@ -1,6 +1,6 @@
 # Developer Guides (in the web app)
 
-> **Status:** implemented 2026-12-04 (local only; not deployed yet) · Feature: F-49
+> **Status:** implemented 2026-12-04 (live in production) · Feature: F-49
 > For the web. The app doesn't call these: they serve the guides you're reading.
 
 The guides under `docs/api`, `docs/mobile` and `docs/business-rules.md` are served as they are, so the web shows them at **Developer guides** (`/dev-docs`). Each guide is split into sections: the text before the first `##` heading is **Overview**, then one per `##` heading. Anyone with `dev_docs.track` can mark a section done; the marks are shared by the whole team, with who marked it and when.

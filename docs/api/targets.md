@@ -1,6 +1,6 @@
 # Targets
 
-> **Status:** implemented 2026-12-04 (local only; not deployed yet) · Features: F-19, F-20
+> **Status:** implemented 2026-12-04 (live in production) · Features: F-19, F-20
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|

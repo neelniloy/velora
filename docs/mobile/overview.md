@@ -127,9 +127,11 @@ Three monthly targets per SO: **primary, secondary and collection**. The server 
 
 ### 5.9 Attendance
 - **Manual** check-in and check-out, never automatic.
-- **App:** an exact GPS fix **plus a selfie from the in-app camera** (front camera, no gallery uploads). Available on an Attendance screen and as a quick button on Home.
+- **App:** an exact GPS fix on check-in **and** check-out, **plus a selfie from the in-app camera** (front camera, no gallery uploads) for SO, ASM and RMM; optional for Admins. Available on an Attendance screen and as a quick button on Home.
 - Everyone checks in; **only SOs are tracked**, and only while checked in.
-- A working day without a check-in counts as **absent** (and costs a day's pay) unless an Admin marks it as leave.
+- Check-in and check-out are **today only, at the server's time, online**. Every role can record in the app; on the web only Admins can. Optional breaks.
+- A working day without a check-in counts as **absent** (and costs a day's pay) unless an Admin marks it as leave. Every 3 late days (a setting) cost one more day.
+- **Forgot to check out?** The next day the app opens with a popup that can't be closed: when did you leave, and why. The time applies at once and check-in works again; an admin reviews it later (approve, or set the correct time).
 - Views: own history, plus a daily and monthly view of the team for managers.
 
 ### 5.10 Field tracking and the alarm (the hardest part)

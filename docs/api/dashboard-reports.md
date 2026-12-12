@@ -1,6 +1,6 @@
 # Dashboards, Drill-down, Reports
 
-> **Status:** dashboards, drill-down (`/reports/sales`), `/reports/targets`, `/reports/field-activity` and their Excel exports implemented (not deployed yet) · Features: F-21 → F-25
+> **Status:** dashboards, drill-down (`/reports/sales`), `/reports/targets`, `/reports/field-activity` and their Excel exports implemented (live in production) · Features: F-21 → F-25
 > Every figure comes from the server. Clients never sum lists to produce totals.
 
 ## SO dashboard: `GET /dashboard/so` (`dashboard.so`)
@@ -19,8 +19,8 @@ Query: `?date=2026-12-10` (default today, Dhaka). The `month` block is that date
 - `month`: amounts **credited to the SO** (BR-6.2), so they equal `targets.*.achieved`.
 - `openAlerts`: the SO's field alerts not yet resolved.
 
-## Management dashboard: `GET /dashboard/management` (`dashboard.management`)
-Query: `?month=2026-12&zoneId=&productsBy=` (all optional; month defaults to the current one; `productsBy` = `value` (default) \| `units` picks what `topProducts` and `bottomProducts` rank by). Always limited to the caller's scope: a manager sees their subtree, Admins everything; `zoneId` only narrows.
+## Management dashboard: `GET /dashboard/management` (`dashboard.management` or `dashboard.so`)
+Query: `?month=2026-12&zoneId=&productsBy=` (all optional; month defaults to the current one; `productsBy` = `value` (default) \| `units` picks what `topProducts` and `bottomProducts` rank by). Always limited to the caller's scope: an SO sees only their own figures (their subtree is themselves), a manager their subtree, Admins everything; `zoneId` only narrows. Either permission is enough (SD-041); the web home uses this for every role.
 ```json
 { "data": {
   "today": { "date": "2026-12-10", "invoiceCount": 412, "invoiceValue": "1480250.00", "activeSOs": 58 },
@@ -56,7 +56,7 @@ Query: `?month=2026-12&zoneId=&productsBy=` (all optional; month defaults to the
 | `field` | Unresolved field alerts of SOs in scope: all, inactivity, signal lost, zone exit |
 | `pendingApprovals` | Users in scope waiting for approval |
 
-## Dashboard chart: `GET /dashboard/management/trend` (`dashboard.management`)
+## Dashboard chart: `GET /dashboard/management/trend` (`dashboard.management` or `dashboard.so`)
 Query: `?year=2026&zoneId=` (both optional; year defaults to the current one, 2000–2100). Daily totals for the calendar year, scoped and filtered exactly as `GET /dashboard/management`, so a day's bars add up to the dashboard's month figures.
 ```json
 { "data": { "year": 2026,
@@ -67,7 +67,7 @@ Query: `?year=2026&zoneId=` (both optional; year defaults to the current one, 20
 ```
 - `days`: days with no active invoice, primary sale or collection are left out; the rest are oldest first.
 - `months`: all 12, January first, with zeros. `total`: the whole year. Show these rather than adding up `days`.
-- Errors: `400 VALIDATION_ERROR` (bad `year` or `zoneId`), `403` without `dashboard.management`.
+- Errors: `400 VALIDATION_ERROR` (bad `year` or `zoneId`), `403` without `dashboard.management` or `dashboard.so`.
 
 ## Drill-down: `GET /reports/sales` (`reports.view`)
 

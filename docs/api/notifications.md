@@ -1,6 +1,6 @@
 # Notifications and Announcements
 
-> **Status:** notifications and announcements implemented (not deployed yet) · Features: F-26, F-27
+> **Status:** notifications and announcements implemented (live in production) · Features: F-26, F-27
 > Push setup on the phone: [../mobile/push-notifications.md](../mobile/push-notifications.md)
 
 ## Notifications (in-app inbox)
@@ -32,6 +32,9 @@
 | `field_alert_info` | `{ alertId, soId, soName, level, alertType }` | Alert detail |
 | `field_alert_resolved` | `{ alertId }` | Alert detail |
 | `tracking_config_changed` | `{}` | (silent) re-fetch config |
+| `checkout_request_submitted` | `{ requestId, userId, date }` | Missed check-out requests (Admins and Super Admins) |
+| `checkout_request_approved` | `{ requestId, date }` | Attendance history |
+| `checkout_request_rejected` | `{ requestId, date, priority: "high" }` | Attendance history (an admin set the final time) |
 
 Push messages carry `data` with all values as **strings** (FCM requirement), including `type`, `notificationId`, `title` and `body`. Numbers become strings (`level: "2"`).
 

@@ -1,6 +1,6 @@
 # Primary Sales and Collections
 
-> **Status:** implemented (local only; not deployed yet) · Features: F-16, F-17, F-18 · Module: `ledger`
+> **Status:** implemented (live in production) · Features: F-16, F-17, F-18 · Module: `ledger`
 > Primary sales = goods the company supplies to a distributor. Collection = money the distributor pays the company. They're tracked **separately** from each other and from invoices.
 
 | Method | Path | Permission | Purpose |

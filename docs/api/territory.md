@@ -1,6 +1,6 @@
 # Territory: Zones, Areas, Distributors, SO Assignments
 
-> **Status:** implemented (local; not deployed yet) · Features: F-05, F-06, F-07
+> **Status:** implemented (live in production) · Features: F-05, F-06, F-07
 
 ## Zones and areas
 

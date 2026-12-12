@@ -134,8 +134,8 @@ Lists:
 | `ALREADY_CHECKED_IN` / `ALREADY_CHECKED_OUT` | A second check-in or check-out for the same Dhaka day (409) |
 | `DAY_HAS_ATTENDANCE` | Marking leave on a day the user checked in (409) |
 | `NOT_CHECKED_IN` | Check-out with no check-in that day (409) |
-| `SELFIE_REQUIRED` / `INVALID_SELFIE` | App check-in or check-out without a selfie, or not a JPEG (422) |
-| `WEB_ATTENDANCE_NOT_ALLOWED` | Attendance from the web by anyone but Admin or Super Admin (403) |
+| `SELFIE_REQUIRED` / `INVALID_SELFIE` | App check-in or check-out by SO, ASM or RMM without a selfie, or a selfie that isn't a JPEG (422) |
+| `WEB_ATTENDANCE_NOT_ALLOWED` | Own attendance (marks, breaks, reasons, missed check-out) from the web by SO, ASM or RMM (403) |
 | `PAYROLL_MONTH_LOCKED` | Editing, paying or voiding on a locked payroll month; a Super Admin must unlock it first (423) |
 | `PAYROLL_SELF_CHANGE` | Changing your own salary profile, payslip or payment (403) |
 | `BAD_REQUEST` | Any other 4xx without a more specific code |
