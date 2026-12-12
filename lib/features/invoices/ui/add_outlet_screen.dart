@@ -86,6 +86,33 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
     return null;
   }
 
+  /// Anything typed beyond the name brought in from the outlet search.
+  bool get _dirty =>
+      _name.text.trim() != widget.initialName.trim() ||
+      _owner.text.trim().isNotEmpty ||
+      _phone.text.trim().isNotEmpty ||
+      _address.text.trim().isNotEmpty;
+
+  Future<bool> _confirmDiscard() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Discard this outlet?'),
+          content: const Text("The details you've typed will be lost."),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
   String? get _phoneError {
     return bdMobileError(_phone.text.trim());
   }
@@ -123,94 +150,105 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: WarmBackground(
-        child: Column(
-          children: [
-            const SoftHeader(title: 'Add outlet'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.x4,
-                  Space.x2,
-                  Space.x4,
-                  Space.x6,
+    return PopScope(
+      canPop: !_dirty || _saving,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: WarmBackground(
+          child: Column(
+            children: [
+              const SoftHeader(title: 'Add outlet'),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.x4,
+                    Space.x2,
+                    Space.x4,
+                    Space.x6,
+                  ),
+                  children: [
+                    SoftCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppTextField(
+                            label: 'Outlet name',
+                            controller: _name,
+                            errorText: _submitted ? _nameError : null,
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                          const SizedBox(height: Space.x4),
+                          AppTextField(
+                            label: 'Owner name (optional)',
+                            controller: _owner,
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(100),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                          ),
+                          const SizedBox(height: Space.x4),
+                          AppTextField(
+                            label: 'Mobile (optional)',
+                            controller: _phone,
+                            hint: '01XXXXXXXXX',
+                            keyboardType: TextInputType.phone,
+                            errorText: _submitted ? _phoneError : null,
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: const [BdMobileFormatter()],
+                            onChanged: (_) => setState(() {}),
+                          ),
+                          const SizedBox(height: Space.x4),
+                          AppTextField(
+                            label: 'Address (optional)',
+                            controller: _address,
+                            textInputAction: TextInputAction.done,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(300),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.x4),
+                    _LocationCard(
+                      state: _gps,
+                      fix: _fix,
+                      problem: _problem,
+                      onRetry: _locate,
+                    ),
+                  ],
                 ),
-                children: [
-                  SoftCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppTextField(
-                          label: 'Outlet name',
-                          controller: _name,
-                          errorText: _submitted ? _nameError : null,
-                          textInputAction: TextInputAction.next,
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: Space.x4),
-                        AppTextField(
-                          label: 'Owner name (optional)',
-                          controller: _owner,
-                          textInputAction: TextInputAction.next,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(100),
-                          ],
-                        ),
-                        const SizedBox(height: Space.x4),
-                        AppTextField(
-                          label: 'Mobile (optional)',
-                          controller: _phone,
-                          hint: '01XXXXXXXXX',
-                          keyboardType: TextInputType.phone,
-                          errorText: _submitted ? _phoneError : null,
-                          textInputAction: TextInputAction.next,
-                          inputFormatters: const [BdMobileFormatter()],
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: Space.x4),
-                        AppTextField(
-                          label: 'Address (optional)',
-                          controller: _address,
-                          textInputAction: TextInputAction.done,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(300),
-                          ],
-                        ),
-                      ],
+              ),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(bottom: Space.x4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+                  child: FilledButton(
+                    onPressed: _saving ? null : _save,
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                    child: Text(
+                      _gps == _Gps.working
+                          ? 'Save without waiting'
+                          : 'Save outlet',
                     ),
                   ),
-                  const SizedBox(height: Space.x4),
-                  _LocationCard(
-                    state: _gps,
-                    fix: _fix,
-                    problem: _problem,
-                    onRetry: _locate,
-                  ),
-                ],
-              ),
-            ),
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.only(bottom: Space.x4),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.x4),
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    minimumSize: const Size.fromHeight(56),
-                  ),
-                  child: Text(
-                    _gps == _Gps.working
-                        ? 'Save without waiting'
-                        : 'Save outlet',
-                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

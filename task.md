@@ -44,7 +44,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Change Password (rule text ran 73 px off screen; back arrow added), sign-in with the phone error
   - [x] Manager (Rakibul): Management Home (Today tiles, month cards stacked; ranking and product rows: names were cut to "Oporajita Arg…"), Reports (metric switch broke words; rows), Field Activity list and alert detail (OpenStreetMap credit overflowed 143 px: own wrapping credit now)
   - [ ] Approvals and New announcement (Farhana); camera screen with tonight's check-out
-  - [ ] Add outlet: Back drops typed details without asking
+  - [x] Add outlet: Back (header and system) asks "Discard this outlet?" once anything is typed beyond the name brought from the search (4 tests)
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)
