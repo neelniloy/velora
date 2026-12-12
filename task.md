@@ -92,7 +92,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] `X-Network-Carrier` header on every request (value not checked on the phone)
 - [ ] iOS: background tracking not built for real (the plugin only wakes ~30 s every 15 min there); untested
 - [ ] Push parts (zone exit, manager buzzer, `tracking_config_changed`): wait for the Firebase files
-- [ ] Pings and alerts waiting to send are not shown on Sync status; battery level not sent with pings
+- [x] Sync status shows field-tracking data still on the phone (a "Field tracking" card: locations waiting and since when, alarms not yet reported, alarm answers not yet sent; no Delete). Sync now, the app's sync runs and the background job also send it, so what was left when tracking stopped offline (a check-out with no signal) no longer waits for the next check-in; one sender shared with the tracking service (`TrackingUploader`), safe to run together (the server ignores repeats). Battery level (0–100, read each tick) sent with every ping (`battery_plus`; `dbus` pinned to 0.8 in `dependency_overrides`: its Linux part clashed with connectivity_plus's; Linux isn't a target) (8 tests)
+- [ ] Field tracking card and battery seen on the phone: need a check-in on a work day (Sync status opens fine on the phone with nothing waiting)
 
 ## 5. Manager and admin screens
 - [x] Management Home (`dashboard.management`): emerald hero with the month's secondary sales and target meter; month and zone filters; today vs yesterday; primary / secondary / collection with ▲/▼ against the comparison period; target % (taps to Targets); field card; approvals; sales by day (tap a bar); top SOs, needs attention, top zones, best sellers / slow movers; works offline from the last load (tests incl. a small-phone render)

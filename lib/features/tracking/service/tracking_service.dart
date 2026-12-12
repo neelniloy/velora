@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
+import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -12,11 +13,11 @@ import 'package:uuid/uuid.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_exception.dart';
 import '../../../core/network/device_headers.dart';
 import '../../../core/storage/secure_store.dart';
 import '../../auth/models/me.dart' show TrackingConfig;
 import '../data/tracking_rules.dart';
+import '../data/tracking_upload.dart';
 import 'tracking_bus.dart';
 import 'tracking_notifications.dart';
 
@@ -74,7 +75,6 @@ void trackingServiceMain() {
 class TrackingTaskHandler extends TaskHandler {
   static const _uploadEvery = Duration(minutes: 2);
   static const _configEvery = Duration(minutes: 30);
-  static const _batch = 500;
   static const _ring = RingSchedule();
 
   late TrackingJob _job;
@@ -82,6 +82,11 @@ class TrackingTaskHandler extends TaskHandler {
   late InactivityDetector _detector;
   AppDatabase? _db;
   ApiClient? _api;
+  TrackingUploader? _uploader;
+  final _battery = Battery();
+
+  /// Last battery reading (0–100), taken each tick and sent with every fix.
+  int? _batteryLevel;
 
   final _port = ReceivePort();
   StreamSubscription<Position>? _fixes;
@@ -135,6 +140,7 @@ class TrackingTaskHandler extends TaskHandler {
     api.onSessionEnded = () => unawaited(_finish('Signed out'));
     await api.adoptStoredAccessToken();
     _api = api;
+    _uploader = TrackingUploader(_db!, api);
 
     await TrackingNotifications.init();
     _net = Connectivity().onConnectivityChanged.listen((r) {
@@ -181,6 +187,7 @@ class TrackingTaskHandler extends TaskHandler {
         await _stopFixes();
         _setNotice('Starts at ${_config.workStart}');
       case WorkPhase.during:
+        await _readBattery();
         await _checkGps();
         if (_gpsOn) await _startFixes();
         if (_detector.check(now.toUtc())) await _raise(now.toUtc());
@@ -211,6 +218,14 @@ class TrackingTaskHandler extends TaskHandler {
       notificationTitle: 'Field tracking is on',
       notificationText: text,
     );
+  }
+
+  Future<void> _readBattery() async {
+    try {
+      _batteryLevel = await _battery.batteryLevel;
+    } catch (_) {
+      // Not available on this phone: pings go without it.
+    }
   }
 
   Future<void> _checkGps() async {
@@ -263,6 +278,7 @@ class TrackingTaskHandler extends TaskHandler {
             lng: p.longitude,
             accuracyM: Value(p.accuracy),
             speed: Value(p.speed < 0 ? null : p.speed),
+            battery: Value(_batteryLevel?.toDouble()),
             isMocked: Value(p.isMocked),
             recordedAt: at,
           ),
@@ -413,107 +429,26 @@ class TrackingTaskHandler extends TaskHandler {
 
   /// Pings in batches, then any alert or answer the server doesn't have.
   Future<void> _upload({bool force = false}) async {
-    final db = _db, api = _api;
-    if (db == null || api == null || _uploading) return;
+    final uploader = _uploader;
+    if (uploader == null || _uploading) return;
     _uploading = true;
     _lastUpload = DateTime.now();
     try {
-      while (true) {
-        final rows =
-            await (db.select(db.pingBuffer)
-                  ..orderBy([(p) => OrderingTerm.asc(p.recordedAt)])
-                  ..limit(_batch))
-                .get();
-        if (rows.isEmpty) break;
-        try {
-          await api.post<Object?>(
-            '/tracking/pings',
-            body: {
-              'pings': [
-                for (final p in rows)
-                  {
-                    'recordedAt': p.recordedAt.toUtc().toIso8601String(),
-                    'lat': p.lat,
-                    'lng': p.lng,
-                    'accuracyM': ?p.accuracyM,
-                    'speed': ?p.speed,
-                    'isMocked': p.isMocked,
-                  },
-              ],
-            },
-          );
-        } on ApiException catch (e) {
-          // A batch refused outright (bad data) would block every later
-          // one: drop it. Network trouble keeps it for the next round.
-          if (e.isRetryable) rethrow;
-        }
-        // Accepted or rejected, the server is done with them: rejected
-        // pings (outside hours, not checked in) are never resent.
-        await (db.delete(
-          db.pingBuffer,
-        )..where((p) => p.id.isIn(rows.map((r) => r.id)))).go();
-        if (rows.length < _batch) break;
-      }
-    } on ApiException catch (_) {
-      // Offline or the server is busy: they wait for the next round.
+      await uploader.sendAll(userId: _job.userId);
     } finally {
       _uploading = false;
     }
-    await _sendAlerts();
   }
 
+  /// Alerts and answers only: sent the moment they happen (escalation runs
+  /// from the server's receipt), without waiting for the pings.
   Future<void> _sendAlerts() async {
-    final db = _db, api = _api;
-    if (db == null || api == null) return;
-    final rows = await (db.select(
-      db.trackingAlerts,
-    )..where((a) => a.userId.equals(_job.userId))).get();
-    for (final a in rows) {
-      try {
-        if (!a.raisedSent) {
-          await api.post<Object?>(
-            '/tracking/alerts',
-            body: {
-              'id': a.id,
-              'type': a.type,
-              'startedAt': a.startedAt.toUtc().toIso8601String(),
-              'lat': ?a.lat,
-              'lng': ?a.lng,
-            },
-          );
-          await _mark(a.id, raised: true);
-        }
-        if (a.response != null && !a.responseSent) {
-          await api.post<Object?>(
-            '/tracking/alerts/${a.id}/so-response',
-            body: {
-              'response': a.response,
-              'respondedAt': a.respondedAt!.toUtc().toIso8601String(),
-            },
-          );
-          await _mark(a.id, answered: true);
-        }
-      } on ApiException catch (e) {
-        if (e.isRetryable) return; // the rest wait too
-        // Refused for good (too old, someone else's id): drop it rather
-        // than retry forever.
-        await _mark(a.id, raised: true, answered: true);
-      }
+    try {
+      await _uploader?.sendAlerts(_job.userId);
+    } catch (_) {
+      // Sent with the next upload.
     }
-    // Done with: both sides on the server.
-    await (db.delete(db.trackingAlerts)..where(
-          (a) => a.raisedSent.equals(true) & a.responseSent.equals(true),
-        ))
-        .go();
   }
-
-  Future<void> _mark(String id, {bool raised = false, bool answered = false}) =>
-      (_db!.update(_db!.trackingAlerts)..where((a) => a.id.equals(id))).write(
-        TrackingAlertsCompanion(
-          raisedSent: raised ? const Value(true) : const Value.absent(),
-          responseSent: answered ? const Value(true) : const Value.absent(),
-        ),
-      );
 
   // ------------------------------------------------------------ the end
 

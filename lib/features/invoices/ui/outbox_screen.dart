@@ -14,6 +14,8 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
+import '../../tracking/data/tracking_upload.dart' show TrackingWaiting;
+import '../../tracking/data/tracking_waiting.dart';
 import '../data/order_repository.dart';
 
 /// Work saved on this phone that hasn't reached the server
@@ -74,6 +76,8 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
               const <LocalInvoiceRow>[])
         i.id: i,
     };
+    final tracking =
+        ref.watch(trackingWaitingProvider).value ?? const TrackingWaiting();
     final failed = rows.where((r) => r.status == 'failed').toList();
     final waiting = rows.where((r) => r.status != 'failed').toList();
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -85,7 +89,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
           children: [
             const SoftHeader(title: 'Sync status'),
             Expanded(
-              child: rows.isEmpty
+              child: rows.isEmpty && tracking.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(Space.x8),
                       child: Column(
@@ -101,7 +105,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
                           Text('Everything is synced', style: AppText.headline),
                           const SizedBox(height: Space.x1),
                           Text(
-                            'Invoices, outlets and check-ins you save on this phone appear here until they reach the server.',
+                            'Invoices, outlets, check-ins and field-tracking locations saved on this phone appear here until they reach the server.',
                             style: AppText.caption,
                             textAlign: TextAlign.center,
                           ),
@@ -146,6 +150,10 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
                             const SizedBox(height: Space.x3),
                           ],
                         ],
+                        if (!tracking.isEmpty) ...[
+                          const SectionHeader(title: 'Field tracking'),
+                          TrackingWaitingCard(tracking),
+                        ],
                       ],
                     ),
             ),
@@ -153,7 +161,7 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: waiting.isEmpty
+      floatingActionButton: waiting.isEmpty && tracking.isEmpty
           ? null
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.x4),
@@ -378,4 +386,79 @@ class _EntryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Field-tracking data still on the phone. One card, no Delete: locations
+/// and alarm answers aren't the SO's to throw away. They go on their own
+/// (every 2 minutes while tracking is on, or when the phone is online).
+class TrackingWaitingCard extends StatelessWidget {
+  const TrackingWaitingCard(this.waiting, {super.key, this.now});
+  final TrackingWaiting waiting;
+
+  /// Tests: the clock that decides "today".
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = waiting;
+    final lines = <String>[
+      if (w.pings > 0)
+        '${fmt.number(w.pings)} ${w.pings == 1 ? 'location' : 'locations'}'
+            '${w.oldestPing == null ? '' : ' since ${_since(w.oldestPing!)}'}',
+      if (w.alerts > 0)
+        w.alerts == 1
+            ? '1 alarm not yet reported'
+            : '${w.alerts} alarms not yet reported',
+      if (w.answers > 0)
+        w.answers == 1
+            ? '1 alarm answer not yet sent'
+            : '${w.answers} alarm answers not yet sent',
+    ];
+    return SoftCard(
+      padding: const EdgeInsets.all(Space.x4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isLargeText(context)) ...[
+            const IconCircle(icon: AppIcons.field, size: 40),
+            const SizedBox(width: Space.x3),
+          ],
+          Expanded(
+            child: AdaptiveTrailing(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              main: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Waiting to send', style: AppText.bodyStrong),
+                  for (final l in lines)
+                    Text(
+                      l,
+                      style: AppText.caption.copyWith(
+                        fontFeatures: AppText.tabular,
+                      ),
+                    ),
+                  const SizedBox(height: Space.x1),
+                  Text(
+                    'Sent on their own when the phone is online.',
+                    style: AppText.caption.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
+              trailing: const StatusPill(
+                label: 'Pending sync',
+                tone: StatusTone.warning,
+                icon: AppIcons.syncPending,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// `9:10 am` today, otherwise with the date.
+  String _since(DateTime at) =>
+      fmt.apiDate(at) == fmt.apiDate(now ?? DateTime.now())
+      ? fmt.time(at)
+      : fmt.dateTime(at);
 }

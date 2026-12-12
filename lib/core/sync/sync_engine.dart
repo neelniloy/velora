@@ -12,6 +12,7 @@ import '../db/app_database.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../network/error_messages.dart';
+import '../../features/tracking/data/tracking_upload.dart';
 import 'reference_sync.dart';
 
 /// Sends the outbox to the server (docs/mobile/offline-sync.md):
@@ -29,11 +30,16 @@ class SyncEngine {
   SyncEngine({required AppDatabase db, required ApiClient api})
     : _db = db,
       _api = api,
-      reference = ReferenceSync(db, api);
+      reference = ReferenceSync(db, api),
+      tracking = TrackingUploader(db, api);
 
   final AppDatabase _db;
   final ApiClient _api;
   final ReferenceSync reference;
+
+  /// Field-tracking pings and alerts left on the phone (the tracking
+  /// service sends them while it runs; this catches what it left behind).
+  final TrackingUploader tracking;
 
   static const _order = [
     'check_in',
@@ -168,13 +174,16 @@ class SyncEngine {
     _userId = userId;
     try {
       await _drain();
+      await _sendTracking(userId);
     } finally {
       _userId = null;
     }
   }
 
-  /// Whether [userId] has anything this engine sends that is due now.
+  /// Whether [userId] has anything this engine sends that is due now:
+  /// outbox rows, or field-tracking data still on the phone.
   Future<bool> hasDue(String userId, {DateTime? now}) async {
+    if (await tracking.hasWaiting(userId)) return true;
     final at = now ?? DateTime.now();
     final rows =
         await (_db.select(_db.outbox)..where(
@@ -202,9 +211,22 @@ class SyncEngine {
         _again = false;
         await _drain();
       } while (_again);
+      final uid = _userId;
+      if (uid != null) await _sendTracking(uid);
     } finally {
       _running = false;
       await _scheduleRetry();
+    }
+  }
+
+  /// Best effort: anything left waits for the next run.
+  Future<void> _sendTracking(String userId) async {
+    try {
+      if (await tracking.hasWaiting(userId)) {
+        await tracking.sendAll(userId: userId);
+      }
+    } catch (e) {
+      debugPrint('sync: tracking: $e');
     }
   }
 
