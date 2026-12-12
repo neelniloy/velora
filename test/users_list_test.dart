@@ -211,15 +211,15 @@ void main() {
 
   testWidgets('search sends the text and shows the matches', (tester) async {
     final s = await pump(tester, server);
-    await tester.enterText(find.byType(TextField), 'rahim');
+    await tester.enterText(find.byType(TextField), 'person 01');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(find.text('Rahim Pending'), findsOneWidget);
+    expect(find.text('Person 01'), findsOneWidget);
     expect(find.text('Person 00'), findsNothing);
-    expect(
-      s.calls.where((c) => c.path == '/users').last.queryParameters['search'],
-      'rahim',
-    );
+    final last = s.calls.where((c) => c.path == '/users').last;
+    expect(last.queryParameters['search'], 'person 01');
+    // Opens on Active.
+    expect(last.queryParameters['status'], 'active');
 
     await tester.enterText(find.byType(TextField), 'nobody');
     await tester.pump(const Duration(milliseconds: 400));

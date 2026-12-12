@@ -32,7 +32,8 @@ class UsersScreen extends ConsumerStatefulWidget {
 class _UsersScreenState extends ConsumerState<UsersScreen> {
   final _searchText = TextEditingController();
   Timer? _debounce;
-  String? _status;
+  // Opens on Active: the server keeps many inactive accounts.
+  String? _status = 'active';
   String _search = '';
 
   // Pages after the first, for the current query only.
