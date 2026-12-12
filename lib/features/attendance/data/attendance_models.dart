@@ -376,9 +376,9 @@ DayKind kindFromStatus(
   switch (status) {
     case 'present' || 'late':
       if (day != null && day.checkIn != null && day.checkOut == null) {
-        return date == today && !day.missedCheckOut
-            ? DayKind.live
-            : DayKind.incomplete;
+        if (date != today || day.missedCheckOut) return DayKind.incomplete;
+        // Open today: a late start stays Late (the server counts it).
+        return status == 'late' ? DayKind.late : DayKind.live;
       }
       return status == 'late' ? DayKind.late : DayKind.present;
     case 'holiday':

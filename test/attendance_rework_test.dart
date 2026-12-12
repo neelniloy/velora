@@ -348,6 +348,8 @@ void main() {
       expect(k('late', d: done), DayKind.late);
       expect(k('late', d: missed), DayKind.incomplete);
       expect(k('present', d: open, date: '2026-12-12'), DayKind.live);
+      // Open today but late: stays Late (the server counts it as late).
+      expect(k('late', d: open, date: '2026-12-12'), DayKind.late);
       expect(k('absent'), DayKind.absent);
       expect(k('leave'), DayKind.leave);
       expect(k('weekend'), DayKind.dayOff);
