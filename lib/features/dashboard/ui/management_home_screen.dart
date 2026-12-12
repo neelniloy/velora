@@ -78,11 +78,6 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Managers check in too (overview.md §5.9).
-                  if (me.can('attendance.self')) ...[
-                    const SizedBox(height: Space.x4),
-                    const AttendanceBanner(),
-                  ],
                   _MonthNav(
                     month: _month,
                     canForward: _month != _thisMonth,
@@ -97,6 +92,20 @@ class _State extends ConsumerState<ManagementHomeScreen> {
                       onSelect: (id) => setState(() => _zoneId = id),
                     ),
                   ],
+                  // Managers check in too (overview.md §5.9). Below the
+                  // month bar, which is pulled up over the hero.
+                  // The cards below are pulled up by Space.x6; so is this.
+                  if (me.can('attendance.self'))
+                    Transform.translate(
+                      offset: const Offset(0, -Space.x6),
+                      child: const Padding(
+                        padding: EdgeInsets.only(
+                          top: Space.x2,
+                          bottom: Space.x4,
+                        ),
+                        child: AttendanceBanner(),
+                      ),
+                    ),
                   _Saved(saved: data, loading: dash.isLoading),
                   ...switch (dash) {
                     AsyncValue(:final value?) => _body(
