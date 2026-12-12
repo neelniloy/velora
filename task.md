@@ -106,11 +106,12 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 ## 4. Field tracking (overdue since 09/12)
 - [x] Background service (Android foreground service, type location): starts at check-in in work hours, stops at check-out / end of hours / sign-out / tracking disabled; pings buffered in SQLite and sent in batches of 500 every 2 min and on network return; own DB connection and API client, token shared with the app without reusing a refresh token (test); restarts after reboot or app update
 - [x] Background pings with the screen locked: Shakil 12/12, locked 2:21–2:36 pm, pings kept reaching the server (last 2:35 pm, seen in `/tracking/live`); phone charging over USB, so Doze was gentler than in the field
-- [ ] Background pings with the app swiped away
+- [x] Background pings with the app swiped away: Shakil 12/12, task removed 2:43 pm, screen off; the service kept running and pings kept reaching the server (last 3:02 pm)
 - [x] Inactivity on the phone (BR-7.2): no move beyond `radiusM` for `inactivityMinutes` and no app use → alert raised on the server, alarm rings 1 min, pauses 2 min, until answered (tests)
 - [x] Full-screen alarm: alarm sound, insistent, over the lock screen, I'm working / Acknowledge in the app and in the notification (checked on the phone with the test alarm; locked, in the background and in the app)
 - [x] Real alarm end to end: Shakil 12/12, still from 2:17 pm, alarm at 2:37 pm with the inactivity alert on the server; "I'm working" stopped it and the alert was resolved with the answer `working`
-- [ ] Real alarm taking over a locked, dark screen: inconclusive on 12/12 (the screen had just been woken when it fired, and Android logged the full-screen launch as rejected); retry with the screen off
+- [x] Real alarm with the app closed and the screen off: Shakil 12/12, still from 2:42 pm, inactivity alert opened on the server and the alarm notification posted at 3:02 pm
+- [ ] **Alarm doesn't take over the lock screen on this phone:** Android refused the full-screen launch both times on 12/12 (`USE_FULL_SCREEN_INTENT` not granted; Android 14+ doesn't grant it by default outside calling and alarm apps). The Field tracking screen lists it as recommended only, so check-in never asks. Decide: ask for it at the first check-in of tracked staff, or make it a needed check
 - [x] Field tracking screen (More → Field tracking): needed / recommended checks with fixes, brand tips (Samsung, Xiaomi, OPPO/realme/OnePlus, vivo, Huawei), Test the alarm (sends nothing)
 - [x] `X-Network-Carrier` header on every request (value not checked on the phone)
 - [ ] iOS: background tracking not built for real (the plugin only wakes ~30 s every 15 min there); untested
