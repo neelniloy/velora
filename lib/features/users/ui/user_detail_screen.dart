@@ -228,7 +228,11 @@ class _SmallAction extends StatelessWidget {
       foregroundColor: AppColors.fg,
     ),
     icon: Icon(icon, size: Sizes.iconSm),
-    label: Text(label),
+    // Shrinks rather than breaking a word in a half-width button.
+    label: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, maxLines: 1, softWrap: false),
+    ),
   );
 }
 

@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
+import '../../auth/session_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
 import '../data/team_attendance.dart';
@@ -398,12 +399,23 @@ class _TeamMemberScreenState extends ConsumerState<TeamMemberScreen> {
     if (row != null) _name = row.person.name;
     final thisMonth = fmt.apiMonth(DateTime.now());
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final session = ref.watch(sessionProvider);
+    final canViewUsers = session is SignedIn && session.me.can('users.view');
 
     return Scaffold(
       body: WarmBackground(
         child: Column(
           children: [
-            SoftHeader(title: _name ?? 'Attendance'),
+            SoftHeader(
+              title: _name ?? 'Attendance',
+              trailing: canViewUsers
+                  ? CircleIconButton(
+                      icon: AppIcons.user,
+                      tooltip: 'Details',
+                      onPressed: () => context.push(Routes.user(widget.userId)),
+                    )
+                  : null,
+            ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,
