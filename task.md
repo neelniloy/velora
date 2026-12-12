@@ -111,7 +111,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Full-screen alarm: alarm sound, insistent, over the lock screen, I'm working / Acknowledge in the app and in the notification (checked on the phone with the test alarm; locked, in the background and in the app)
 - [x] Real alarm end to end: Shakil 12/12, still from 2:17 pm, alarm at 2:37 pm with the inactivity alert on the server; "I'm working" stopped it and the alert was resolved with the answer `working`
 - [x] Real alarm with the app closed and the screen off: Shakil 12/12, still from 2:42 pm, inactivity alert opened on the server and the alarm notification posted at 3:02 pm
-- [ ] **Alarm doesn't take over the lock screen on this phone:** Android refused the full-screen launch both times on 12/12 (`USE_FULL_SCREEN_INTENT` not granted; Android 14+ doesn't grant it by default outside calling and alarm apps). The Field tracking screen lists it as recommended only, so check-in never asks. Decide: ask for it at the first check-in of tracked staff, or make it a needed check
+- [x] **Alarm couldn't take over the lock screen on this phone:** Android refused the full-screen launch both times on 12/12 (`USE_FULL_SCREEN_INTENT` not granted; Android 14+ doesn't grant it by default outside calling and alarm apps). Now a tracked check-in asks for it when it's missing ("Let the field alarm wake your phone": Allow opens the setting, Not now), at most once a day (tests incl. 1.4×)
+- [ ] Full-screen prompt seen on the phone at a real check-in, and the alarm then waking a locked, dark screen
 - [x] Field tracking screen (More → Field tracking): needed / recommended checks with fixes, brand tips (Samsung, Xiaomi, OPPO/realme/OnePlus, vivo, Huawei), Test the alarm (sends nothing)
 - [x] `X-Network-Carrier` header on every request (value not checked on the phone)
 - [ ] iOS: background tracking not built for real (the plugin only wakes ~30 s every 15 min there); untested

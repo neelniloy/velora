@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/format/format.dart' as fmt;
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -13,6 +14,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../auth/session_controller.dart';
 import '../../tracking/tracking_controller.dart';
+import '../../tracking/ui/full_screen_prompt.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
 import 'attendance_actions.dart';
@@ -145,6 +147,7 @@ Future<void> startMark(
   // Field tracking runs from check-in to check-out (BR-7.1, D-052).
   final tracking = ref.read(trackingProvider.notifier);
   final session = ref.read(sessionProvider);
+  var askAlarm = false;
   if (session is SignedIn && session.me.tracking.enabled) {
     if (kind == MarkKind.checkOut) {
       unawaited(tracking.stop());
@@ -152,6 +155,7 @@ Future<void> startMark(
       if (context.mounted) unawaited(context.push(Routes.tracking));
     } else {
       unawaited(tracking.ensure());
+      askAlarm = true;
     }
   }
   if (!context.mounted) return;
@@ -164,6 +168,7 @@ Future<void> startMark(
         ),
       ),
     );
+  if (askAlarm) await askFullScreenAlarm(context, ref.read(databaseProvider));
 }
 
 class _Banner extends ConsumerWidget {

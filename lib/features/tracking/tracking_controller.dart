@@ -366,7 +366,7 @@ class TrackingReadiness {
     var battery = true, fullScreen = true;
     if (Platform.isAndroid) {
       battery = await FlutterForegroundTask.isIgnoringBatteryOptimizations;
-      fullScreen = await _canUseFullScreen();
+      fullScreen = await canUseFullScreenAlarm();
     }
     return TrackingReadiness(
       gpsOn: gps,
@@ -391,7 +391,7 @@ Future<(bool, bool)> _locationPermission() async {
 }
 
 /// Android 14+ may refuse full-screen alarms until the user allows them.
-Future<bool> _canUseFullScreen() async {
+Future<bool> canUseFullScreenAlarm() async {
   try {
     return await const MethodChannel(
           'velora/device',
