@@ -149,6 +149,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [ ] Announcements: check a Chattogram user received it (e.g. sign in as someone in Chattogram)
 - [x] User detail (read-only, `GET /users/:id`): opened from `user_approved` / `super_admin_created` and from a team member's month (Details); Call and Attendance shortcuts. Seen on the phone as Farhana (Shakil); the notification route is tested in code (Farhana has no such notification)
 - [x] Users list (More > Users, `GET /users` + `/users/stats`): search, status chips with counts (opens on Active), pages of 50, offline copy, Approvals link when people are waiting. Seen on the phone 12/12: Farhana 12 active of 305 (the rest are old inactive test accounts), search "shakil" finds him and opens his details; Rakibul sees only Arif, himself and Shakil
+- [x] Distributors (More, `distributors.manage` / `reports.view`): list with search, Active/Inactive/All chips and counts, pages of 50, offline copy; detail with contact and Call, this month's totals and the SOs serving it. Seen on the phone 12/12 as Rakibul: his 3 distributors; Lake View Traders shows December totals and Arif
+- [x] Products (More, `products.view`): price list from the offline catalog, category chips, search by name, brand or SKU; MRP shown only when it differs from the selling price. Seen on the phone as Rakibul: 16 products
+- [ ] More: Roles, Zones & Areas and Settings still have no screen (tapping does nothing)
 - [ ] App icon badge count: built (21adbd4, 2614b49): the server's unread count, 0 at sign-out. This Samsung (One UI 7) takes the count (10 for Rakibul) but draws badges only from notifications in the shade; read ones are cleared at 0 unread. A test push with the app closed showed the badge on the icon (12/12). Still to see: clearing at 0 unread, and a number on an iPhone
 
 ## 7. Release
