@@ -1,3 +1,4 @@
+import '../push/push_controller.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -198,6 +199,8 @@ class SessionController extends Notifier<SessionState> {
   /// Explicit logout: the server session ends and everything local goes
   /// with it (the More screen warns first if anything is still unsent).
   Future<void> logout() async {
+    // While the session still works: this phone stops getting pushes.
+    await ref.read(pushProvider.notifier).unregister();
     await _auth.logout();
     _signOutLocally(null);
     await ref.read(databaseProvider).wipe();

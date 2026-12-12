@@ -24,6 +24,14 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${mapsApiKey}" />
+        <!-- Pushes the system shows while the app is closed: our channel
+             (made by the app at start) and the white V. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="general_v1" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_velora" />
         <!-- Status-bar icon for the field-tracking service (white V). -->
         <meta-data
             android:name="com.velora.app.notification_icon"

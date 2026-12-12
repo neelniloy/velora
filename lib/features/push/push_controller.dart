@@ -1,0 +1,298 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/router.dart';
+import '../../core/providers.dart';
+import '../../firebase_options.dart';
+import '../auth/session_controller.dart';
+import '../field/data/field_alerts.dart';
+import '../notifications/data/notifications.dart';
+import '../tracking/service/tracking_notifications.dart';
+import 'push_message.dart';
+
+/// Firebase is set up (main); false in tests and when it failed, and then
+/// the app works without pushes.
+bool pushReady = false;
+
+Future<void> initPush() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(onBackgroundPush);
+    pushReady = true;
+  } catch (e) {
+    debugPrint('Push off: $e');
+  }
+}
+
+/// A push while the app is in the background or closed (its own isolate).
+/// Shown types carry a `notification` block, which the system shows; the
+/// buzzer is data only, so it's rung here.
+@pragma('vm:entry-point')
+Future<void> onBackgroundPush(RemoteMessage msg) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await TrackingNotifications.init();
+  final m = PushMessage.from(msg.data);
+  switch (actionFor(m)) {
+    case PushAction.buzzManager || PushAction.buzzSo:
+      await TrackingNotifications.showBuzzer(
+        title: m.title,
+        body: m.body,
+        payload: m.encode(),
+      );
+    case PushAction.stopBuzzer:
+      final ringing = PushMessage.decode(
+        await TrackingNotifications.buzzerPayload(),
+      );
+      if (ringing != null && ringing.alertId == m.alertId) {
+        await TrackingNotifications.cancelBuzzer();
+      }
+    case PushAction.refreshConfig || PushAction.show:
+      break; // config: re-read on the next start; shown: by the system
+  }
+}
+
+/// The ringing buzzer, if any (null when quiet).
+final pushProvider = NotifierProvider<PushController, PushMessage?>(
+  PushController.new,
+);
+
+class PushController extends Notifier<PushMessage?> {
+  final _dedupe = PushDedupe();
+  final _subs = <StreamSubscription<Object?>>[];
+  String? _token;
+
+  @override
+  PushMessage? build() {
+    if (!pushReady) return null;
+    ref.onDispose(() {
+      for (final s in _subs) {
+        s.cancel();
+      }
+    });
+    final fm = FirebaseMessaging.instance;
+    _subs
+      ..add(FirebaseMessaging.onMessage.listen(_onForeground))
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(_onOpened))
+      // FCM registration tokens, what the server sends to (auth.md);
+      // register()/onRegistered give an installation id instead.
+      // ignore: deprecated_member_use
+      ..add(fm.onTokenRefresh.listen(_send));
+    TrackingNotifications.onOtherOpen = (r) {
+      final m = PushMessage.decode(r.payload);
+      if (m != null) _onTapped(m);
+    };
+    ref.listen(sessionProvider, (prev, next) {
+      if (next is SignedIn && prev is! SignedIn) unawaited(_register());
+    }, fireImmediately: true);
+    Future.microtask(_startup);
+    return null;
+  }
+
+  Future<void> _startup() async {
+    await TrackingNotifications.init();
+    await TrackingNotifications.plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(
+          const AndroidNotificationChannel(
+            TrackingNotifications.generalChannel,
+            'Notifications',
+            description: 'Targets, announcements, approvals and alerts.',
+            importance: Importance.high,
+          ),
+        );
+    // Opened from a push the system showed, or from one of ours.
+    final initial = await FirebaseMessaging.instance.getInitialMessage();
+    if (initial != null) _onOpened(initial);
+    final launch = await TrackingNotifications.plugin
+        .getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) {
+      final m = PushMessage.decode(launch!.notificationResponse?.payload);
+      if (m != null) _onTapped(m);
+    }
+    await syncBuzzer();
+  }
+
+  // ------------------------------------------------------------ the token
+
+  Future<void> _register() async {
+    try {
+      final fm = FirebaseMessaging.instance;
+      await fm.requestPermission();
+      // ignore: deprecated_member_use
+      final token = await fm.getToken();
+      if (token != null) await _send(token);
+    } catch (e) {
+      debugPrint('Push token: $e'); // tried again at the next sign-in
+    }
+  }
+
+  Future<void> _send(String token) async {
+    if (ref.read(sessionProvider) is! SignedIn) return;
+    _token = token;
+    try {
+      await ref
+          .read(apiClientProvider)
+          .post<void>(
+            '/devices',
+            body: {
+              'token': token,
+              'platform': Platform.isIOS ? 'ios' : 'android',
+            },
+          );
+    } catch (e) {
+      debugPrint('POST /devices: $e');
+    }
+  }
+
+  /// Sign-out: this phone stops getting the user's pushes (auth.md).
+  Future<void> unregister() async {
+    if (!pushReady) return;
+    try {
+      final token =
+          _token ??
+          // ignore: deprecated_member_use
+          await FirebaseMessaging.instance.getToken();
+      if (token == null) return;
+      await ref
+          .read(apiClientProvider)
+          .delete<void>('/devices/${Uri.encodeComponent(token)}')
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Signing out goes on; the server moves the token on next login.
+    }
+    _token = null;
+    await stop();
+  }
+
+  // ------------------------------------------------------------ arriving
+
+  void _onForeground(RemoteMessage msg) {
+    final m = PushMessage.from(msg.data);
+    if (!_dedupe.first(m)) return;
+    ref.invalidate(unreadCountProvider);
+    switch (actionFor(m)) {
+      case PushAction.buzzManager || PushAction.buzzSo:
+        _ring(m);
+        unawaited(
+          TrackingNotifications.showBuzzer(
+            title: m.title,
+            body: m.body,
+            payload: m.encode(),
+          ),
+        );
+      case PushAction.stopBuzzer:
+        if (state?.alertId == m.alertId) unawaited(stop());
+        unawaited(_showGeneral(m));
+      case PushAction.refreshConfig:
+        unawaited(
+          ref.read(sessionProvider.notifier).reloadMe().catchError((_) {}),
+        );
+      case PushAction.show:
+        unawaited(_showGeneral(m));
+    }
+  }
+
+  Future<void> _showGeneral(PushMessage m) => TrackingNotifications.showGeneral(
+    id: (m.notificationId ?? m.encode()).hashCode & 0x3fffffff,
+    title: m.title,
+    body: m.body,
+    payload: m.encode(),
+  );
+
+  void _onOpened(RemoteMessage msg) => _onTapped(PushMessage.from(msg.data));
+
+  // ------------------------------------------------------------ opening
+
+  void _onTapped(PushMessage m) {
+    switch (actionFor(m)) {
+      case PushAction.buzzManager || PushAction.buzzSo:
+        _ring(m);
+      case _:
+        unawaited(_open(m));
+    }
+  }
+
+  Future<void> _open(PushMessage m) async {
+    final session = ref.read(sessionProvider);
+    if (session is! SignedIn) return;
+    final id = m.notificationId;
+    if (id != null && id.isNotEmpty) {
+      unawaited(
+        ref
+            .read(notificationsRepositoryProvider)
+            .markRead(id)
+            .then((_) => ref.invalidate(unreadCountProvider))
+            .catchError((_) {}),
+      );
+    }
+    final target = targetOf(
+      m.asNotification(DateTime.now()),
+      can: session.me.can,
+      targets: (mo) => mo == null ? Routes.targets : Routes.targetsFor(mo),
+      approvals: Routes.approvals,
+      fieldAlert: Routes.fieldAlert,
+      announcement: Routes.announcement,
+      attendance: Routes.attendanceOn,
+    );
+    final router = ref.read(routerProvider);
+    unawaited(
+      router.push(switch (target) {
+        OpenRoute(:final path) => path,
+        ShowText() => Routes.notifications,
+      }),
+    );
+  }
+
+  // ------------------------------------------------------------ the alarm
+
+  void _ring(PushMessage m) => state = m;
+
+  /// Back in the app: ring if the buzzer is still in the shade (rung in
+  /// the background), go quiet if it was answered or cleared elsewhere.
+  Future<void> syncBuzzer() async {
+    final m = PushMessage.decode(await TrackingNotifications.buzzerPayload());
+    if (m != null) {
+      _ring(m);
+    } else if (state != null) {
+      state = null;
+    }
+  }
+
+  Future<void> stop() async {
+    state = null;
+    await TrackingNotifications.cancelBuzzer();
+  }
+
+  /// The answer: a manager acknowledges (stops the escalation); the SO
+  /// answers their own zone-exit alert. Throws when it couldn't be sent,
+  /// and the alarm stays.
+  Future<void> answer(String response) async {
+    final m = state;
+    final id = m?.alertId;
+    if (m == null || id == null) return;
+    if (actionFor(m) == PushAction.buzzSo) {
+      await ref
+          .read(apiClientProvider)
+          .post<void>(
+            '/tracking/alerts/$id/so-response',
+            body: {
+              'response': response,
+              'respondedAt': DateTime.now().toUtc().toIso8601String(),
+            },
+          );
+    } else {
+      await ref.read(fieldRepositoryProvider).acknowledge(id, null);
+    }
+    await stop();
+  }
+}

@@ -13,6 +13,7 @@ import 'core/network/device_headers.dart';
 import 'core/providers.dart';
 import 'core/storage/secure_store.dart';
 import 'core/sync/background_sync.dart';
+import 'features/push/push_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,7 @@ Future<void> main() async {
   FlutterForegroundTask.initCommunicationPort();
   LucideIcons.forceCompileTimeTreeShaking();
   initFormats();
+  await initPush(); // before the app: the background handler is set here
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final store = SecureStore();

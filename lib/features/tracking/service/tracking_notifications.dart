@@ -21,6 +21,15 @@ abstract final class TrackingNotifications {
   static const alarmId = 7001;
   static const gpsId = 7002;
 
+  /// A pushed field alarm (a manager buzzed, or the SO's zone exit).
+  static const buzzerId = 7003;
+
+  /// Pushes shown by the app while it's open (FCM shows nothing then).
+  static const generalChannel = 'general_v1';
+
+  /// Taps on notifications that aren't the field alarm (pushes).
+  static void Function(NotificationResponse)? onOtherOpen;
+
   /// The phone's own alarm tone, on the alarm stream: it plays in silent
   /// mode, like an alarm clock.
   static const _alarmSound = UriAndroidNotificationSound(
@@ -49,6 +58,7 @@ abstract final class TrackingNotifications {
           onAnswered?.call(r);
         } else {
           onOpen?.call(r);
+          if (alarmIdFrom(r.payload) == null) onOtherOpen?.call(r);
         }
       },
       onDidReceiveBackgroundNotificationResponse: onAlarmAction,
@@ -125,6 +135,79 @@ abstract final class TrackingNotifications {
   );
 
   static Future<void> cancelAlarm() => plugin.cancel(id: alarmId);
+
+  /// Like the field alarm, without answer buttons: opening it shows the
+  /// alarm screen, where the answer is sent.
+  static Future<void> showBuzzer({
+    required String title,
+    required String body,
+    required String payload,
+  }) => plugin.show(
+    id: buzzerId,
+    title: title,
+    body: body,
+    payload: payload,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        alarmChannel,
+        'Field alarm',
+        channelDescription:
+            'Rings when you have stayed in one place too long during work hours.',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.alarm,
+        fullScreenIntent: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        sound: _alarmSound,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 900, 500, 900, 500, 900]),
+        additionalFlags: Int32List.fromList([4]), // FLAG_INSISTENT
+        ongoing: true,
+        autoCancel: false,
+        visibility: NotificationVisibility.public,
+      ),
+      iOS: const DarwinNotificationDetails(
+        presentSound: true,
+        presentAlert: true,
+        interruptionLevel: InterruptionLevel.timeSensitive,
+      ),
+    ),
+  );
+
+  static Future<void> cancelBuzzer() => plugin.cancel(id: buzzerId);
+
+  /// The ringing buzzer's payload, if one is in the shade.
+  static Future<String?> buzzerPayload() async {
+    try {
+      final active = await plugin.getActiveNotifications();
+      return active.where((n) => n.id == buzzerId).firstOrNull?.payload;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A normal notification, for a push that arrives while the app is open.
+  static Future<void> showGeneral({
+    required int id,
+    required String title,
+    required String body,
+    required String payload,
+  }) => plugin.show(
+    id: id,
+    title: title,
+    body: body,
+    payload: payload,
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        generalChannel,
+        'Notifications',
+        channelDescription: 'Targets, announcements, approvals and alerts.',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+    ),
+  );
 
   /// Whether the alarm is still in the shade; true when that can't be read,
   /// so a ringing alarm is never dropped by mistake.

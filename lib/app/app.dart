@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/attendance/ui/missed_checkout_layer.dart';
+import '../features/push/buzzer_layer.dart';
 import '../features/tracking/ui/alarm_layer.dart';
 import 'router.dart';
 
@@ -34,7 +35,9 @@ class VeloraApp extends ConsumerWidget {
             data: mq.copyWith(
               textScaler: mq.textScaler.clamp(maxScaleFactor: 1.4),
             ),
-            child: AlarmLayer(child: MissedCheckoutLayer(child: child!)),
+            child: BuzzerLayer(
+              child: AlarmLayer(child: MissedCheckoutLayer(child: child!)),
+            ),
           ),
         );
       },
