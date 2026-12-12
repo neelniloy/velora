@@ -90,6 +90,9 @@ List<_Tab> _tabsFor(Me me) {
   ];
 }
 
+/// The ids of the bottom tabs [me] gets (More lists what isn't a tab).
+Set<String> tabIdsFor(Me me) => {for (final t in _tabsFor(me)) t.id};
+
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 

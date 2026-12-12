@@ -12,6 +12,7 @@ import '../../core/providers.dart';
 import '../auth/session_controller.dart';
 import '../tracking/tracking_controller.dart';
 import '../users/data/approvals.dart';
+import 'home_shell.dart';
 
 /// The More tab: a grouped list of everything not on a tab (design guide
 /// §7). Each item appears only with its permission. Items without a screen
@@ -26,6 +27,15 @@ class MoreScreen extends ConsumerWidget {
     final me = session.me;
 
     final work = <_Item>[
+      // Managers' tabs are full (Reports, Field, Invoices): attendance,
+      // theirs and the team's, lives here for them.
+      if (!tabIdsFor(me).contains('attendance'))
+        _Item(
+          'Attendance',
+          AppIcons.attendance,
+          any: ['attendance.self', 'attendance.view'],
+          onTap: () => context.push(Routes.attendance),
+        ),
       _Item(
         'Targets',
         AppIcons.targets,

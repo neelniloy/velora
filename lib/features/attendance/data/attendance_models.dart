@@ -203,6 +203,7 @@ enum DayKind {
   absent, // A: a past working day with no check-in
   dayOff, // O
   holiday, // H
+  leave, // L: marked by an Admin (BR-11.4), not an absence
   waiting, // a mark saved on this phone, not synced
   future,
   none, // before the account, or today with nothing yet
@@ -215,6 +216,7 @@ extension DayKindLabel on DayKind {
     DayKind.absent => 'A',
     DayKind.dayOff => 'O',
     DayKind.holiday => 'H',
+    DayKind.leave => 'L',
     DayKind.waiting => 'S',
     _ => '',
   };
@@ -226,6 +228,7 @@ extension DayKindLabel on DayKind {
     DayKind.absent => 'No check-in',
     DayKind.dayOff => 'Day off',
     DayKind.holiday => 'Holiday',
+    DayKind.leave => 'Leave',
     DayKind.waiting => 'Waiting to sync',
     DayKind.future => '',
     DayKind.none => '',
@@ -239,12 +242,15 @@ DayKind classifyDay({
   required bool hasPending,
   required WorkCalendar calendar,
   String? since,
+  bool onLeave = false,
 }) {
+  // A check-in on a leave day still counts as present (BR-11.4).
   if (day?.checkIn != null) {
     if (day!.checkOut != null) return DayKind.present;
     return date == today ? DayKind.live : DayKind.incomplete;
   }
   if (hasPending) return DayKind.waiting;
+  if (onLeave) return DayKind.leave;
   if (calendar.holidays.containsKey(date)) return DayKind.holiday;
   if (calendar.isOff(date)) return DayKind.dayOff;
   if (date.compareTo(today) > 0) return DayKind.future;
@@ -267,4 +273,10 @@ String shiftMonth(String month, int delta) {
   final y = int.parse(month.substring(0, 4)), m = int.parse(month.substring(5));
   final d = DateTime.utc(y, m + delta, 1);
   return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+}
+
+/// `YYYY-MM-DD` shifted by [delta] days.
+String shiftDate(String date, int delta) {
+  final d = DateTime.parse('${date}T00:00:00Z').add(Duration(days: delta));
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }

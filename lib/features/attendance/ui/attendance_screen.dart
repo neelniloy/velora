@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,19 +13,35 @@ import '../../../core/widgets/soft.dart';
 import '../../auth/session_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
+import '../data/team_attendance.dart';
 import 'attendance_banner.dart';
+import 'team_attendance_views.dart';
 
 /// The Attendance tab (design guide §13.9): today's banner with Check In /
 /// Check Out, then a month of coloured squares and the list of days.
+/// With `attendance.view`, the team too: everyone on one day, or each
+/// person's month (overview.md §5.9). [pushed] when opened from More.
 class AttendanceScreen extends ConsumerStatefulWidget {
-  const AttendanceScreen({super.key});
+  const AttendanceScreen({super.key, this.pushed = false});
+
+  final bool pushed;
 
   @override
   ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
 }
 
+enum _View { mine, teamDay, teamMonth }
+
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   late String _month = fmt.apiMonth(DateTime.now());
+  late String _date = fmt.apiDate(DateTime.now());
+  _View? _view;
+
+  Future<void> _refresh(_View view) => switch (view) {
+    _View.mine => ref.refresh(attendanceMonthProvider(_month).future),
+    _View.teamDay => ref.refresh(teamDayProvider(_date).future),
+    _View.teamMonth => ref.refresh(teamMonthProvider(_month).future),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -33,14 +51,28 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final thisMonth = fmt.apiMonth(DateTime.now());
+    final today = fmt.apiDate(DateTime.now());
+    final mine = me.can('attendance.self');
+    final team = me.can('attendance.view');
+    final view = _view ?? (mine ? _View.mine : _View.teamDay);
+
+    Widget monthNav() => _Stepper(
+      label: fmt.month(_month),
+      onBack: () => setState(() => _month = shiftMonth(_month, -1)),
+      // No months after this one.
+      onForward: _month == thisMonth
+          ? null
+          : () => setState(() => _month = shiftMonth(_month, 1)),
+      backTip: 'Previous month',
+      forwardTip: 'Next month',
+    );
 
     return WarmBackground(
       child: Stack(
         children: [
           RefreshIndicator(
             color: AppColors.primary,
-            onRefresh: () =>
-                ref.refresh(attendanceMonthProvider(_month).future),
+            onRefresh: () => _refresh(view),
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 Space.x4,
@@ -49,49 +81,94 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 bottom + Space.x6,
               ),
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.x1),
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Attendance',
-                      style: AppText.title.copyWith(fontSize: 26),
+                Row(
+                  children: [
+                    if (widget.pushed) ...[
+                      CircleIconButton(
+                        icon: Platform.isIOS
+                            ? AppIcons.backIos
+                            : AppIcons.backAndroid,
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: Space.x3),
+                    ],
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.x1,
+                        ),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            'Attendance',
+                            style: AppText.title.copyWith(fontSize: 26),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
                 const SizedBox(height: Space.x4),
                 const AttendanceBanner(),
-                if (me.can('attendance.self')) ...[
-                  const SizedBox(height: Space.x5),
-                  Row(
+                if (team) ...[
+                  const SizedBox(height: Space.x4),
+                  Wrap(
+                    spacing: Space.x2,
+                    runSpacing: Space.x2,
                     children: [
-                      CircleIconButton(
-                        icon: AppIcons.backIos,
-                        tooltip: 'Previous month',
-                        onPressed: () =>
-                            setState(() => _month = shiftMonth(_month, -1)),
-                      ),
-                      Expanded(
-                        child: Text(
-                          fmt.month(_month),
-                          textAlign: TextAlign.center,
-                          style: AppText.headline,
-                        ),
-                      ),
-                      // No months after this one.
-                      if (_month == thisMonth)
-                        const SizedBox(width: Sizes.circleButton)
-                      else
-                        CircleIconButton(
-                          icon: AppIcons.chevronRight,
-                          tooltip: 'Next month',
-                          onPressed: () =>
-                              setState(() => _month = shiftMonth(_month, 1)),
+                      for (final (v, label) in [
+                        if (mine) (_View.mine, 'Mine'),
+                        (_View.teamDay, 'Team by day'),
+                        (_View.teamMonth, 'Team by month'),
+                      ])
+                        PillChip(
+                          label: label,
+                          selected: view == v,
+                          onTap: () => setState(() => _view = v),
                         ),
                     ],
                   ),
+                ],
+                if (view == _View.mine && mine) ...[
+                  const SizedBox(height: Space.x5),
+                  monthNav(),
                   const SizedBox(height: Space.x3),
                   _Month(month: _month),
+                ] else if (view == _View.teamDay && team) ...[
+                  const SizedBox(height: Space.x5),
+                  _Stepper(
+                    label: _date == today
+                        ? 'Today, ${fmt.date(_date)}'
+                        : '${weekdayShort(_date)}, ${fmt.date(_date)}',
+                    onBack: () => setState(() => _date = shiftDate(_date, -1)),
+                    onForward: _date == today
+                        ? null
+                        : () => setState(() => _date = shiftDate(_date, 1)),
+                    backTip: 'Previous day',
+                    forwardTip: 'Next day',
+                    onLabel: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.parse(_date),
+                        firstDate: DateTime(2025),
+                        lastDate: DateTime.parse(today),
+                      );
+                      if (picked != null) {
+                        setState(
+                          () => _date =
+                              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}',
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(height: Space.x3),
+                  TeamDayView(date: _date),
+                ] else if (view == _View.teamMonth && team) ...[
+                  const SizedBox(height: Space.x5),
+                  monthNav(),
+                  const SizedBox(height: Space.x3),
+                  TeamMonthView(month: _month),
                 ],
               ],
             ),
@@ -106,6 +183,67 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// `‹  December 2026  ›`; no forward button when [onForward] is null.
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.label,
+    required this.onBack,
+    required this.onForward,
+    required this.backTip,
+    required this.forwardTip,
+    this.onLabel,
+  });
+
+  final String label;
+  final VoidCallback onBack;
+  final VoidCallback? onForward;
+  final String backTip;
+  final String forwardTip;
+  final VoidCallback? onLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: AppText.headline,
+    );
+    return Row(
+      children: [
+        CircleIconButton(
+          icon: AppIcons.backIos,
+          tooltip: backTip,
+          onPressed: onBack,
+        ),
+        Expanded(
+          child: onLabel == null
+              ? text
+              : InkWell(
+                  onTap: onLabel,
+                  borderRadius: BorderRadius.circular(Radii.tile),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: Sizes.touchTarget,
+                    ),
+                    child: Center(
+                      child: Semantics(hint: 'Pick a date', child: text),
+                    ),
+                  ),
+                ),
+        ),
+        if (onForward == null)
+          const SizedBox(width: Sizes.circleButton)
+        else
+          CircleIconButton(
+            icon: AppIcons.chevronRight,
+            tooltip: forwardTip,
+            onPressed: onForward,
+          ),
+      ],
     );
   }
 }
@@ -221,7 +359,7 @@ class _Month extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Space.x4),
-              _Grid(
+              AttendanceGrid(
                 dates: dates,
                 kinds: kinds,
                 today: today,
@@ -231,7 +369,7 @@ class _Month extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: Space.x4),
-              const _Legend(),
+              const AttendanceLegend(),
               if (!calendar.known) ...[
                 const SizedBox(height: Space.x2),
                 Text(
@@ -264,20 +402,22 @@ class _Month extends ConsumerWidget {
 
 // ------------------------------------------------------------------ grid
 
-({Color fg, Color bg}) _colours(DayKind k) => switch (k) {
+({Color fg, Color bg}) dayColours(DayKind k) => switch (k) {
   DayKind.present => (fg: AppColors.onPrimary, bg: AppColors.success),
   DayKind.live => (fg: AppColors.success, bg: AppColors.successTint),
   DayKind.incomplete => (fg: AppColors.warning, bg: AppColors.warningTint),
   DayKind.absent => (fg: AppColors.danger, bg: AppColors.dangerTint),
   DayKind.dayOff => (fg: AppColors.neutral, bg: AppColors.neutralTint),
   DayKind.holiday => (fg: AppColors.info, bg: AppColors.infoTint),
+  DayKind.leave => (fg: AppColors.onPrimary, bg: AppColors.info),
   DayKind.waiting => (fg: AppColors.warning, bg: AppColors.surface),
   DayKind.future ||
   DayKind.none => (fg: AppColors.textTertiary, bg: AppColors.panel),
 };
 
-class _Grid extends StatelessWidget {
-  const _Grid({
+class AttendanceGrid extends StatelessWidget {
+  const AttendanceGrid({
+    super.key,
     required this.dates,
     required this.kinds,
     required this.today,
@@ -359,7 +499,7 @@ class _Square extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = _colours(kind);
+    final c = dayColours(kind);
     final day = int.parse(date.substring(8));
     return Semantics(
       label: [
@@ -425,19 +565,30 @@ class _Square extends StatelessWidget {
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend();
+class AttendanceLegend extends StatelessWidget {
+  const AttendanceLegend({super.key, this.shown = mine});
+
+  final List<DayKind> shown;
+
+  static const mine = [
+    DayKind.present,
+    DayKind.incomplete,
+    DayKind.absent,
+    DayKind.dayOff,
+    DayKind.holiday,
+    DayKind.waiting,
+  ];
+  static const team = [
+    DayKind.present,
+    DayKind.incomplete,
+    DayKind.absent,
+    DayKind.leave,
+    DayKind.dayOff,
+    DayKind.holiday,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    const shown = [
-      DayKind.present,
-      DayKind.incomplete,
-      DayKind.absent,
-      DayKind.dayOff,
-      DayKind.holiday,
-      DayKind.waiting,
-    ];
     return Wrap(
       spacing: Space.x3,
       runSpacing: Space.x2,
@@ -451,10 +602,10 @@ class _Legend extends StatelessWidget {
                 height: 20,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _colours(k).bg,
+                  color: dayColours(k).bg,
                   borderRadius: BorderRadius.circular(5),
                   border: k == DayKind.waiting
-                      ? Border.all(color: _colours(k).fg)
+                      ? Border.all(color: dayColours(k).fg)
                       : null,
                 ),
                 child: Text(
@@ -462,7 +613,7 @@ class _Legend extends StatelessWidget {
                   style: AppText.caption.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: _colours(k).fg,
+                    color: dayColours(k).fg,
                   ),
                 ),
               ),
@@ -496,7 +647,7 @@ class _DayRow extends StatelessWidget {
         pending.where((p) => p.kind == k && !p.failed).firstOrNull?.recordedAt;
     final inAt = day?.checkIn?.at ?? at(MarkKind.checkIn);
     final outAt = day?.checkOut?.at ?? at(MarkKind.checkOut);
-    final c = _colours(kind);
+    final c = dayColours(kind);
     final waiting = pending.any((p) => !p.failed);
 
     return SoftCard(
@@ -509,7 +660,7 @@ class _DayRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${_weekday(date)}, ${fmt.date(date)}',
+                  '${weekdayShort(date)}, ${fmt.date(date)}',
                   style: AppText.bodyStrong,
                 ),
               ),
@@ -526,7 +677,7 @@ class _DayRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.x3),
-          _Span(inAt: inAt, outAt: outAt, colour: c.fg),
+          AttendanceSpan(inAt: inAt, outAt: outAt, colour: c.fg),
           if (day?.checkIn?.isMocked == true ||
               day?.checkOut?.isMocked == true) ...[
             const SizedBox(height: Space.x2),
@@ -541,7 +692,7 @@ class _DayRow extends StatelessWidget {
   }
 }
 
-String _weekday(String date) => const [
+String weekdayShort(String date) => const [
   'Mon',
   'Tue',
   'Wed',
@@ -552,8 +703,13 @@ String _weekday(String date) => const [
 ][DateTime.parse(date).weekday - 1];
 
 /// `9:02 am ●── 8h 58m ──● 6:00 pm` (design guide §13.9).
-class _Span extends StatelessWidget {
-  const _Span({required this.inAt, required this.outAt, required this.colour});
+class AttendanceSpan extends StatelessWidget {
+  const AttendanceSpan({
+    super.key,
+    required this.inAt,
+    required this.outAt,
+    required this.colour,
+  });
   final DateTime? inAt;
   final DateTime? outAt;
   final Color colour;
@@ -625,7 +781,7 @@ Future<void> showDaySheet(BuildContext context, AttendanceDay day) =>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${_weekday(day.date)}, ${fmt.date(day.date)}',
+                '${weekdayShort(day.date)}, ${fmt.date(day.date)}',
                 style: AppText.headline,
               ),
               const SizedBox(height: Space.x4),

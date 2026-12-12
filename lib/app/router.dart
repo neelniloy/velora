@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -19,6 +19,8 @@ import '../features/ledger/data/ledger.dart' show LedgerKind;
 import '../features/ledger/ui/ledger_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
+import '../features/attendance/ui/attendance_screen.dart';
+import '../features/attendance/ui/team_attendance_views.dart';
 import '../features/field/ui/alert_detail_screen.dart';
 import '../features/users/ui/approvals_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
@@ -50,6 +52,13 @@ abstract final class Routes {
   static const collections = '/collections';
   static const payslips = '/payslips';
   static const tracking = '/tracking';
+  static const attendance = '/attendance';
+
+  /// One team member's attendance month (`attendance.view`).
+  static String teamAttendance(String userId, String month) => Uri(
+    path: '/attendance/team/$userId',
+    queryParameters: {'month': month},
+  ).toString();
   static const drill = '/drill';
   static const approvals = '/approvals';
   static const notifications = '/notifications';
@@ -175,6 +184,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.tracking,
         builder: (_, _) => const TrackingSetupScreen(),
+      ),
+      GoRoute(
+        path: Routes.attendance,
+        builder: (_, _) => const Scaffold(body: AttendanceScreen(pushed: true)),
+      ),
+      GoRoute(
+        path: '/attendance/team/:userId',
+        builder: (_, s) => TeamMemberScreen(
+          userId: s.pathParameters['userId']!,
+          month: s.uri.queryParameters['month'],
+        ),
       ),
       GoRoute(
         path: '/field/alerts/:id',

@@ -12,6 +12,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../attendance/data/attendance_models.dart' show shiftMonth;
+import '../../attendance/ui/attendance_banner.dart';
 import '../../reports/data/drill_down.dart' show monthPeriod;
 import '../../field/data/field_alerts.dart'
     show alertFilterProvider, AlertFilter;
@@ -77,6 +78,11 @@ class _State extends ConsumerState<ManagementHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Managers check in too (overview.md §5.9).
+                  if (me.can('attendance.self')) ...[
+                    const SizedBox(height: Space.x4),
+                    const AttendanceBanner(),
+                  ],
                   _MonthNav(
                     month: _month,
                     canForward: _month != _thisMonth,

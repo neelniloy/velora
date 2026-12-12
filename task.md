@@ -22,7 +22,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (122 in the app now)
+- [x] Tests: 29 passing (195 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
 - [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
@@ -75,7 +75,9 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Real check-in on the phone: Arif, 11/12/2026 9:06 am, selfie stored, GPS ± 15 m, synced in 7 s
 - [ ] Real check-out on the phone
 - [ ] Attendance: holidays for SOs (`/settings/calendar` needs `attendance.view`; SOs see Fridays off only) and leave days (only in the managers' monthly view)
-- [ ] Attendance: team daily / monthly views for managers (`attendance.view`)
+- [x] Attendance: team daily / monthly views for managers (`attendance.view`): Mine / Team by day / Team by month on the Attendance screen. By day: everyone in scope on a date (‹ › or tap to pick; today by default), All / Checked in / Not in / Leave chips with counts, time span, leave reason, mock-location note, tap for the day sheet with both selfies. By month: each person's present / absent / leave / no-check-out counts; a row opens their month grid (leave days **L**, days before the account not counted) and days list. Offline from the last load. Managers had no way into attendance (the tab doesn't fit their bar): now More → Attendance, and the check-in banner on Management Home (8 tests incl. 1.4× on a 360 dp phone with the real fonts)
+- [ ] Team attendance seen on the phone (Rakibul: Arif's and Shakil's days; Farhana: everyone); managers' own check-in from Management Home
+- [ ] Leave: mark / unmark a day (`attendance.manage`, Admin) not built in the app (web tool)
 - [x] Targets (view only): own targets by month (More → Targets, or tap This month on Home), achieved of target, coloured progress, to go; managers also get team totals and each SO; works offline from the last load (checked on the phone)
 - [ ] Targets: set targets (`targets.manage`) and SO target history
 - [x] Primary sales, collections, outstanding (More → Primary Sales / Collections): month of entries, distributor chips (a picker beyond 4), month total, all-time outstanding or advance per distributor or summed, entry details, Void for `*.void` only; works offline from the last load (checked on the phone: Dec primary ৳ 6,45,000.00, collections ৳ 4,61,000.00, outstanding ৳ 12,72,000.00, matching Targets)
