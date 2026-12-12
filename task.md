@@ -14,7 +14,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Logos and splash
 - [x] Runs on the real phone (Galaxy A14, Android 15)
 - [x] App icon: the V mark cut from the wordmark, white on emerald (#064E3B); adaptive and themed (monochrome) icons on Android, iOS set; white V status-bar icon for notifications (`dart run flutter_launcher_icons`)
-- [ ] Firebase config files (Android + iOS) from the server team
+- [x] Firebase config files (Android + iOS): apps registered with `flutterfire configure` in the Firebase project `velora-elegance` ("Velora") on 12/12; `android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist` and `lib/firebase_options.dart` kept out of git (rerun `flutterfire configure`, settings in `firebase.json`); APNs key still needs the client's Apple account
 - [x] First git commit
 
 ## 1. Sign-in

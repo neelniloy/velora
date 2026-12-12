@@ -52,3 +52,5 @@ android/key.properties
 *.keystore
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
+# Firebase config with API keys: regenerate with `flutterfire configure` (firebase.json)
+lib/firebase_options.dart
