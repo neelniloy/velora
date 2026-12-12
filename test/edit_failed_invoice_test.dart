@@ -154,7 +154,12 @@ void main() {
   });
 
   test('the local copy shows the edit while it waits', () async {
-    reply = (503, {'error': <String, Object?>{'code': 'INTERNAL_ERROR'}});
+    reply = (
+      503,
+      {
+        'error': <String, Object?>{'code': 'INTERNAL_ERROR'},
+      },
+    );
     await repo.resendEdited(
       id: 'i-1',
       lines: [OrderLine(_product('p1', '108.00'), 3)],

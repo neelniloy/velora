@@ -80,15 +80,26 @@ class _CodeInputState extends State<CodeInput> {
                 decoration: const InputDecoration(counterText: ''),
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var i = 0; i < widget.length; i++)
-                  _box(
-                    i < text.length ? text[i] : '',
-                    active: _focus.hasFocus && i == text.length,
-                  ),
-              ],
+            // 48 px boxes, narrower when the space is (a 360 dp phone's
+            // sign-in card has 286 px), keeping a 4 px gap.
+            LayoutBuilder(
+              builder: (context, c) {
+                final w = c.maxWidth.isFinite
+                    ? ((c.maxWidth - (widget.length - 1) * 4) / widget.length)
+                          .clamp(32.0, 48.0)
+                    : 48.0;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < widget.length; i++)
+                      _box(
+                        i < text.length ? text[i] : '',
+                        width: w,
+                        active: _focus.hasFocus && i == text.length,
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -96,14 +107,14 @@ class _CodeInputState extends State<CodeInput> {
     );
   }
 
-  Widget _box(String digit, {required bool active}) {
+  Widget _box(String digit, {required double width, required bool active}) {
     final color = widget.hasError
         ? AppColors.danger
         : active
         ? AppColors.borderFocus
         : AppColors.borderStrong;
     return Container(
-      width: 48,
+      width: width,
       height: 56,
       alignment: Alignment.center,
       decoration: BoxDecoration(

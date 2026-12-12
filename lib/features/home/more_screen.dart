@@ -103,13 +103,21 @@ class MoreScreen extends ConsumerWidget {
           _Group(
             title: 'Account',
             items: [
-              _Item('Profile', AppIcons.user),
+              _Item(
+                'Profile',
+                AppIcons.user,
+                onTap: () => context.push(Routes.profile),
+              ),
               _Item(
                 'Change Password',
                 AppIcons.key,
-                onTap: () => context.push('/change-password'),
+                onTap: () => context.push(Routes.changePassword),
               ),
-              _Item('Two-factor', AppIcons.shield),
+              _Item(
+                'Two-factor',
+                AppIcons.shield,
+                onTap: () => context.push(Routes.twoFactorSettings),
+              ),
             ],
           ),
           Padding(

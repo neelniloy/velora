@@ -100,6 +100,19 @@ class AuthRepository {
 
   Future<void> skipTwoFactor() => _api.post<void>('/auth/2fa/skip');
 
+  /// 10 new recovery codes, shown once; the old ones stop working.
+  Future<List<String>> newRecoveryCodes(String code) async {
+    final r = await _api.post<Map<String, dynamic>>(
+      '/auth/2fa/recovery-codes',
+      body: {'code': code},
+    );
+    return (r.data['recoveryCodes'] as List).cast<String>();
+  }
+
+  /// Only when two-factor isn't required of this user (else 403).
+  Future<void> disableTwoFactor(String code) =>
+      _api.post<void>('/auth/2fa/disable', body: {'code': code});
+
   /// Best effort: the local session ends even if this fails.
   /// TODO(push): call `DELETE /devices/:token` first, so this phone stops
   /// getting pushes (auth.md "POST /auth/logout"), once FCM is set up.

@@ -177,6 +177,17 @@ class SessionController extends Notifier<SessionState> {
     return codes; // reloadMe() after the user has saved the codes
   }
 
+  /// The new codes are shown first; reloadMe() once they're saved.
+  Future<List<String>> newRecoveryCodes(String code) =>
+      _auth.newRecoveryCodes(code);
+
+  /// Turning it off also counts as skipped, so sign-in won't offer the
+  /// setup again (auth.md "Turn off").
+  Future<void> disableTwoFactor(String code) async {
+    await _auth.disableTwoFactor(code);
+    await reloadMe();
+  }
+
   Future<void> skipTwoFactor() async {
     await _auth.skipTwoFactor();
     await reloadMe();

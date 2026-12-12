@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/account/ui/profile_screen.dart';
+import '../features/account/ui/two_factor_settings_screen.dart';
 import '../features/auth/session_controller.dart';
 import '../features/auth/ui/change_password_screen.dart';
 import '../features/auth/ui/login_screen.dart';
@@ -36,6 +38,9 @@ abstract final class Routes {
   static const twoFactorSetup = '/setup/2fa';
   static const home = '/';
   static const changePassword = '/change-password';
+  static const profile = '/profile';
+  static const twoFactorSettings = '/two-factor';
+  static const twoFactorTurnOn = '/two-factor/setup';
   static const newInvoice = '/invoices/new';
   static const outbox = '/sync';
   static const targets = '/targets';
@@ -120,6 +125,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.changePassword,
         builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
+      GoRoute(
+        path: Routes.twoFactorSettings,
+        builder: (_, _) => const TwoFactorSettingsScreen(),
+      ),
+      GoRoute(
+        path: Routes.twoFactorTurnOn,
+        builder: (_, _) => const TwoFactorSetupScreen(fromSettings: true),
       ),
       GoRoute(
         path: Routes.newInvoice,

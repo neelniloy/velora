@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
@@ -12,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/code_input.dart';
+import '../../../core/widgets/soft.dart';
 import '../data/auth_repository.dart';
 import '../session_controller.dart';
 import 'auth_scaffold.dart';
@@ -20,8 +22,13 @@ import 'auth_scaffold.dart';
 /// scan the QR code or copy the key, enter a code, then save the 10
 /// recovery codes. While it's required there's no way past this screen
 /// except logging out; while optional there's "Skip for now".
+///
+/// [fromSettings]: opened from More → Two-factor to turn it on later. Then
+/// there's Back instead of Log Out and no Skip, and Continue returns there.
 class TwoFactorSetupScreen extends ConsumerStatefulWidget {
-  const TwoFactorSetupScreen({super.key});
+  const TwoFactorSetupScreen({super.key, this.fromSettings = false});
+
+  final bool fromSettings;
 
   @override
   ConsumerState<TwoFactorSetupScreen> createState() =>
@@ -33,7 +40,6 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
   TwoFactorSetup? _setup;
   Uint8List? _qr;
   List<String>? _recoveryCodes;
-  bool _saved = false;
   bool _busy = false;
   String? _error;
 
@@ -105,32 +111,61 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
     }
   }
 
-  void _copy(String text, String what) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what copied')));
+  void _copy(String text, String what) => _copyText(context, text, what);
+
+  Future<void> _done() async {
+    setState(() => _error = null);
+    try {
+      await ref.read(sessionProvider.notifier).reloadMe();
+    } catch (e) {
+      // Signing in needs the new profile to move on; from More it can
+      // catch up later.
+      if (!widget.fromSettings) {
+        if (mounted) setState(() => _error = friendlyError(e));
+        return;
+      }
+    }
+    if (widget.fromSettings && mounted) Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final required = session is SignedIn && session.me.twoFactor.required;
+    final codes = _recoveryCodes;
 
-    return AuthScaffold(
-      title: _recoveryCodes == null
-          ? 'Set Up Two-factor Login'
-          : 'Save Your Recovery Codes',
-      intro: _recoveryCodes == null
-          ? 'Two-factor login keeps your account safe even if someone learns your password.'
-          : 'Each code works once if you lose your phone. They won\'t be shown again.',
-      leading: TextButton(
-        onPressed: () => ref.read(sessionProvider.notifier).logout(),
-        child: const Text('Log Out'),
+    // Once the codes are shown, two-factor is on: Continue is the way out,
+    // so they aren't lost to a stray Back.
+    return PopScope(
+      canPop: codes == null,
+      child: AuthScaffold(
+        title: _recoveryCodes == null
+            ? 'Set Up Two-factor Login'
+            : 'Save Your Recovery Codes',
+        intro: _recoveryCodes == null
+            ? 'Two-factor login keeps your account safe even if someone learns your password.'
+            : 'Each code works once if you lose your phone. They won\'t be shown again.',
+        leading: !widget.fromSettings
+            ? TextButton(
+                onPressed: () => ref.read(sessionProvider.notifier).logout(),
+                child: const Text('Log Out'),
+              )
+            : codes == null
+            ? const BackButton()
+            : null,
+        child: codes != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RecoveryCodesPanel(codes: codes, onContinue: _done),
+                  if (_error != null) ...[
+                    const SizedBox(height: Space.x3),
+                    FormErrorBox(_error!),
+                  ],
+                ],
+              )
+            : _setupSteps(required: required || widget.fromSettings),
       ),
-      child: _recoveryCodes != null
-          ? _recoveryStep()
-          : _setupSteps(required: required),
     );
   }
 
@@ -232,63 +267,6 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
       ],
     );
   }
-
-  Widget _recoveryStep() {
-    final codes = _recoveryCodes!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(Space.x4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceSubtle,
-            borderRadius: BorderRadius.circular(Radii.control),
-          ),
-          child: GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 4,
-            children: [
-              for (final c in codes)
-                Center(
-                  child: Text(
-                    c,
-                    style: AppText.bodyStrong.copyWith(
-                      fontFamily: 'monospace',
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: Space.x3),
-        // TODO(share): add Download/Share (share_plus) next to Copy.
-        AppButton(
-          label: 'Copy Codes',
-          variant: ButtonVariant.outline,
-          size: ButtonSize.md,
-          onPressed: () => _copy(codes.join('\n'), 'Recovery codes'),
-        ),
-        const SizedBox(height: Space.x3),
-        CheckboxListTile(
-          value: _saved,
-          onChanged: (v) => setState(() => _saved = v ?? false),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text('I\'ve saved these codes', style: AppText.body),
-        ),
-        const SizedBox(height: Space.x2),
-        AppButton(
-          label: 'Continue',
-          onPressed: _saved
-              ? () => ref.read(sessionProvider.notifier).reloadMe()
-              : null,
-        ),
-      ],
-    );
-  }
 }
 
 class _Step extends StatelessWidget {
@@ -320,6 +298,119 @@ class _Step extends StatelessWidget {
           Expanded(child: Text(text, style: AppText.body)),
         ],
       ),
+    );
+  }
+}
+
+void _copyText(BuildContext context, String text, String what) {
+  Clipboard.setData(ClipboardData(text: text));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('$what copied')));
+}
+
+/// The recovery codes, shown once (design guide §13.2): a 2-column grid,
+/// Copy and Share, and "I've saved these codes" before Continue. Used after
+/// turning two-factor on and after making new codes.
+class RecoveryCodesPanel extends StatefulWidget {
+  const RecoveryCodesPanel({
+    super.key,
+    required this.codes,
+    required this.onContinue,
+  });
+
+  final List<String> codes;
+  final Future<void> Function() onContinue;
+
+  @override
+  State<RecoveryCodesPanel> createState() => _RecoveryCodesPanelState();
+}
+
+class _RecoveryCodesPanelState extends State<RecoveryCodesPanel> {
+  bool _saved = false;
+  bool _busy = false;
+
+  String get _text =>
+      ['Velora recovery codes (each works once):', ...widget.codes].join('\n');
+
+  Future<void> _continue() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onContinue();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final codes = widget.codes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(Space.x4),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceSubtle,
+            borderRadius: BorderRadius.circular(Radii.control),
+          ),
+          child: Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            runSpacing: Space.x3,
+            children: [
+              for (final c in codes)
+                // Never cut: a code shrinks rather than lose a character.
+                SizedBox(
+                  width: 136,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      c,
+                      style: AppText.bodyStrong.copyWith(
+                        fontFamily: 'monospace',
+                        fontFeatures: AppText.tabular,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.x3),
+        AdaptiveRow(
+          children: [
+            AppButton(
+              label: 'Copy Codes',
+              variant: ButtonVariant.outline,
+              size: ButtonSize.md,
+              onPressed: () =>
+                  _copyText(context, codes.join('\n'), 'Recovery codes'),
+            ),
+            AppButton(
+              label: 'Share',
+              variant: ButtonVariant.outline,
+              size: ButtonSize.md,
+              onPressed: () => SharePlus.instance.share(
+                ShareParams(text: _text, subject: 'Velora recovery codes'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.x3),
+        CheckboxListTile(
+          value: _saved,
+          onChanged: (v) => setState(() => _saved = v ?? false),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text('I\'ve saved these codes', style: AppText.body),
+        ),
+        const SizedBox(height: Space.x2),
+        AppButton(
+          label: 'Continue',
+          loading: _busy,
+          onPressed: _saved ? _continue : null,
+        ),
+      ],
     );
   }
 }
