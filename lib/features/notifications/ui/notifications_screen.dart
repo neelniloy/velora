@@ -112,6 +112,7 @@ class _State extends ConsumerState<NotificationsScreen> {
       fieldAlert: Routes.fieldAlert,
       announcement: Routes.announcement,
       attendance: Routes.attendanceOn,
+      user: Routes.user,
     );
     switch (target) {
       case OpenRoute(:final path):

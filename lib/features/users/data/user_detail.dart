@@ -1,0 +1,79 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/providers.dart';
+
+/// `GET /users/:id` (users-roles.md, "User object"): read-only here;
+/// editing people is on the web.
+class UserDetail {
+  const UserDetail({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.roleName,
+    required this.roleLevel,
+    required this.status,
+    this.email,
+    this.employeeCode,
+    this.tracked = false,
+    this.twoFactorEnabled = false,
+    this.reportsToId,
+    this.reportsTo,
+    this.createdBy,
+    this.approvedAt,
+    this.lastLoginAt,
+    this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final String? email;
+  final String? employeeCode;
+  final String roleName;
+  final int roleLevel;
+
+  /// `active`, `pending`, `inactive` or `rejected`.
+  final String status;
+  final bool tracked;
+  final bool twoFactorEnabled;
+  final String? reportsToId;
+  final String? reportsTo;
+  final String? createdBy;
+  final DateTime? approvedAt;
+  final DateTime? lastLoginAt;
+  final DateTime? createdAt;
+
+  factory UserDetail.fromJson(Map<String, dynamic> j) {
+    final role = (j['role'] as Map?) ?? const {};
+    final boss = j['reportsTo'] as Map?;
+    final maker = j['createdBy'] as Map?;
+    DateTime? at(String k) => DateTime.tryParse(j[k] as String? ?? '');
+    String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    return UserDetail(
+      id: j['id'] as String,
+      name: j['name'] as String? ?? '',
+      phone: j['phone'] as String? ?? '',
+      email: text(j['email']),
+      employeeCode: text(j['employeeCode']),
+      roleName: role['name'] as String? ?? '',
+      roleLevel: (role['level'] as num?)?.toInt() ?? 0,
+      status: j['status'] as String? ?? '',
+      tracked: j['tracked'] == true,
+      twoFactorEnabled: j['twoFactorEnabled'] == true,
+      reportsToId: text(boss?['id']),
+      reportsTo: text(boss?['name']),
+      createdBy: text(maker?['name']),
+      approvedAt: at('approvedAt'),
+      lastLoginAt: at('lastLoginAt'),
+      createdAt: at('createdAt'),
+    );
+  }
+}
+
+final userDetailProvider = FutureProvider.autoDispose
+    .family<UserDetail, String>((ref, id) async {
+      final res = await ref
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>('/users/${Uri.encodeComponent(id)}');
+      return UserDetail.fromJson(res.data);
+    });

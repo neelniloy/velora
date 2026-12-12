@@ -95,8 +95,15 @@ void main() {
           fieldAlert: (id) => '/field/alerts/$id',
           announcement: (id) => '/announcements/$id',
           attendance: (d) => '/attendance?month=${d.substring(0, 7)}',
+          user: (id) => '/users/$id',
         );
     String? path(NotificationTarget x) => x is OpenRoute ? x.path : null;
+
+    for (final type in ['user_approved', 'super_admin_created']) {
+      expect(path(t(type, {'users.view'}, {'userId': 'u9'})), '/users/u9');
+      expect(t(type, {}, {'userId': 'u9'}), isA<ShowText>());
+      expect(t(type, {'users.view'}), isA<ShowText>()); // no id
+    }
 
     expect(path(t('target_assigned', {'targets.view'})), '/targets');
     expect(

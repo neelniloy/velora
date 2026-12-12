@@ -76,6 +76,7 @@ NotificationTarget targetOf(
   required String Function(String id) fieldAlert,
   required String Function(String id) announcement,
   String Function(String date)? attendance,
+  String Function(String id)? user,
 }) {
   switch (n.type) {
     case 'target_assigned':
@@ -107,10 +108,14 @@ NotificationTarget targetOf(
               can('attendance.self')
           ? OpenRoute(attendance(date))
           : const ShowText();
+    case 'user_approved':
+    case 'super_admin_created':
+      final id = n.str('userId');
+      return id != null && user != null && can('users.view')
+          ? OpenRoute(user(id))
+          : const ShowText();
     default:
       // checkout_request_submitted: reviewing requests is on the web.
-      // user_approved, super_admin_created: the user detail screen comes
-      // later; the text says what happened.
       return const ShowText();
   }
 }
