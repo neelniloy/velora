@@ -331,9 +331,11 @@ void main() {
       expect(call.path, '/attendance/check-in');
       final form = call.data as FormData;
       expect(form.files.single.key, 'selfie');
-      expect({
-        for (final e in form.fields) e.key: e.value,
-      }, containsPair('accuracyM', '8'));
+      final fields = {for (final e in form.fields) e.key: e.value};
+      expect(fields, containsPair('accuracyM', '8'));
+      // 03:00 UTC is 9:00 am in Dhaka, the same day.
+      expect(fields, containsPair('date', '2026-12-10'));
+      expect(fields, containsPair('recordedAt', '2026-12-10T03:00:00.000Z'));
       expect(form.fields.any((e) => e.key == 'selfiePath'), isFalse);
       expect(await db.select(db.outbox).get(), isEmpty);
       expect(f.existsSync(), isFalse);

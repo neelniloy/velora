@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../db/app_database.dart';
+import '../format/format.dart' as fmt;
 import '../network/api_client.dart';
 import '../network/device_headers.dart';
 import '../storage/secure_store.dart';
@@ -70,6 +71,7 @@ abstract final class BackgroundSync {
 void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
+      fmt.initFormats(); // attendance marks carry their Dhaka date
       await BackgroundSync.run();
     } catch (e) {
       debugPrint('Background sync failed: $e');

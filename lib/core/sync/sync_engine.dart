@@ -445,6 +445,7 @@ class SyncEngine {
     if (!await File(path).exists()) {
       throw PathNotFoundException(path, const OSError());
     }
+    fmt.initFormats(); // the Dhaka day below; a no-op once loaded
     return FormData.fromMap({
       for (final e in body.entries)
         if (e.key == 'recordedAt')
@@ -452,6 +453,10 @@ class SyncEngine {
           e.key: fmt.apiInstant(DateTime.parse(e.value as String))
         else if (e.key != 'selfiePath')
           e.key: '${e.value}',
+      // The Dhaka day the mark belongs to: the server checks it since
+      // 12/12 (`date: must be a valid ISO 8601 date string` without it).
+      if (body['date'] == null && body['recordedAt'] is String)
+        'date': fmt.apiDate(DateTime.parse(body['recordedAt'] as String)),
       'selfie': await MultipartFile.fromFile(
         path,
         filename: 'selfie.jpg',
