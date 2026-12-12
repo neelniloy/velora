@@ -87,7 +87,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [ ] Missed check-out popup seen on the phone with a real missed day (needs someone to leave a working day open overnight)
   - [x] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
   - [x] Notification types `checkout_request_*`: approved and rejected open the day's month in Attendance; submitted (Admins) shows the text, since reviewing is on the web
-- [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner (send package name + debug/release SHA-1)
+- [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner. Request drafted 12/12 (package `com.velora.app`, iOS bundle `com.velora.app`, debug SHA-1 `75:4D:77:FC:E3:F3:0D:98:84:FF:F4:8F:41:32:90:16:18:B7:49:AB`, upload SHA-1 `04:66:47:EC:D5:B5:96:97:1B:1B:62:3D:33:13:70:F3:61:29:C0:53`); the Play App Signing SHA-1 is added after the first Play upload. Only embedded map today: the field alert screen (`flutter_map`)
 - [x] A failed record now keeps the field the server refused and why (Sync status showed only "Some fields are not valid") (test)
 - [x] Tracking stops when there's no check-in after all (a refused or deleted one started it while it waited to send; only a check-out stopped it). Seen on the phone 12/12: service running with Arif not checked in; stopped after the fix
 - [x] Attendance days list: a check-in the server refused shows "Not accepted" in red, not "Waiting to sync" (seen on the phone)
