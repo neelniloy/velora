@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:app_badge_plus/app_badge_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/session_controller.dart';
 import '../notifications/data/notifications.dart';
+import '../tracking/service/tracking_notifications.dart';
 
-/// The number on the app icon. Launchers that only show a dot ignore it.
+/// The number on the app icon.
+///
+/// iPhones and some Android launchers show the number set here. Samsung
+/// One UI 7 takes its badge from the app's notifications in the shade
+/// instead, so once everything is read those are cleared too.
 class AppBadge {
   const AppBadge();
 
@@ -16,8 +22,23 @@ class AppBadge {
         await AppBadgePlus.updateBadge(count);
       }
     } catch (_) {
-      // No badge on this launcher; the bell in the app still shows it.
+      // No number on this launcher; the bell in the app still shows it.
     }
+    if (count == 0 && Platform.isAndroid) await _clearRead();
+  }
+
+  /// Notifications the user has read in the app. Tracking and the alarms
+  /// are on other channels and stay.
+  Future<void> _clearRead() async {
+    try {
+      final plugin = TrackingNotifications.plugin;
+      for (final n in await plugin.getActiveNotifications()) {
+        if (n.channelId == TrackingNotifications.generalChannel &&
+            n.id != null) {
+          await plugin.cancel(id: n.id!, tag: n.tag);
+        }
+      }
+    } catch (_) {}
   }
 }
 
