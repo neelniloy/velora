@@ -357,6 +357,20 @@ void main() {
       expect(k('pending'), DayKind.none);
     });
 
+    test('team rows use the server\'s worked time and notes', () {
+      final d = AttendanceDay.fromJson({
+        ...day(status: 'checked_out'),
+        'checkOut': {'at': '2026-12-10T07:09:00.000Z', 'hasSelfie': true},
+        'flags': {'earlyCheckOut': true},
+        'workedMinutes': 148,
+        'breakMinutes': 3,
+      });
+      expect(workedOf(d), const Duration(minutes: 148));
+      expect(dayNotesLine(d), 'Breaks 3m · Left early');
+      expect(workedOf(open), isNull); // still open: counted from the clock
+      expect(dayNotesLine(open), 'Breaks 30m');
+    });
+
     test('the tally follows the server totals', () {
       final row = TeamMonthRow.fromJson({
         'user': {'id': 'u', 'name': 'A', 'role': 'SO'},

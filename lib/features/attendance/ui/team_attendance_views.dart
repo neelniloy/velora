@@ -187,7 +187,12 @@ class _PersonDay extends StatelessWidget {
               inAt: day!.checkIn!.at,
               outAt: day.checkOut?.at,
               colour: dayColours(kind).fg,
+              worked: workedOf(day),
             ),
+            if (dayNotesLine(day) case final notes?) ...[
+              const SizedBox(height: Space.x2),
+              Text(notes, style: AppText.caption),
+            ],
           ],
           if (day?.checkIn?.isMocked == true ||
               day?.checkOut?.isMocked == true) ...[
@@ -581,9 +586,14 @@ class _MemberDayRow extends StatelessWidget {
               inAt: d!.checkIn!.at,
               outAt: d.checkOut?.at,
               colour: dayColours(kind).fg,
+              worked: workedOf(d),
             )
           else if (leave != null)
             Text(leave!.reason, style: AppText.caption),
+          if (d != null && dayNotesLine(d) != null) ...[
+            const SizedBox(height: Space.x2),
+            Text(dayNotesLine(d)!, style: AppText.caption),
+          ],
           if (d?.checkIn?.isMocked == true ||
               d?.checkOut?.isMocked == true) ...[
             const SizedBox(height: Space.x2),

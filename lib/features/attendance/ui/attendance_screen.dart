@@ -735,9 +735,7 @@ class _DayRow extends ConsumerWidget {
               inAt: inAt,
               outAt: outAt,
               colour: c.fg,
-              worked: d?.workedMinutes == null || outAt == null
-                  ? null
-                  : Duration(minutes: d!.workedMinutes!),
+              worked: workedOf(d),
             ),
           ],
           if (d != null) ..._details(context, ref, d),
@@ -795,6 +793,23 @@ class _DayRow extends ConsumerWidget {
           ),
     ];
   }
+}
+
+/// The server's worked time for a finished day (breaks taken off).
+Duration? workedOf(AttendanceDay? d) =>
+    d?.workedMinutes == null || d?.checkOut == null
+    ? null
+    : Duration(minutes: d!.workedMinutes!);
+
+/// "Breaks 30m · Left early · Overtime", or null when there's nothing.
+String? dayNotesLine(AttendanceDay d) {
+  final parts = [
+    if (d.breakMinutes > 0)
+      'Breaks ${fmt.duration(Duration(minutes: d.breakMinutes))}',
+    if (d.flags.earlyCheckOut) 'Left early',
+    if (d.flags.overtime) 'Overtime',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 String weekdayShort(String date) => const [
