@@ -73,10 +73,10 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Attendance tab: today banner (also on Home), month grid with letters (P, I, A, O, H, S), day list with time spans, day sheet with both selfies (checked on the phone with Arif's real December)
 - [x] Check In / Check Out: in-app front camera (no gallery), GPS fix with accuracy, saved offline, sent as multipart with the selfie; a check-out waits for its check-in; Already checked in/out counts as done (6 sync tests)
 - [x] Real check-in on the phone: Arif, 11/12/2026 9:06 am, selfie stored, GPS ± 15 m, synced in 7 s
-- [ ] Real check-out on the phone
+- [x] Real check-out on the phone: Arif 12/12, 1:09 pm (server time), selfie and GPS ± 37 m, tracking stopped; also a 3-minute break (12:49–12:52), late and early check-out reasons, all seen in Rakibul's team view (worked 2h 28m, breaks, both reasons in the day sheet)
 - [x] **Check-ins refused since 12/12** (`400 VALIDATION_ERROR`, `date: date must be a valid ISO 8601 date string`): the server now wants a `date` field (not in our docs copy). The app sends `date` = the Dhaka day of `recordedAt` with every check-in and check-out (and `recordedAt` in milliseconds). Arif's check-in went through on the phone (Tracking on) (test)
 - [x] **Server stamps the send time, not `recordedAt`**: by design since 2026-12-11 (changelog): check-in and check-out are today only, at the server's time; `recordedAt` is ignored. Docs re-downloaded 12/12
-- [ ] **Attendance rework for the 2026-12-11 rules (launch blocker)**, spec in docs/api/attendance.md "App implementation":
+- [x] **Attendance rework for the 2026-12-11 rules (launch blocker)**, spec in docs/api/attendance.md "App implementation":
   - [x] Online only: send check-in / check-out at the tap (no outbox), retry a lost response with the same `id`; stop sending `recordedAt`; handle `NOT_TODAY`, `ALREADY_*`, `SELFIE_REQUIRED`
   - [x] Missed check-out popup at app start (`GET /attendance/me/blocking`), not closable: time + reason (≥ 10) + suggestion chips, draft kept; also opened on `409 MISSED_CHECKOUT_PENDING`
   - [x] Start break / End break while checked in (home banner)
@@ -84,6 +84,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Month screen from the server: `/attendance/me/month` statuses and totals (Present / Late / No check-in, worked, attendance %), late days `Lt`, missed check-out, worked minutes and breaks per day, "Add a reason" on past days, reasons and notes in the day sheet; team views use `statuses`/`totals` too
   - [x] Selfie optional for Admin and Super Admin ("without a photo" button); tracking still follows `me.tracking.enabled`
   - [x] Check-out notes (`address` not sent: no reverse geocoding in the app)
+  - [ ] Missed check-out popup seen on the phone with a real missed day (needs someone to leave a working day open overnight)
   - [x] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
   - [x] Notification types `checkout_request_*`: approved and rejected open the day's month in Attendance; submitted (Admins) shows the text, since reviewing is on the web
 - [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner (send package name + debug/release SHA-1)
@@ -91,7 +92,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Tracking stops when there's no check-in after all (a refused or deleted one started it while it waited to send; only a check-out stopped it). Seen on the phone 12/12: service running with Arif not checked in; stopped after the fix
 - [x] Attendance days list: a check-in the server refused shows "Not accepted" in red, not "Waiting to sync" (seen on the phone)
 - [x] Camera: a permission prompt during check-in no longer crashes the camera start (two starts overlapped; seen on the phone 12/12)
-- [ ] Attendance: holidays for SOs (`/settings/calendar` needs `attendance.view`; SOs see Fridays off only) and leave days (only in the managers' monthly view)
+- [x] Attendance: holidays and leave days for SOs: now from the server's day statuses (`/attendance/me/month`), no calendar needed
 - [x] Attendance: team daily / monthly views for managers (`attendance.view`): Mine / Team by day / Team by month on the Attendance screen. By day: everyone in scope on a date (‹ › or tap to pick; today by default), All / Checked in / Not in / Leave chips with counts, time span, leave reason, mock-location note, tap for the day sheet with both selfies. By month: each person's present / absent / leave / no-check-out counts; a row opens their month grid (leave days **L**, days before the account not counted) and days list. Offline from the last load. Managers had no way into attendance (the tab doesn't fit their bar): now More → Attendance, and the check-in banner on Management Home (8 tests incl. 1.4× on a 360 dp phone with the real fonts)
 - [x] Team attendance checked on the phone (Rakibul, 12/12): More → Attendance; Team by day shows Arif checked in 10:38 am with his selfie (± 25 m), Rakibul and Shakil not checked in, chips All 3 / Checked in 1 / Not in 2; Team by month tallies match each person's grid (Rakibul 5 present, 4 absent, 2 no check-out); Arif's month grid and days. Check-in banner on Management Home (was under the month bar: fixed)
 - [ ] Team attendance as Farhana (everyone); a manager's own check-in from Management Home not tapped yet
