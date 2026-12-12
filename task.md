@@ -146,7 +146,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Announcements: real send as Farhana on 11/12 ("Test – please ignore", Chattogram only): shows as Sent, "To: Everyone in Chattogram"; Arif (Dhaka) didn't get it. Keyboard now closes so the "Sent to …" message shows
 - [ ] Announcements: check a Chattogram user received it (e.g. sign in as someone in Chattogram)
 - [ ] User detail for `user_approved` / `super_admin_created` (text for now)
-- [ ] App icon badge count: built (21adbd4, 2614b49): the server's unread count, 0 at sign-out. This Samsung (One UI 7) takes the count (10 for Rakibul) but draws badges only from notifications in the shade; read ones are cleared at 0 unread. Still to see: the badge from a real push, and a number on an iPhone
+- [ ] App icon badge count: built (21adbd4, 2614b49): the server's unread count, 0 at sign-out. This Samsung (One UI 7) takes the count (10 for Rakibul) but draws badges only from notifications in the shade; read ones are cleared at 0 unread. A test push with the app closed showed the badge on the icon (12/12). Still to see: clearing at 0 unread, and a number on an iPhone
 
 ## 7. Release
 - [x] Release signing: upload key `android/velora-upload.jks` (git-ignored) read through `android/key.properties` (git-ignored); password also in `C:/Users/niloy/velora-release/README.txt`. Back it up: without it the app can't be updated on Play
