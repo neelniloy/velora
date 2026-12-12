@@ -24,6 +24,7 @@ import '../features/attendance/ui/team_attendance_views.dart';
 import '../features/field/ui/alert_detail_screen.dart';
 import '../features/users/ui/approvals_screen.dart';
 import '../features/users/ui/user_detail_screen.dart';
+import '../features/users/ui/users_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
@@ -81,6 +82,7 @@ abstract final class Routes {
   static String invoice(String id) => '/invoices/$id';
   static String editInvoice(String id) => '/invoices/$id/edit';
   static String outlet(String id) => '/outlets/$id';
+  static const users = '/users';
   static String user(String id) => '/users/$id';
 }
 
@@ -215,6 +217,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.approvals,
         builder: (_, _) => const ApprovalsScreen(),
       ),
+      GoRoute(path: Routes.users, builder: (_, _) => const UsersScreen()),
       GoRoute(
         path: '/users/:id',
         builder: (_, s) => UserDetailScreen(id: s.pathParameters['id']!),

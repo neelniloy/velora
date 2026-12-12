@@ -81,7 +81,12 @@ class MoreScreen extends ConsumerWidget {
           badge: ref.watch(pendingCountProvider).value,
           onTap: () => context.push(Routes.approvals),
         ),
-      _Item('Users', AppIcons.users, any: ['users.view']),
+      _Item(
+        'Users',
+        AppIcons.users,
+        any: ['users.view'],
+        onTap: () => context.push(Routes.users),
+      ),
       _Item('Roles', AppIcons.shield, any: ['roles.manage']),
       _Item('Zones & Areas', AppIcons.zones, any: ['zones.manage']),
       _Item(
