@@ -152,7 +152,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 ## 7. Release
 - [x] Release signing: upload key `android/velora-upload.jks` (git-ignored) read through `android/key.properties` (git-ignored); password also in `C:/Users/niloy/velora-release/README.txt`. Back it up: without it the app can't be updated on Play
 - [x] Release build on the phone (`flutter build apk --release --dart-define=APP_ENV=staging`, 69.6 MB; AAB 52.8 MB): sign-in, Home, invoices, Share PDF, outlet, Open Map, background job registered, no crashes
-- [ ] Release build: open the camera (check-in/out) and the test alarm on the phone; field alert map (manager)
+- [x] Release build (upload key) on the phone 12/12: sign-in (Rakibul, Shakil), notification prompt at sign-in, Google Maps on the field alert, check-in camera and location, test alarm over the lock screen. Found: the camera failed on a first check-in (overlapping starts after the permission prompts); fixed in d0d3ddc and checked on the phone with permissions reset
 - [ ] Play Store listing (needs the Play Console account), turn on Play App Signing on the first upload; `APP_ENV=production` for the store build
 - [ ] Transistor licence (client approval needed)
 - [ ] iOS build (needs a Mac and Apple Developer account)
