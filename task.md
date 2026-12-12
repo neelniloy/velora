@@ -117,7 +117,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Field tracking screen (More → Field tracking): needed / recommended checks with fixes, brand tips (Samsung, Xiaomi, OPPO/realme/OnePlus, vivo, Huawei), Test the alarm (sends nothing)
 - [x] `X-Network-Carrier` header on every request (value not checked on the phone)
 - [ ] iOS: background tracking not built for real (the plugin only wakes ~30 s every 15 min there); untested
-- [ ] Push parts (zone exit, manager buzzer, `tracking_config_changed`): wait for the Firebase files
+- [ ] Push parts (zone exit, manager buzzer, `tracking_config_changed`): built (444eb3b); a real field alert push still to see on a work day
 - [x] Sync status shows field-tracking data still on the phone (a "Field tracking" card: locations waiting and since when, alarms not yet reported, alarm answers not yet sent; no Delete). Sync now, the app's sync runs and the background job also send it, so what was left when tracking stopped offline (a check-out with no signal) no longer waits for the next check-in; one sender shared with the tracking service (`TrackingUploader`), safe to run together (the server ignores repeats). Battery level (0–100, read each tick) sent with every ping (`battery_plus`; `dbus` pinned to 0.8 in `dependency_overrides`: its Linux part clashed with connectivity_plus's; Linux isn't a target) (8 tests)
 - [ ] Field tracking card and battery seen on the phone: need a check-in on a work day (Sync status opens fine on the phone with nothing waiting)
 
@@ -134,11 +134,11 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Field Activity checked on the phone (Rakibul): 9 alerts in 30 days, detail with map and timeline
 - [x] Field Activity: Acknowledge on the phone: Rakibul 12/12, 6:14 pm, Shakil's zone-exit alert (open 3h 56m, level 3) with a note; the screen shows Resolved, the timeline ends "Resolved by Rakibul Islam" with the note, and the server has it resolved
 - [ ] Field Activity live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
-- [ ] Manager buzzer (full-screen alarm for `field_alert_buzzer`): waits for the Firebase files
+- [ ] Manager buzzer (full-screen alarm for `field_alert_buzzer`): built (444eb3b), tested in code; a real buzzer still to see on the phone (needs a field alert in work hours)
 - [ ] Admin screens (by permission)
 
 ## 6. Notifications
-- [ ] FCM token registration, `DELETE /devices` on logout
+- [x] FCM token registration, `DELETE /devices` on logout (12/12: Rakibul's phone registered with the server; a test push from the Firebase console showed up on the phone)
 - [x] Notifications screen: inbox with All / Unread, unread dot and white rows, tap marks read and opens Targets (at the notification's month) / Approvals / alert detail by type and permission, otherwise the full text in a sheet; Mark all read; Load more; bell dot on both Homes from `unread-count`, re-read on resume and on return (checked on the phone with Arif's inbox)
 - [x] Announcements: list (received and sent, newest first), detail with line breaks kept (sender sees who it went to), opened from More and from `announcement` notifications; a removed one says so (checked on the phone with Arif's)
 - [x] New announcement (`announcements.send`): title and message with limits, Everyone or roles (with `users.view`) and/or zones, confirm before sending, `NO_RECIPIENTS` keeps the form (tests only: Arif can't send)
@@ -146,7 +146,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Announcements: real send as Farhana on 11/12 ("Test – please ignore", Chattogram only): shows as Sent, "To: Everyone in Chattogram"; Arif (Dhaka) didn't get it. Keyboard now closes so the "Sent to …" message shows
 - [ ] Announcements: check a Chattogram user received it (e.g. sign in as someone in Chattogram)
 - [ ] User detail for `user_approved` / `super_admin_created` (text for now)
-- [ ] App icon badge count: waits for FCM; the bell dot covers it in the app
+- [ ] App icon badge count: FCM works now; not built yet, the bell dot covers it in the app
 
 ## 7. Release
 - [x] Release signing: upload key `android/velora-upload.jks` (git-ignored) read through `android/key.properties` (git-ignored); password also in `C:/Users/niloy/velora-release/README.txt`. Back it up: without it the app can't be updated on Play
