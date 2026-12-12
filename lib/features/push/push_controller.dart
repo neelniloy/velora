@@ -92,6 +92,8 @@ class PushController extends Notifier<PushMessage?> {
     ref.listen(sessionProvider, (prev, next) {
       if (next is SignedIn && prev is! SignedIn) unawaited(_register());
     }, fireImmediately: true);
+    final steps = ref.read(beforeLogoutProvider)..add(unregister);
+    ref.onDispose(() => steps.remove(unregister));
     Future.microtask(_startup);
     return null;
   }
