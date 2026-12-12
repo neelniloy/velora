@@ -193,10 +193,14 @@ class _ProductRow extends StatelessWidget {
                   fontFeatures: AppText.tabular,
                 ),
               ),
-              Text(
-                'MRP ${fmt.money(p.mrp)}',
-                style: AppText.caption.copyWith(fontFeatures: AppText.tabular),
-              ),
+              // Only when it differs (the server may sell at MRP).
+              if (p.mrp != p.invoicePrice)
+                Text(
+                  'MRP ${fmt.money(p.mrp)}',
+                  style: AppText.caption.copyWith(
+                    fontFeatures: AppText.tabular,
+                  ),
+                ),
             ],
           ),
         ],
