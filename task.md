@@ -3,6 +3,27 @@
 Launch target: **25/12/2026**. `[x]` done · `[~]` in progress · `[ ]` to do.
 Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endpoints.
 
+## Start here (next session, 13/12/2026)
+
+State at the end of 12/12: all 247 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has the debug build, signed in as **Rakibul**. **Shakil's 12/12 day is still open on purpose** (checked in 2:17 pm, no check-out). Work hours are 09:00–18:00, so do steps 1–4 in that window.
+
+1. **Shakil: missed check-out popup.** Sign in as Shakil. The popup for 12/12 should appear and can't be closed; fill in a leave time and a reason (10+ characters) and send. Check that check-in then works. The server should push "Request submitted" to Admins: the first real server push, if push is set up on the server.
+2. **Shakil: check-in.** Check in with the fixed camera (it should start by itself after the prompts). If the full-screen alarm permission is off, the new "Let the field alarm wake your phone" prompt appears after check-in.
+3. **Shakil: alarm retest with the app swiped away.** Clear and keep logcat (`adb logcat -c`, then save it), swipe Velora away, screen off, phone still ~20 min. See whether the alarm takes over the locked screen and, if not, why (section 4).
+4. **Rakibul: buzzer and own check-in.** If Shakil doesn't answer the alarm, the alert escalates and Rakibul should get the buzzer push. Also tap Check In on Rakibul's Management Home (a manager's own check-in, not tried yet).
+5. **Badge clearing:** with a test push in the shade, mark all of Rakibul's notifications read; the notification and the icon badge should both go.
+6. **Install the latest build** before testing: the phone lacks `0496b80` (MRP line only when it differs).
+
+Then, to build (mobile only): screens for **Roles, Zones & Areas and Settings** in More (Admins only; tapping does nothing now). Read-only first, like Users, Distributors and Products.
+
+**Waiting on the backend team** (pass on; not app work):
+- Push: is the server sending through FCM with a service account from `velora-elegance`? No server push has reached the phone yet.
+- `GET /invoices` has no `search`.
+- ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch.
+- One pending user below Admin, to try Approve / Reject on the phone.
+
+**Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
+
 ## 0. Setup
 - [x] Read the docs; move them into `docs/`
 - [x] Flutter project, app ID `com.velora.app`, Android + iOS
@@ -22,7 +43,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Forced password change, 2FA setup (QR, key, recovery codes, skip)
 - [x] Session restore, offline start from the saved profile
 - [x] Restricted-session handling (password change / 2FA setup required)
-- [x] Tests: 29 passing (195 in the app now)
+- [x] Tests: 29 passing (247 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
 - [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
