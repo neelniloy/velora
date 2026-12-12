@@ -370,7 +370,19 @@ class SyncEngine {
       return false;
     }
 
-    await _fail(row, e.code, friendlyError(e));
+    // Which field the server refused, and why: without it a failed row
+    // only says "Some fields are not valid" and can't be fixed.
+    final fields = [
+      for (final d in e.details)
+        if (d.field.isNotEmpty) '${d.field}: ${d.message}' else d.message,
+    ].where((f) => f.trim().isNotEmpty);
+    await _fail(
+      row,
+      e.code,
+      fields.isEmpty
+          ? friendlyError(e)
+          : '${friendlyError(e)} (${fields.join('; ')})',
+    );
     return false;
   }
 

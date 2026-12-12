@@ -66,6 +66,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
+      _camGen++; // a start still opening the camera gives it up
       final c = _cam;
       _cam = null;
       c?.dispose();
@@ -75,8 +76,15 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
     }
   }
 
+  /// Bumped on every start and pause: a start overtaken by either (a
+  /// permission prompt pauses the app, and it starts again on return)
+  /// closes its camera instead of using it.
+  int _camGen = 0;
+
   Future<void> _startCamera() async {
+    final gen = ++_camGen;
     setState(() => _camState = _Cam.starting);
+    CameraController? opening;
     try {
       final cams = await availableCameras();
       if (cams.isEmpty) throw CameraException('NoCamera', null);
@@ -92,8 +100,9 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
+      opening = c;
       await c.initialize();
-      if (!mounted) {
+      if (!mounted || gen != _camGen) {
         await c.dispose();
         return;
       }
@@ -103,12 +112,21 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
         _camState = _Cam.ready;
       });
     } on CameraException catch (e) {
+      if (gen != _camGen) {
+        opening?.dispose().ignore();
+        return;
+      }
       if (!mounted) return;
       setState(
         () => _camState = e.code.startsWith('CameraAccess')
             ? _Cam.denied
             : _Cam.failed,
       );
+    } catch (_) {
+      // The plugin can fail oddly when the camera was closed mid-start.
+      opening?.dispose().ignore();
+      if (gen != _camGen || !mounted) return;
+      setState(() => _camState = _Cam.failed);
     }
   }
 

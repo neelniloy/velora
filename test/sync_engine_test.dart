@@ -194,6 +194,33 @@ void main() {
     );
   });
 
+  test('a refused field is kept with the reason', () async {
+    final server = FakeServer(
+      (_) => (
+        400,
+        {
+          'error': {
+            'code': 'VALIDATION_ERROR',
+            'message': 'Validation failed',
+            'details': [
+              {'field': 'date', 'message': 'date must be a valid ISO 8601'},
+            ],
+          },
+        },
+      ),
+    );
+    await queueInvoice('i-1', 'known-outlet');
+
+    await engine(server).kick();
+
+    final row = await db.select(db.outbox).getSingle();
+    expect(row.status, 'failed');
+    expect(
+      row.lastErrorMessage,
+      endsWith('(date: date must be a valid ISO 8601)'),
+    );
+  });
+
   test('an invoice waits while its new outlet has not synced', () async {
     final server = FakeServer(
       (o) => o.path == '/outlets'
