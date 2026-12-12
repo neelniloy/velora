@@ -71,17 +71,20 @@ class _BreakButtonState extends ConsumerState<BreakButton> {
     style: OutlinedButton.styleFrom(
       shape: const StadiumBorder(),
       minimumSize: const Size(0, Sizes.buttonLg),
+      padding: const EdgeInsets.symmetric(horizontal: Space.x3),
       side: const BorderSide(color: AppColors.borderStrong),
       foregroundColor: AppColors.fg,
     ),
-    child: Text(
-      _busy
-          ? '…'
-          : widget.onBreak
-          ? 'End break'
-          : 'Start break',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    // Shrinks rather than cuts off at large text sizes.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        _busy
+            ? '…'
+            : widget.onBreak
+            ? 'End break'
+            : 'Start break',
+      ),
     ),
   );
 }

@@ -104,7 +104,8 @@ class _MarkButton extends ConsumerWidget {
       minimumSize: const Size(0, Sizes.buttonLg),
     ),
     icon: const Icon(AppIcons.selfie, size: Sizes.icon),
-    label: Text(kind.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    // Shrinks rather than cuts off at large text sizes.
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(kind.label)),
   );
 }
 
@@ -313,10 +314,8 @@ class _Banner extends ConsumerWidget {
               children: [
                 Expanded(child: BreakButton(onBreak: onBreak)),
                 const SizedBox(width: Space.x3),
-                const Expanded(
-                  flex: 2,
-                  child: _MarkButton(kind: MarkKind.checkOut),
-                ),
+                // Equal halves: "Start break" must read in full.
+                const Expanded(child: _MarkButton(kind: MarkKind.checkOut)),
               ],
             ),
           ],
