@@ -148,6 +148,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Announcements: real send as Farhana on 11/12 ("Test – please ignore", Chattogram only): shows as Sent, "To: Everyone in Chattogram"; Arif (Dhaka) didn't get it. Keyboard now closes so the "Sent to …" message shows
 - [ ] Announcements: check a Chattogram user received it (e.g. sign in as someone in Chattogram)
 - [x] User detail (read-only, `GET /users/:id`): opened from `user_approved` / `super_admin_created` and from a team member's month (Details); Call and Attendance shortcuts. Seen on the phone as Farhana (Shakil); the notification route is tested in code (Farhana has no such notification)
+- [x] Users list (More > Users, `GET /users` + `/users/stats`): search, status chips with counts (opens on Active), pages of 50, offline copy, Approvals link when people are waiting. Seen on the phone 12/12: Farhana 12 active of 305 (the rest are old inactive test accounts), search "shakil" finds him and opens his details; Rakibul sees only Arif, himself and Shakil
 - [ ] App icon badge count: built (21adbd4, 2614b49): the server's unread count, 0 at sign-out. This Samsung (One UI 7) takes the count (10 for Rakibul) but draws badges only from notifications in the shade; read ones are cleared at 0 unread. A test push with the app closed showed the badge on the icon (12/12). Still to see: clearing at 0 unread, and a number on an iPhone
 
 ## 7. Release
