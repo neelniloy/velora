@@ -94,9 +94,25 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   /// closes its camera instead of using it.
   int _camGen = 0;
 
-  Future<void> _startCamera() async {
+  /// The start in progress. The camera plugin fails ("Null check operator")
+  /// when a camera is opened while another is still opening, which the
+  /// location and camera prompts of a first check-in cause; so each start
+  /// waits for the one before it.
+  Future<void>? _camOp;
+
+  Future<void> _startCamera() {
     final gen = ++_camGen;
     setState(() => _camState = _Cam.starting);
+    final before = _camOp;
+    final op = () async {
+      if (before != null) await before;
+      if (gen == _camGen && mounted) await _openCamera(gen);
+    }();
+    _camOp = op;
+    return op;
+  }
+
+  Future<void> _openCamera(int gen) async {
     CameraController? opening;
     try {
       final cams = await availableCameras();
@@ -126,7 +142,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
       });
     } on CameraException catch (e) {
       if (gen != _camGen) {
-        opening?.dispose().ignore();
+        await _close(opening);
         return;
       }
       if (!mounted) return;
@@ -137,10 +153,17 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
       );
     } catch (_) {
       // The plugin can fail oddly when the camera was closed mid-start.
-      opening?.dispose().ignore();
+      await _close(opening);
       if (gen != _camGen || !mounted) return;
       setState(() => _camState = _Cam.failed);
     }
+  }
+
+  /// Closed before the next start runs (see [_camOp]).
+  Future<void> _close(CameraController? c) async {
+    try {
+      await c?.dispose();
+    } catch (_) {}
   }
 
   Future<void> _locate() async {
