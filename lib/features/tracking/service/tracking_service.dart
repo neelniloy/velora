@@ -140,7 +140,9 @@ class TrackingTaskHandler extends TaskHandler {
     api.onSessionEnded = () => unawaited(_finish('Signed out'));
     await api.adoptStoredAccessToken();
     _api = api;
-    _uploader = TrackingUploader(_db!, api);
+    _uploader = TrackingUploader(_db!, api)
+      ..onAlertsSent = () =>
+          FlutterForegroundTask.sendDataToMain({'type': 'alertsSent'});
 
     await TrackingNotifications.init();
     _net = Connectivity().onConnectivityChanged.listen((r) {

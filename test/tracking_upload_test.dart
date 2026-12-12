@@ -111,6 +111,25 @@ void main() {
     expect(await db.select(db.pingBuffer).get(), isEmpty);
   });
 
+  test('alerts: tells the app when an alert or answer reached the server, '
+      'not when nothing went', () async {
+    var told = 0;
+    await alert('a1', raisedSent: true, response: 'working');
+    final server = FakeServer((_) => (200, {'data': {}}));
+    final up = TrackingUploader(db, api(server))..onAlertsSent = () => told++;
+    await up.sendAlerts(_me);
+    expect(told, 1);
+    await up.sendAlerts(_me); // nothing left
+    expect(told, 1);
+
+    await alert('a2');
+    final offline = FakeServer((_) => (503, _err('SERVICE_UNAVAILABLE')));
+    final down = TrackingUploader(db, api(offline))
+      ..onAlertsSent = () => told++;
+    await down.sendAlerts(_me);
+    expect(told, 1);
+  });
+
   test(
     'alerts: raised, then the answer; done ones removed; only mine',
     () async {

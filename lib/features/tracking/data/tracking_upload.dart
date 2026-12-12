@@ -24,6 +24,10 @@ class TrackingUploader {
   /// One sender per uploader at a time.
   bool _busy = false;
 
+  /// Called after an alert or an answer reached the server (the app's
+  /// open-alert counts are stale then).
+  void Function()? onAlertsSent;
+
   /// Pings, then alerts and answers. Network trouble leaves the rest for
   /// next time; never throws for that.
   Future<void> sendAll({required String userId}) async {
@@ -83,37 +87,44 @@ class TrackingUploader {
     final rows = await (_db.select(
       _db.trackingAlerts,
     )..where((a) => a.userId.equals(userId))).get();
-    for (final a in rows) {
-      try {
-        if (!a.raisedSent) {
-          await _api.post<Object?>(
-            '/tracking/alerts',
-            body: {
-              'id': a.id,
-              'type': a.type,
-              'startedAt': a.startedAt.toUtc().toIso8601String(),
-              'lat': ?a.lat,
-              'lng': ?a.lng,
-            },
-          );
-          await _mark(a.id, raised: true);
+    var sent = false;
+    try {
+      for (final a in rows) {
+        try {
+          if (!a.raisedSent) {
+            await _api.post<Object?>(
+              '/tracking/alerts',
+              body: {
+                'id': a.id,
+                'type': a.type,
+                'startedAt': a.startedAt.toUtc().toIso8601String(),
+                'lat': ?a.lat,
+                'lng': ?a.lng,
+              },
+            );
+            await _mark(a.id, raised: true);
+            sent = true;
+          }
+          if (a.response != null && !a.responseSent) {
+            await _api.post<Object?>(
+              '/tracking/alerts/${a.id}/so-response',
+              body: {
+                'response': a.response,
+                'respondedAt': a.respondedAt!.toUtc().toIso8601String(),
+              },
+            );
+            await _mark(a.id, answered: true);
+            sent = true;
+          }
+        } on ApiException catch (e) {
+          if (e.isRetryable) return; // the rest wait too (finally reports)
+          // Refused for good (too old, someone else's id): drop it rather
+          // than retry forever.
+          await _mark(a.id, raised: true, answered: true);
         }
-        if (a.response != null && !a.responseSent) {
-          await _api.post<Object?>(
-            '/tracking/alerts/${a.id}/so-response',
-            body: {
-              'response': a.response,
-              'respondedAt': a.respondedAt!.toUtc().toIso8601String(),
-            },
-          );
-          await _mark(a.id, answered: true);
-        }
-      } on ApiException catch (e) {
-        if (e.isRetryable) return; // the rest wait too
-        // Refused for good (too old, someone else's id): drop it rather
-        // than retry forever.
-        await _mark(a.id, raised: true, answered: true);
       }
+    } finally {
+      if (sent) onAlertsSent?.call();
     }
     // Done with: both sides on the server.
     await (_db.delete(_db.trackingAlerts)..where(
