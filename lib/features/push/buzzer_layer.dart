@@ -8,7 +8,9 @@ import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
 import '../auth/session_controller.dart';
+import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
+import 'app_badge.dart';
 import 'push_controller.dart';
 import 'push_message.dart';
 
@@ -64,13 +66,21 @@ class _ResumeState extends ConsumerState<_Resume> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed && pushReady) {
+    if (s != AppLifecycleState.resumed) return;
+    if (pushReady) {
       Future.microtask(() => ref.read(pushProvider.notifier).syncBuzzer());
+    }
+    // Pushes that came while away change the count on the icon.
+    if (ref.read(sessionProvider) is SignedIn) {
+      ref.invalidate(unreadCountProvider);
     }
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    ref.watch(appBadgeSyncProvider);
+    return widget.child;
+  }
 }
 
 class BuzzerView extends ConsumerStatefulWidget {
