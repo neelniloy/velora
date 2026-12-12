@@ -51,7 +51,7 @@ class AttendanceRepository {
             kind: kind.outboxKind,
             payload: jsonEncode({
               'id': id,
-              'recordedAt': recordedAt.toUtc().toIso8601String(),
+              'recordedAt': fmt.apiInstant(recordedAt),
               'lat': fix.lat,
               'lng': fix.lng,
               'accuracyM': fix.accuracyM,

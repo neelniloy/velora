@@ -91,4 +91,13 @@ void main() {
       expect(f.apiMonth(late), '2027-01');
     });
   });
+
+  test('apiInstant: UTC with milliseconds, no microseconds', () {
+    final t = DateTime.utc(2026, 12, 12, 4, 3, 22, 134, 81);
+    expect(f.apiInstant(t), '2026-12-12T04:03:22.134Z');
+    expect(
+      f.apiInstant(DateTime.utc(2026, 1, 2, 3, 4, 5)),
+      '2026-01-02T03:04:05.000Z',
+    );
+  });
 }

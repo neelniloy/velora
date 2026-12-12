@@ -8,6 +8,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../format/format.dart' as fmt;
+
 import '../db/app_database.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
@@ -445,7 +447,11 @@ class SyncEngine {
     }
     return FormData.fromMap({
       for (final e in body.entries)
-        if (e.key != 'selfiePath') e.key: '${e.value}',
+        if (e.key == 'recordedAt')
+          // Marks saved before 12/12 carry microseconds.
+          e.key: fmt.apiInstant(DateTime.parse(e.value as String))
+        else if (e.key != 'selfiePath')
+          e.key: '${e.value}',
       'selfie': await MultipartFile.fromFile(
         path,
         filename: 'selfie.jpg',

@@ -232,3 +232,13 @@ String apiMonth(DateTime instant) {
   final t = toDhaka(instant);
   return '${t.year}-${_pad2(t.month)}';
 }
+
+/// An instant for the API: UTC ISO 8601 with milliseconds
+/// (`2026-12-12T04:03:22.134Z`), as JavaScript writes it. Dart's own
+/// `toIso8601String` adds microseconds, which a strict server may refuse.
+String apiInstant(DateTime instant) {
+  final u = instant.toUtc();
+  final ms = u.millisecond.toString().padLeft(3, '0');
+  return '${u.year.toString().padLeft(4, '0')}-${_pad2(u.month)}-${_pad2(u.day)}'
+      'T${_pad2(u.hour)}:${_pad2(u.minute)}:${_pad2(u.second)}.${ms}Z';
+}

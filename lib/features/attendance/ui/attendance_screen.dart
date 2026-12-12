@@ -311,9 +311,14 @@ class _Month extends ConsumerWidget {
   ) {
     final today = fmt.apiDate(DateTime.now());
     final byDate = {for (final d in days) d.date: d};
+    // A mark the server refused isn't waiting: it shows as not accepted.
     final waitingDates = {
       for (final p in pending)
-        if (p.date.startsWith(month)) p.date,
+        if (p.date.startsWith(month) && !p.failed) p.date,
+    };
+    final refusedDates = {
+      for (final p in pending)
+        if (p.date.startsWith(month) && p.failed) p.date,
     };
     final dates = datesOfMonth(month);
     final kinds = {
@@ -332,7 +337,10 @@ class _Month extends ConsumerWidget {
     final absent = kinds.values.where((k) => k == DayKind.absent).length;
     final listed = [
       for (final d in dates.reversed)
-        if (byDate[d] != null || waitingDates.contains(d)) d,
+        if (byDate[d] != null ||
+            waitingDates.contains(d) ||
+            refusedDates.contains(d))
+          d,
     ];
 
     return Column(
@@ -649,6 +657,7 @@ class _DayRow extends StatelessWidget {
     final outAt = day?.checkOut?.at ?? at(MarkKind.checkOut);
     final c = dayColours(kind);
     final waiting = pending.any((p) => !p.failed);
+    final refused = !waiting && day == null && pending.any((p) => p.failed);
 
     return SoftCard(
       onTap: day == null ? null : () => showDaySheet(context, day!),
@@ -665,14 +674,19 @@ class _DayRow extends StatelessWidget {
                 ),
               ),
               StatusPill(
-                label: waiting && kind != DayKind.waiting
+                label: refused
+                    ? 'Not accepted'
+                    : waiting && kind != DayKind.waiting
                     ? 'Waiting to sync'
                     : kind.label,
-                tone: switch (kind) {
-                  DayKind.present || DayKind.live => StatusTone.success,
-                  DayKind.incomplete || DayKind.waiting => StatusTone.warning,
-                  _ => StatusTone.neutral,
-                },
+                tone: refused
+                    ? StatusTone.danger
+                    : switch (kind) {
+                        DayKind.present || DayKind.live => StatusTone.success,
+                        DayKind.incomplete ||
+                        DayKind.waiting => StatusTone.warning,
+                        _ => StatusTone.neutral,
+                      },
               ),
             ],
           ),

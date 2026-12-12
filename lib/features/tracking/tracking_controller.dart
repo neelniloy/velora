@@ -211,7 +211,9 @@ class TrackingController extends Notifier<TrackingStatus> {
         return;
       }
       await _start(me);
-    } else if (!should && running && today.next == NextMark.done) {
+    } else if (!should && running && today.next != NextMark.checkOut) {
+      // Checked out, or no check-in at all: one the server refused (or
+      // one deleted) counted while it waited to send, and started this.
       await stop();
     } else {
       state = state.copyWith(running: running);
