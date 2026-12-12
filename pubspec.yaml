@@ -58,6 +58,7 @@ dependencies:
   workmanager: ^0.10.10
   battery_plus: ^7.0.0
   firebase_core: ^5.1.0
+  google_maps_flutter: ^2.18.1
 
 dev_dependencies:
   flutter_test:

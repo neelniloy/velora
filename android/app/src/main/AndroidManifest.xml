@@ -19,6 +19,11 @@
         android:label="Velora"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Google Maps key from android/local.properties (MAPS_API_KEY);
+             empty means the app shows OpenStreetMap. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
         <!-- Status-bar icon for the field-tracking service (white V). -->
         <meta-data
             android:name="com.velora.app.notification_icon"

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/format/format.dart' as fmt;
@@ -10,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/place_map.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
@@ -351,7 +350,6 @@ class _MapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final at = LatLng(lat, lng);
     return SoftCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -359,63 +357,11 @@ class _MapCard extends StatelessWidget {
         children: [
           SizedBox(
             height: 200,
-            child: Semantics(
-              label: 'Map of where the alert started',
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: at,
-                  initialZoom: 16,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                  ),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.velora.app',
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: at,
-                        width: 24,
-                        height: 24,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: open ? AppColors.danger : AppColors.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                            boxShadow: Shadows.card,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  // The credit OpenStreetMap requires. Our own, not
-                  // SimpleAttributionWidget: its one-line row overflowed at
-                  // large text sizes; this one wraps.
-                  Align(
-                    alignment: Alignment.bottomRight,
-                    child: Container(
-                      margin: const EdgeInsets.only(left: Space.x8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      color: Colors.white.withValues(alpha: 0.85),
-                      child: Text(
-                        '© OpenStreetMap contributors',
-                        textAlign: TextAlign.right,
-                        style: AppText.caption.copyWith(
-                          fontSize: 11,
-                          color: AppColors.fg,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            child: PlaceMap(
+              lat: lat,
+              lng: lng,
+              color: open ? AppColors.danger : AppColors.primary,
+              semanticLabel: 'Map of where the alert started',
             ),
           ),
           Padding(

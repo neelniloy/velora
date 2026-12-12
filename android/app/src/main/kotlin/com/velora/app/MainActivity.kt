@@ -3,6 +3,7 @@ package com.velora.app
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.telephony.TelephonyManager
@@ -31,6 +32,16 @@ class MainActivity : FlutterActivity() {
                     "carrier" -> {
                         val tm = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
                         result.success(tm?.networkOperatorName?.takeIf { it.isNotBlank() })
+                    }
+                    // Was the app built with a Google Maps key? (else OpenStreetMap)
+                    "hasMapsKey" -> {
+                        val key = try {
+                            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+                                .metaData?.getString("com.google.android.geo.API_KEY")
+                        } catch (e: Exception) {
+                            null
+                        }
+                        result.success(!key.isNullOrBlank())
                     }
                     // Android 14+: may the field alarm open full screen?
                     "canFullScreen" -> {
