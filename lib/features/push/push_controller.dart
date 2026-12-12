@@ -149,6 +149,8 @@ class PushController extends Notifier<PushMessage?> {
               'platform': Platform.isIOS ? 'ios' : 'android',
             },
           );
+      // Debug builds only: lets a developer send this phone a test push.
+      if (kDebugMode) debugPrint('Push: registered, token $token');
     } catch (e) {
       debugPrint('POST /devices: $e');
     }
