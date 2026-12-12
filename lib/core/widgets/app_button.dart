@@ -106,8 +106,8 @@ class AppButton extends StatelessWidget {
         opacity: onPressed == null ? 0.4 : 1,
         child: Material(
           color: bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.control),
+          // Pill, as the app's other buttons (soft style).
+          shape: StadiumBorder(
             side: border == null ? BorderSide.none : BorderSide(color: border),
           ),
           clipBehavior: Clip.antiAlias,

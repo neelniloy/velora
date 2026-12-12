@@ -1,75 +1,155 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/velora_wordmark.dart';
 
-/// Ivory page, wordmark on top, a white card holding the form (design guide
-/// §13.2). Shared by every sign-in step.
+/// The sign-in pages (design guide §13.2) in the app's soft style: warm
+/// ivory wash, wordmark on top, the form in a white soft card. Top left:
+/// the circle Back button ([onBack]) or a "Log Out" pill ([onLogOut]) for
+/// steps that can't be skipped.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
     required this.title,
     required this.child,
     this.intro,
-    this.leading,
+    this.onBack,
+    this.backTooltip = 'Back',
+    this.onLogOut,
   });
 
   final String title;
   final String? intro;
   final Widget child;
-  final Widget? leading;
+  final VoidCallback? onBack;
+  final String backTooltip;
+  final VoidCallback? onLogOut;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: leading == null
-          ? null
-          : AppBar(
-              leading: leading,
-              // Room for a text button ("Log Out") without wrapping.
-              leadingWidth: leading is TextButton ? 120 : null,
-              automaticallyImplyLeading: false,
-            ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Space.x4),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                children: [
-                  const SizedBox(height: Space.x6),
-                  const VeloraWordmark(height: 80),
-                  const SizedBox(height: Space.x8),
-                  Container(
-                    padding: const EdgeInsets.all(Space.x5),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(Radii.card),
-                      border: Border.all(color: AppColors.border),
+    final hasBar = onBack != null || onLogOut != null;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: WarmBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                if (hasBar)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.x4,
+                      Space.x2,
+                      Space.x4,
+                      0,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Row(
                       children: [
-                        Text(title, style: AppText.title),
-                        if (intro != null) ...[
-                          const SizedBox(height: Space.x1),
-                          Text(
-                            intro!,
-                            style: AppText.body.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                        if (onBack != null)
+                          CircleIconButton(
+                            icon: Platform.isIOS
+                                ? AppIcons.backIos
+                                : AppIcons.backAndroid,
+                            tooltip: backTooltip,
+                            onPressed: onBack,
                           ),
-                        ],
-                        const SizedBox(height: Space.x5),
-                        child,
+                        const Spacer(),
+                        if (onLogOut != null) _LogOutPill(onLogOut!),
                       ],
                     ),
                   ),
-                ],
-              ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.x4,
+                        Space.x2,
+                        Space.x4,
+                        Space.x6,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Column(
+                          children: [
+                            SizedBox(height: hasBar ? Space.x2 : Space.x8),
+                            const VeloraWordmark(height: 80),
+                            const SizedBox(height: Space.x8),
+                            SoftCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(title, style: AppText.title),
+                                  ),
+                                  if (intro != null) ...[
+                                    const SizedBox(height: Space.x1),
+                                    Text(
+                                      intro!,
+                                      style: AppText.body.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: Space.x5),
+                                  child,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Log Out" as a white pill: the way out of a step that can't be skipped.
+class _LogOutPill extends StatelessWidget {
+  const _LogOutPill(this.onPressed);
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: const StadiumBorder(side: BorderSide(color: AppColors.hairline)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Sizes.circleButton),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.x4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  AppIcons.logOut,
+                  size: Sizes.iconSm,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(width: Space.x2),
+                Text(
+                  'Log Out',
+                  style: AppText.label.copyWith(color: AppColors.danger),
+                ),
+              ],
             ),
           ),
         ),

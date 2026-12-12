@@ -145,13 +145,11 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
         intro: _recoveryCodes == null
             ? 'Two-factor login keeps your account safe even if someone learns your password.'
             : 'Each code works once if you lose your phone. They won\'t be shown again.',
-        leading: !widget.fromSettings
-            ? TextButton(
-                onPressed: () => ref.read(sessionProvider.notifier).logout(),
-                child: const Text('Log Out'),
-              )
-            : codes == null
-            ? const BackButton()
+        onLogOut: widget.fromSettings
+            ? null
+            : () => ref.read(sessionProvider.notifier).logout(),
+        onBack: widget.fromSettings && codes == null
+            ? () => Navigator.of(context).maybePop()
             : null,
         child: codes != null
             ? Column(

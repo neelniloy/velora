@@ -102,14 +102,12 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       intro: widget.forced
           ? 'Choose a new password before you continue.'
           : null,
-      leading: widget.forced
-          ? TextButton(
-              onPressed: () => ref.read(sessionProvider.notifier).logout(),
-              child: const Text('Log Out'),
-            )
-          // Opened from More: a way back besides the system gesture.
-          : Navigator.of(context).canPop()
-          ? const BackButton()
+      onLogOut: widget.forced
+          ? () => ref.read(sessionProvider.notifier).logout()
+          : null,
+      // Opened from More: a way back besides the system gesture.
+      onBack: !widget.forced && Navigator.of(context).canPop()
+          ? () => Navigator.of(context).maybePop()
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

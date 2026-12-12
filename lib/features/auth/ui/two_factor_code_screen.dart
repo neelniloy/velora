@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -77,11 +76,8 @@ class _TwoFactorCodeScreenState extends ConsumerState<TwoFactorCodeScreen> {
       intro: _useRecovery
           ? 'Enter one of the recovery codes you saved when you set up two-factor login.'
           : 'Enter the 6-digit code from your authenticator app.',
-      leading: IconButton(
-        tooltip: 'Back to sign in',
-        icon: const Icon(AppIcons.backAndroid),
-        onPressed: () => ref.read(sessionProvider.notifier).cancelTwoFactor(),
-      ),
+      backTooltip: 'Back to sign in',
+      onBack: () => ref.read(sessionProvider.notifier).cancelTwoFactor(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

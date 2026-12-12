@@ -338,14 +338,14 @@ void main() {
         _ => (404, null),
       },
     );
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Log Out'), findsNothing);
     expect(find.text('Skip for now'), findsNothing);
     expect(find.text('JBSWY3DPEHPK3PXP'), findsOneWidget);
 
     await typeCode(tester, '123456');
     expect(find.text('Save Your Recovery Codes'), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.byTooltip('Back'), findsNothing);
 
     await tester.scrollUntilVisible(find.text("I've saved these codes"), 200);
     await tester.tap(find.text("I've saved these codes"));
