@@ -25,17 +25,17 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Tests: 29 passing (122 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
-- [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile)
+- [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
 - [x] More → Two-factor: on/off, required or optional, recovery codes left (red at 3 or fewer); Turn On (the setup screen with Back, no Skip or Log Out), Make New Recovery Codes (code sheet, then the codes once: Back blocked until "I've saved these codes"), Turn Off only when not required; buttons off while offline. Recovery codes can now be shared as well as copied (tests incl. 1.4× on a 360 dp phone)
 - [x] Code input: the 6 boxes narrow to fit (overflowed 2 px in the sign-in card on a 360 dp phone)
-- [ ] Two-factor screens from More not tried on the phone; ask the server team to lift the SO accounts' `exempt` mark now that the app has the two-factor screens (docs/mobile/README.md)
+- [~] Two-factor screen from More seen on the phone (Arif: Off, optional, Turn On only). Turn On / new codes / Turn Off not tried: they change the account; ask the server team to lift the SO accounts' `exempt` mark now that the app has the two-factor screens (docs/mobile/README.md)
 - [x] A new sign-in starts on the Home tab (it kept the last user's tab)
 - [x] Phone number checked on the phone before sending: digits only, at most 11, `01[3-9]` + 8 digits; a pasted `+880…` becomes `01…` (same rule for Add outlet, `lib/core/format/phone.dart`, tests)
 
 ## 2. Design system (from the reference UI)
 - [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
 - [x] Shared pieces in `lib/core/widgets/soft.dart`: circle icon button, stat tile, pill chips with counts, search pill, status pill, gold tag, progress bar, section header
-- [x] Restyle the sign-in screens to match: warm ivory wash, wordmark, the form in a soft card, the circle Back button or a white "Log Out" pill in place of the app bar, pill buttons (`AppButton`, used only by these screens and Two-factor); sign in, two-factor code, forced password change, two-factor setup, recovery codes (tests at 1.0× and 1.4× on a 360 dp phone). Not seen on the phone yet (needs a sign-out, which clears the phone's data)
+- [x] Restyle the sign-in screens to match: warm ivory wash, wordmark, the form in a soft card, the circle Back button or a white "Log Out" pill in place of the app bar, pill buttons (`AppButton`, used only by these screens and Two-factor); sign in, two-factor code, forced password change, two-factor setup, recovery codes (tests at 1.0× and 1.4× on a 360 dp phone). Change Password from More seen on the phone in the new style (Back circle, wordmark, soft card, pill button); the other sign-in steps not seen on the phone yet (need a sign-out, which clears the phone's data)
 - [~] Largest text size on a small phone (font 2.0 → the app's 1.4 cap, 360 dp wide), screen by screen on the phone:
   - Shared: `isLargeText` (body text ≥ 1.25×), `AdaptiveRow` (side by side, or stacked full width), `StatTileRow` (stacks when a label won't fit, measured with the real font); tab bar sizes the selected tab to its label, keeps 48 dp tabs, label capped at 1.2× (tests with the real fonts)
   - [x] SO Home: buttons and Today cards stacked, month tiles stacked
@@ -47,7 +47,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Change Password (rule text ran 73 px off screen; back arrow added), sign-in with the phone error
   - [x] Manager (Rakibul): Management Home (Today tiles, month cards stacked; ranking and product rows: names were cut to "Oporajita Arg…"), Reports (metric switch broke words; rows), Field Activity list and alert detail (OpenStreetMap credit overflowed 143 px: own wrapping credit now)
   - [ ] Approvals and New announcement (Farhana); camera screen with tonight's check-out
-  - [x] Add outlet: Back (header and system) asks "Discard this outlet?" once anything is typed beyond the name brought from the search (4 tests)
+  - [x] Add outlet: Back (header and system) asks "Discard this outlet?" once anything is typed beyond the name brought from the search (4 tests). Checked on the phone (Arif, 12/12): empty form closes; after typing, system Back and the header arrow both ask; Keep editing keeps the text; Discard closes, nothing saved
 
 ## 3. SO screens
 - [x] SO Home: greeting, distributors, today, month totals, target progress, sync chip, offline copy (live data, checked on the phone)
