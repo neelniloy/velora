@@ -77,13 +77,13 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] **Check-ins refused since 12/12** (`400 VALIDATION_ERROR`, `date: date must be a valid ISO 8601 date string`): the server now wants a `date` field (not in our docs copy). The app sends `date` = the Dhaka day of `recordedAt` with every check-in and check-out (and `recordedAt` in milliseconds). Arif's check-in went through on the phone (Tracking on) (test)
 - [x] **Server stamps the send time, not `recordedAt`**: by design since 2026-12-11 (changelog): check-in and check-out are today only, at the server's time; `recordedAt` is ignored. Docs re-downloaded 12/12
 - [ ] **Attendance rework for the 2026-12-11 rules (launch blocker)**, spec in docs/api/attendance.md "App implementation":
-  - [ ] Online only: send check-in / check-out at the tap (no outbox), retry a lost response with the same `id`; stop sending `recordedAt`; handle `NOT_TODAY`, `ALREADY_*`, `SELFIE_REQUIRED`
-  - [ ] Missed check-out popup at app start (`GET /attendance/me/blocking`), not closable: time + reason (≥ 10) + suggestion chips, draft kept; also opened on `409 MISSED_CHECKOUT_PENDING`
-  - [ ] Start break / End break while checked in
-  - [ ] "Add a reason" on late or early check-out days (`PUT /attendance/me/days/:date/reason`)
+  - [x] Online only: send check-in / check-out at the tap (no outbox), retry a lost response with the same `id`; stop sending `recordedAt`; handle `NOT_TODAY`, `ALREADY_*`, `SELFIE_REQUIRED`
+  - [x] Missed check-out popup at app start (`GET /attendance/me/blocking`), not closable: time + reason (≥ 10) + suggestion chips, draft kept; also opened on `409 MISSED_CHECKOUT_PENDING`
+  - [x] Start break / End break while checked in (home banner)
+  - [x] "Add a reason" on late or early check-out days (home banner; not yet on past days in the month list) (`PUT /attendance/me/days/:date/reason`)
   - [ ] Show `flags` (late badge) and `workedMinutes`; day statuses `missed_checkout`, `not_checked_in`; use `statuses`/`totals` from `/attendance/me/month` and `/attendance/monthly` instead of judging days in the app
-  - [ ] Selfie optional for Admin and Super Admin; tracking only for SOs
-  - [ ] Check-out notes and optional `address`
+  - [x] Selfie optional for Admin and Super Admin ("without a photo" button); tracking still follows `me.tracking.enabled`
+  - [x] Check-out notes (`address` not sent: no reverse geocoding in the app)
   - [ ] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
   - [ ] Notification types `checkout_request_*` (open attendance history)
 - [ ] **Maps: Google Maps now (D-056)**, not OpenStreetMap; needs an app-restricted key from the project owner (send package name + debug/release SHA-1)

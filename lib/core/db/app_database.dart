@@ -220,6 +220,9 @@ class AppDatabase extends _$AppDatabase {
     syncMeta,
   ).insertOnConflictUpdate(SyncMetaCompanion.insert(key: key, value: value));
 
+  Future<void> deleteMeta(String key) =>
+      (delete(syncMeta)..where((m) => m.key.equals(key))).go();
+
   /// A different user signed in on this phone: drop the previous user's
   /// catalog, outlets and sync markers. Outbox rows and local invoices stay
   /// (they carry their owner's id and only that user's session sends them).

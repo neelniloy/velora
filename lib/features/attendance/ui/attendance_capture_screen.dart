@@ -4,8 +4,11 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../../core/format/format.dart' as fmt;
 import '../../../core/location/quick_fix.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -19,7 +22,7 @@ import '../../../core/widgets/clock_warning.dart';
 
 /// Check In / Check Out (design guide §13.9, BR-11.2): a selfie from the
 /// in-app front camera (no gallery) and an exact GPS fix taken at the same
-/// time. Saved on the phone first; pops with the time it was recorded.
+/// time. Sent at the tap (online only); pops with the server's time.
 class AttendanceCaptureScreen extends ConsumerStatefulWidget {
   const AttendanceCaptureScreen({super.key, required this.kind});
   final MarkKind kind;
@@ -35,7 +38,6 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   CameraController? _cam;
   _Cam _camState = _Cam.starting;
   XFile? _photo;
-  DateTime? _takenAt;
   bool _shooting = false;
 
   GpsFix? _fix;
@@ -43,6 +45,16 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   FixProblem? _problem;
   bool _locating = false;
   bool _saving = false;
+
+  /// One per tap: retries send the same id (D-008).
+  String _markId = const Uuid().v4();
+  final _notes = TextEditingController();
+
+  /// Admin and Super Admin may skip the selfie (BR-11.2).
+  bool get _photoOptional {
+    final s = ref.read(sessionProvider);
+    return s is SignedIn && s.me.role.level >= 90;
+  }
 
   @override
   void initState() {
@@ -56,6 +68,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cam?.dispose();
+    _notes.dispose();
     final p = _photo;
     if (p != null && !_saving) File(p.path).delete().ignore();
     super.dispose();
@@ -153,10 +166,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
     try {
       final photo = await c.takePicture();
       if (!mounted) return;
-      setState(() {
-        _photo = photo;
-        _takenAt = DateTime.now();
-      });
+      setState(() => _photo = photo);
       // The fix must be from the same moment: refresh one older than a
       // minute.
       if (_fixAt == null ||
@@ -173,35 +183,81 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   void _retake() {
     final p = _photo;
     if (p != null) File(p.path).delete().ignore();
-    setState(() {
-      _photo = null;
-      _takenAt = null;
-    });
+    setState(() => _photo = null);
   }
 
+  /// Sends the mark now (online only: the server stamps its own time).
+  /// [_markId] stays the same across retries, so a check-in whose answer was
+  /// lost isn't recorded twice.
   Future<void> _use() async {
-    final session = ref.read(sessionProvider);
-    final photo = _photo, fix = _fix, at = _takenAt;
-    if (session is! SignedIn || photo == null || fix == null || at == null) {
-      return;
-    }
+    final photo = _photo, fix = _fix;
+    if (fix == null || (photo == null && !_photoOptional)) return;
     setState(() => _saving = true);
+    final repo = ref.read(attendanceRepositoryProvider);
     try {
-      await ref
-          .read(attendanceRepositoryProvider)
-          .saveMark(
-            userId: session.me.id,
-            kind: widget.kind,
-            selfie: photo.path,
-            fix: fix,
-            recordedAt: at,
-          );
-      if (mounted) Navigator.of(context).pop(at);
+      AttendanceDay day;
+      try {
+        day = await _send(repo, fix, photo?.path);
+      } on ApiException catch (e) {
+        if (e.code != 'ATTENDANCE_ID_CONFLICT') rethrow;
+        _markId = const Uuid().v4();
+        day = await _send(repo, fix, photo?.path);
+      }
+      _refreshToday();
+      if (photo != null) File(photo.path).delete().ignore();
+      _photo = null;
+      final mark = widget.kind == MarkKind.checkIn ? day.checkIn : day.checkOut;
+      if (mounted) Navigator.of(context).pop(mark?.at ?? DateTime.now());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      switch (e.code) {
+        case 'MISSED_CHECKOUT_PENDING':
+          // The missed check-out popup takes over (BR-11.9).
+          ref.invalidate(blockingDayProvider);
+          Navigator.of(context).pop();
+        case 'ALREADY_CHECKED_IN' || 'ALREADY_CHECKED_OUT':
+          _refreshToday();
+          Navigator.of(context).pop();
+        default:
+          _toast(_problemText(e));
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _toast("Couldn't save it on this phone. Try again.");
+      _toast("Couldn't send it. Try again.");
     }
+  }
+
+  Future<AttendanceDay> _send(
+    AttendanceRepository repo,
+    GpsFix fix,
+    String? selfie,
+  ) => repo.sendMark(
+    id: _markId,
+    kind: widget.kind,
+    fix: fix,
+    selfie: selfie,
+    notes: _notes.text,
+  );
+
+  void _refreshToday() =>
+      ref.invalidate(attendanceMonthProvider(fmt.apiMonth(DateTime.now())));
+
+  String _problemText(ApiException e) {
+    final what = widget.kind == MarkKind.checkIn ? 'check-in' : 'check-out';
+    if (e.isRetryable) {
+      return "No connection. Your $what isn't recorded yet: try again when you're online.";
+    }
+    return switch (e.code) {
+      'NOT_TODAY' =>
+        "Your phone's date is wrong. Set it to automatic and try again.",
+      'NOT_CHECKED_IN' => "You haven't checked in today.",
+      'SELFIE_REQUIRED' => 'A selfie is needed. Take one and try again.',
+      'INVALID_SELFIE' => "The photo couldn't be read. Retake it.",
+      'PAYLOAD_TOO_LARGE' => 'The photo is too large. Retake it.',
+      _ => e.message ?? "Couldn't record your $what. Try again.",
+    };
   }
 
   void _toast(String text) {
@@ -264,6 +320,20 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
                     locating: _locating,
                     onRetry: _locate,
                   ),
+                  if (widget.kind == MarkKind.checkOut) ...[
+                    const SizedBox(height: Space.x4),
+                    TextField(
+                      controller: _notes,
+                      maxLength: 500,
+                      minLines: 1,
+                      maxLines: 3,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (optional)',
+                        counterText: '',
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -340,6 +410,27 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
   }
 
   Widget _shutter() {
+    if (!_photoOptional) return _shutterButton();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _shutterButton(),
+        const SizedBox(height: Space.x2),
+        TextButton(
+          onPressed: _fix != null && !_saving ? _use : null,
+          child: Text(
+            _saving
+                ? 'Sending…'
+                : _fix == null
+                ? 'Waiting for your location…'
+                : '${widget.kind.label} without a photo',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _shutterButton() {
     final ready = _camState == _Cam.ready && !_shooting;
     return Center(
       child: Semantics(
@@ -393,7 +484,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
           Padding(
             padding: const EdgeInsets.only(bottom: Space.x3),
             child: Text(
-              'Waiting for your location before saving.',
+              'Waiting for your location before sending.',
               style: AppText.caption,
             ),
           ),
@@ -420,7 +511,7 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
                   shape: const StadiumBorder(),
                   minimumSize: const Size(0, Sizes.buttonLg),
                 ),
-                child: Text(_saving ? 'Saving…' : title),
+                child: Text(_saving ? 'Sending…' : title),
               ),
             ),
           ],

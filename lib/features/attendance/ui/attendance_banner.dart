@@ -15,6 +15,7 @@ import '../../auth/session_controller.dart';
 import '../../tracking/tracking_controller.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
+import 'attendance_actions.dart';
 import 'attendance_capture_screen.dart';
 
 /// Today's attendance with the Check In / Check Out button (design guide
@@ -75,6 +76,38 @@ class _AttendanceBannerState extends ConsumerState<AttendanceBanner> {
   }
 }
 
+/// Minutes worked today: the server's for a finished day; while open,
+/// counted live from check-in minus finished and running breaks.
+Duration _worked(TodayAttendance t, DateTime now) {
+  final day = t.day;
+  if (t.outAt != null && day?.workedMinutes != null) {
+    return Duration(minutes: day!.workedMinutes!);
+  }
+  final end = t.outAt ?? now;
+  var d = end.difference(t.inAt!) - Duration(minutes: day?.breakMinutes ?? 0);
+  final running = day?.runningBreak;
+  if (running != null && t.outAt == null) {
+    d -= now.difference(running.startedAt);
+  }
+  return d.isNegative ? Duration.zero : d;
+}
+
+class _MarkButton extends ConsumerWidget {
+  const _MarkButton({required this.kind});
+  final MarkKind kind;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => FilledButton.icon(
+    onPressed: () => startMark(context, ref, kind),
+    style: FilledButton.styleFrom(
+      shape: const StadiumBorder(),
+      minimumSize: const Size(0, Sizes.buttonLg),
+    ),
+    icon: const Icon(AppIcons.selfie, size: Sizes.icon),
+    label: Text(kind.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
+}
+
 /// Opens the camera for [kind] and shows the result. Check-out asks first:
 /// there's one per day.
 Future<void> startMark(
@@ -88,7 +121,7 @@ Future<void> startMark(
       builder: (c) => AlertDialog(
         title: const Text('Check out for today?'),
         content: const Text(
-          "You can check out only once a day, so do it when you've finished work.",
+          "You can check out only once a day, so do it when you've finished work. A running break ends with it.",
         ),
         actions: [
           TextButton(
@@ -149,14 +182,19 @@ class _Banner extends ConsumerWidget {
     final String? line;
     MarkKind? action;
 
+    final day = t?.day;
+    final onBreak = t?.onBreak ?? false;
     switch (t?.next) {
       case NextMark.checkOut:
         icon = AppIcons.attendance;
-        fg = AppColors.success;
-        bg = AppColors.successTint;
-        title = 'Checked in at ${fmt.time(t!.inAt)}';
+        fg = onBreak ? AppColors.warning : AppColors.success;
+        bg = onBreak ? AppColors.warningTint : AppColors.successTint;
+        title = onBreak
+            ? 'On a break since ${fmt.time(day!.runningBreak!.startedAt)}'
+            : 'Checked in at ${fmt.time(t!.inAt)}';
         line = [
-          fmt.duration(now.difference(t.inAt!)),
+          if (onBreak) 'In at ${fmt.time(t!.inAt)}',
+          '${fmt.duration(_worked(t!, now))} worked',
           if (t.inPending) 'waiting to sync',
         ].join(' · ');
         action = MarkKind.checkOut;
@@ -167,7 +205,7 @@ class _Banner extends ConsumerWidget {
         title = 'Checked out at ${fmt.time(t!.outAt)}';
         line = [
           '${fmt.time(t.inAt)} – ${fmt.time(t.outAt)}',
-          fmt.duration(t.outAt!.difference(t.inAt!)),
+          '${fmt.duration(_worked(t, now))} worked',
           if (t.inPending || t.outPending) 'waiting to sync',
         ].join(' · ');
         action = null;
@@ -183,7 +221,7 @@ class _Banner extends ConsumerWidget {
         fg = AppColors.mutedFg;
         bg = AppColors.panel;
         title = "Couldn't load today's attendance";
-        line = 'You can still check in; it syncs later.';
+        line = 'Checking in needs a connection.';
         action = MarkKind.checkIn;
     }
 
@@ -234,16 +272,52 @@ class _Banner extends ConsumerWidget {
               ),
             ),
           ],
-          if (action != null) ...[
+          if (day != null && (day.flags.late || day.flags.earlyCheckOut)) ...[
+            const SizedBox(height: Space.x3),
+            Wrap(
+              spacing: Space.x2,
+              runSpacing: Space.x2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (day.flags.late)
+                  const StatusPill(label: 'Late', tone: StatusTone.warning),
+                if (day.flags.earlyCheckOut)
+                  const StatusPill(
+                    label: 'Left early',
+                    tone: StatusTone.warning,
+                  ),
+                for (final (kind, text) in reasonsFor(day))
+                  if (text == null)
+                    TextButton(
+                      onPressed: () => showReasonSheet(
+                        context,
+                        ref,
+                        date: day.date,
+                        kind: kind,
+                      ),
+                      child: Text(
+                        kind == ReasonKind.late
+                            ? 'Add a reason for being late'
+                            : 'Add a reason for leaving early',
+                      ),
+                    ),
+              ],
+            ),
+          ],
+          if (action == MarkKind.checkIn) ...[
             const SizedBox(height: Space.x4),
-            FilledButton.icon(
-              onPressed: () => startMark(context, ref, action!),
-              style: FilledButton.styleFrom(
-                shape: const StadiumBorder(),
-                minimumSize: const Size.fromHeight(Sizes.buttonLg),
-              ),
-              icon: const Icon(AppIcons.selfie, size: Sizes.icon),
-              label: Text(action.label),
+            _MarkButton(kind: MarkKind.checkIn),
+          ] else if (action == MarkKind.checkOut) ...[
+            const SizedBox(height: Space.x4),
+            Row(
+              children: [
+                Expanded(child: BreakButton(onBreak: onBreak)),
+                const SizedBox(width: Space.x3),
+                const Expanded(
+                  flex: 2,
+                  child: _MarkButton(kind: MarkKind.checkOut),
+                ),
+              ],
             ),
           ],
         ],

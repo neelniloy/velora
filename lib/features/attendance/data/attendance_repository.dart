@@ -1,11 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
@@ -13,60 +10,118 @@ import '../../../core/location/quick_fix.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
-import '../../../core/sync/sync_engine.dart';
 import 'attendance_models.dart';
 
-/// Check-in and check-out (docs/api/attendance.md): saved on the phone with
-/// the selfie first, then sent by the sync engine. Plus the history.
+/// Check-in, check-out, breaks and missed check-outs
+/// (docs/api/attendance.md), sent at the tap. Plus the history.
 class AttendanceRepository {
-  AttendanceRepository(this._db, this._api, this._engine);
+  AttendanceRepository(this._db, this._api);
 
   final AppDatabase _db;
   final ApiClient _api;
-  final SyncEngine _engine;
 
-  /// Queues a mark. [selfie] is the camera's file; it's moved into the
-  /// app's own folder until it has been sent.
-  Future<String> saveMark({
-    required String userId,
+  /// Sends a check-in or check-out now (docs/api/attendance.md: online
+  /// only, the server stamps its own time). [id] is made once per tap: a
+  /// retry after a lost answer sends the same one and gets the stored day.
+  /// [selfie] may be null only for Admin and Super Admin.
+  Future<AttendanceDay> sendMark({
+    required String id,
     required MarkKind kind,
-    required String selfie,
     required GpsFix fix,
-    required DateTime recordedAt,
+    String? selfie,
+    String? notes,
   }) async {
-    final id = const Uuid().v4();
-    final dir = Directory(
-      '${(await getApplicationSupportDirectory()).path}/selfies',
+    fmt.initFormats();
+    final form = FormData.fromMap({
+      'id': id,
+      'date': fmt.apiDate(DateTime.now()),
+      'lat': '${fix.lat}',
+      'lng': '${fix.lng}',
+      'accuracyM': '${fix.accuracyM}',
+      'isMocked': '${fix.isMocked}',
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (selfie != null)
+        'selfie': await MultipartFile.fromFile(
+          selfie,
+          filename: 'selfie.jpg',
+          contentType: DioMediaType('image', 'jpeg'),
+        ),
+    });
+    final res = await _api.post<Map<String, dynamic>>(
+      kind == MarkKind.checkIn
+          ? '/attendance/check-in'
+          : '/attendance/check-out',
+      body: form,
     );
-    await dir.create(recursive: true);
-    final path = '${dir.path}/$id.jpg';
-    await File(selfie).copy(path);
-    unawaited(File(selfie).delete().catchError((_) => File(selfie)));
-
-    await _db
-        .into(_db.outbox)
-        .insert(
-          OutboxCompanion.insert(
-            id: id,
-            kind: kind.outboxKind,
-            payload: jsonEncode({
-              'id': id,
-              'recordedAt': fmt.apiInstant(recordedAt),
-              'lat': fix.lat,
-              'lng': fix.lng,
-              'accuracyM': fix.accuracyM,
-              'isMocked': fix.isMocked,
-              'selfiePath': path,
-            }),
-            createdAt: DateTime.now(),
-            userId: Value(userId),
-          ),
-        );
-    // Tracking starts and stops from the screen (it may need to ask for
-    // permissions): see startMark.
-    unawaited(_engine.kick());
-    return id;
+    return AttendanceDay.fromJson(res.data);
   }
+
+  /// Start or end a break today. Returns the day.
+  Future<AttendanceDay> breakNow({required bool start}) async {
+    fmt.initFormats();
+    final res = await _api.post<Map<String, dynamic>>(
+      '/attendance/breaks/${start ? 'start' : 'end'}',
+      body: {'date': fmt.apiDate(DateTime.now())},
+    );
+    return AttendanceDay.fromJson(res.data);
+  }
+
+  /// Explains a late (`late`) or early check-out (`early_check_out`) day.
+  Future<AttendanceDay> reason(String date, String kind, String reason) async {
+    final res = await _api.put<Map<String, dynamic>>(
+      '/attendance/me/days/$date/reason',
+      body: {'kind': kind, 'reason': reason.trim()},
+    );
+    return AttendanceDay.fromJson(res.data);
+  }
+
+  /// The missed check-out that blocks check-in (BR-11.9), or null.
+  Future<AttendanceDay?> blocking() async {
+    final res = await _api.get<Map<String, dynamic>>('/attendance/me/blocking');
+    final day = res.data['day'];
+    return day is Map ? AttendanceDay.fromJson(day.cast()) : null;
+  }
+
+  /// At most 3 one-tap reasons for the missed check-out form.
+  Future<List<String>> checkoutSuggestions() async {
+    final res = await _api.get<Map<String, dynamic>>(
+      '/attendance/checkout-requests/suggestions',
+    );
+    return [for (final r in (res.data['reasons'] as List? ?? const [])) '$r'];
+  }
+
+  /// Fixes a missed check-out (applied at once, reviewed later).
+  /// [checkOutTime] is `HH:mm` on the missed day.
+  Future<void> requestCheckout({
+    required String attendanceId,
+    required String checkOutTime,
+    required String reason,
+  }) async {
+    await _api.post<Map<String, dynamic>>(
+      '/attendance/checkout-requests',
+      body: {
+        'attendanceId': attendanceId,
+        'checkOutTime': checkOutTime,
+        'reason': reason.trim(),
+      },
+    );
+  }
+
+  /// The typed missed check-out form, kept until it has been sent.
+  Future<Map<String, dynamic>?> checkoutDraft(String attendanceId) async {
+    final s = await _db.readMeta('attendance.checkoutDraft.$attendanceId');
+    return s == null ? null : jsonDecode(s) as Map<String, dynamic>;
+  }
+
+  Future<void> saveCheckoutDraft(
+    String attendanceId,
+    Map<String, dynamic>? draft,
+  ) => draft == null
+      ? _db.deleteMeta('attendance.checkoutDraft.$attendanceId')
+      : _db.writeMeta(
+          'attendance.checkoutDraft.$attendanceId',
+          jsonEncode(draft),
+        );
 
   /// The user's days in [month] (`YYYY-MM`). Offline, the last copy saved.
   Future<({List<AttendanceDay> days, DateTime? savedAt})> month(
@@ -130,9 +185,22 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>(
   (ref) => AttendanceRepository(
     ref.watch(databaseProvider),
     ref.watch(apiClientProvider),
-    ref.watch(syncEngineProvider),
   ),
 );
+
+/// The missed check-out that blocks check-in, checked at app start and
+/// after a `409 MISSED_CHECKOUT_PENDING`. Null when nothing blocks or the
+/// check couldn't be made (offline: check-in needs the server anyway).
+final blockingDayProvider = FutureProvider.autoDispose<AttendanceDay?>((
+  ref,
+) async {
+  try {
+    return await ref.watch(attendanceRepositoryProvider).blocking();
+  } on ApiException catch (e) {
+    if (e.isRetryable || e.statusCode == 403) return null;
+    rethrow;
+  }
+});
 
 /// Check-ins and check-outs waiting on this phone, oldest first.
 final pendingMarksProvider = StreamProvider.autoDispose<List<PendingMark>>((

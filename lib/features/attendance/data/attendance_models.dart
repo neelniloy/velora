@@ -12,6 +12,8 @@ class AttendanceMark {
     required this.accuracyM,
     required this.isMocked,
     required this.hasSelfie,
+    this.address,
+    this.source,
   });
 
   final DateTime at;
@@ -20,6 +22,11 @@ class AttendanceMark {
   final double? accuracyM;
   final bool isMocked;
   final bool hasSelfie;
+  final String? address;
+
+  /// `app`, `web`, or null when an admin set the time or it came from a
+  /// missed check-out fix.
+  final String? source;
 
   static AttendanceMark? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -32,6 +39,55 @@ class AttendanceMark {
       accuracyM: (j['accuracyM'] as num?)?.toDouble(),
       isMocked: j['isMocked'] as bool? ?? false,
       hasSelfie: j['hasSelfie'] as bool? ?? false,
+      address: j['address'] as String?,
+      source: j['source'] as String?,
+    );
+  }
+}
+
+/// The day's flags (BR-11.8). Never set on weekends and holidays.
+class DayFlags {
+  const DayFlags({
+    this.late = false,
+    this.earlyCheckIn = false,
+    this.earlyCheckOut = false,
+    this.lateCheckOut = false,
+    this.overtime = false,
+  });
+
+  final bool late;
+  final bool earlyCheckIn;
+  final bool earlyCheckOut;
+  final bool lateCheckOut;
+  final bool overtime;
+
+  factory DayFlags.fromJson(Object? j) {
+    if (j is! Map) return const DayFlags();
+    bool f(String k) => j[k] == true;
+    return DayFlags(
+      late: f('late'),
+      earlyCheckIn: f('earlyCheckIn'),
+      earlyCheckOut: f('earlyCheckOut'),
+      lateCheckOut: f('lateCheckOut'),
+      overtime: f('overtime'),
+    );
+  }
+}
+
+class AttendanceBreak {
+  const AttendanceBreak({required this.startedAt, this.endedAt, this.minutes});
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final int? minutes;
+
+  static AttendanceBreak? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final start = DateTime.tryParse(j['startedAt'] as String? ?? '');
+    if (start == null) return null;
+    return AttendanceBreak(
+      startedAt: start,
+      endedAt: DateTime.tryParse(j['endedAt'] as String? ?? ''),
+      minutes: (j['minutes'] as num?)?.toInt(),
     );
   }
 }
@@ -43,6 +99,14 @@ class AttendanceDay {
     required this.date,
     required this.checkIn,
     required this.checkOut,
+    this.status,
+    this.flags = const DayFlags(),
+    this.workedMinutes,
+    this.breakMinutes = 0,
+    this.breaks = const [],
+    this.lateReason,
+    this.earlyCheckOutReason,
+    this.notes,
   });
 
   final String id;
@@ -50,11 +114,41 @@ class AttendanceDay {
   final AttendanceMark? checkIn;
   final AttendanceMark? checkOut;
 
+  /// `not_checked_in`, `checked_in`, `checked_out` or `missed_checkout`.
+  final String? status;
+  final DayFlags flags;
+
+  /// Finished days: (out − in) − breaks. Today while open: live minutes so
+  /// far. A missed check-out counts 0 until fixed.
+  final int? workedMinutes;
+  final int breakMinutes;
+  final List<AttendanceBreak> breaks;
+  final String? lateReason;
+  final String? earlyCheckOutReason;
+  final String? notes;
+
+  bool get missedCheckOut => status == 'missed_checkout';
+
+  /// A break started and not ended.
+  AttendanceBreak? get runningBreak =>
+      breaks.where((b) => b.endedAt == null).firstOrNull;
+
   factory AttendanceDay.fromJson(Map<String, dynamic> j) => AttendanceDay(
     id: j['id'] as String,
     date: j['date'] as String,
     checkIn: AttendanceMark.fromJson(j['checkIn']),
     checkOut: AttendanceMark.fromJson(j['checkOut']),
+    status: j['status'] as String?,
+    flags: DayFlags.fromJson(j['flags']),
+    workedMinutes: (j['workedMinutes'] as num?)?.toInt(),
+    breakMinutes: (j['breakMinutes'] as num?)?.toInt() ?? 0,
+    breaks: [
+      for (final b in (j['breaks'] as List? ?? const []))
+        ?AttendanceBreak.fromJson(b),
+    ],
+    lateReason: j['lateReason'] as String?,
+    earlyCheckOutReason: j['earlyCheckOutReason'] as String?,
+    notes: j['notes'] as String?,
   );
 }
 
@@ -157,7 +251,14 @@ class TodayAttendance {
     required this.inPending,
     required this.outPending,
     required this.failed,
+    this.day,
   });
+
+  /// The server's record of today, when there is one.
+  final AttendanceDay? day;
+
+  /// On a break now.
+  bool get onBreak => outAt == null && day?.runningBreak != null;
 
   final DateTime? inAt;
   final DateTime? outAt;
@@ -190,6 +291,7 @@ TodayAttendance todayAttendance({
     inPending: day?.checkIn == null && pin != null,
     outPending: day?.checkOut == null && pout != null,
     failed: pending.where((p) => p.failed && p.date == today).firstOrNull,
+    day: day,
   );
 }
 
