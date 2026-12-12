@@ -139,6 +139,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## 6. Notifications
 - [x] FCM token registration, `DELETE /devices` on logout (12/12: Rakibul's phone registered with the server; a test push from the Firebase console showed up on the phone)
+- [ ] Server side of push: unconfirmed that the API sends through FCM with credentials for `velora-elegance` (tokens only work with that project's service account). No server push seen on the phone yet; ask the server team, or watch for one on the next work day (field alert, missed check-out request)
 - [x] Notifications screen: inbox with All / Unread, unread dot and white rows, tap marks read and opens Targets (at the notification's month) / Approvals / alert detail by type and permission, otherwise the full text in a sheet; Mark all read; Load more; bell dot on both Homes from `unread-count`, re-read on resume and on return (checked on the phone with Arif's inbox)
 - [x] Announcements: list (received and sent, newest first), detail with line breaks kept (sender sees who it went to), opened from More and from `announcement` notifications; a removed one says so (checked on the phone with Arif's)
 - [x] New announcement (`announcements.send`): title and message with limits, Everyone or roles (with `users.view`) and/or zones, confirm before sending, `NO_RECIPIENTS` keeps the form (tests only: Arif can't send)
