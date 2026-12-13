@@ -41,6 +41,7 @@ abstract final class AppIcons {
   static const IconData backIos = _L.chevronLeft;
   static const IconData backAndroid = _L.arrowLeft;
   static const IconData chevronRight = _L.chevronRight;
+  static const IconData chevronDown = _L.chevronDown;
   static const IconData error = _L.circleAlert;
   static const IconData check = _L.check;
   static const IconData eye = _L.eye;

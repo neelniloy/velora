@@ -368,7 +368,7 @@ class _StatusChips extends ConsumerWidget {
       );
     } else if (phase == WorkPhase.before) {
       pill = StatusPill(
-        label: 'Tracking from ${session.me.tracking.workStart}',
+        label: 'Tracking from ${fmt.clock(session.me.tracking.workStart)}',
         tone: StatusTone.neutral,
         icon: AppIcons.field,
       );

@@ -177,6 +177,29 @@ String time(Object? value) {
   return '$h12:${_pad2(t.minute)} ${t.hour < 12 ? 'am' : 'pm'}';
 }
 
+/// A wall-clock time the server sends as `HH:mm` (Asia/Dhaka, no date):
+/// `9:00 am`, `6:30 pm`. Anything else as given.
+String clock(String? hhmm) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(hhmm ?? '');
+  if (m == null) return (hhmm == null || hhmm.isEmpty) ? dash : hhmm;
+  final h = int.parse(m[1]!);
+  if (h > 23) return hhmm!;
+  final h12 = h % 12 == 0 ? 12 : h % 12;
+  return '$h12:${m[2]} ${h < 12 ? 'am' : 'pm'}';
+}
+
+const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// ISO weekdays (1 = Monday … 7 = Sunday) as short names in the order
+/// given: `Sat, Sun, Mon`.
+String weekdays(List<int> days) {
+  final names = [
+    for (final d in days)
+      if (d >= 1 && d <= 7) _weekdayNames[d - 1],
+  ];
+  return names.isEmpty ? dash : names.join(', ');
+}
+
 /// `10/12/2026, 11:12 am`.
 String dateTime(Object? value) {
   if (_instant(value) == null) return dash;

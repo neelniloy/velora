@@ -185,7 +185,7 @@ void main() {
     expect(find.text('ABC Traders\nDhaka North'), findsOneWidget);
     expect(find.text('Mirpur'), findsOneWidget);
     expect(find.text('Sat, Sun, Mon, Tue, Wed, Thu'), findsOneWidget);
-    expect(find.text('09:00–18:00'), findsOneWidget);
+    expect(find.text('9:00 am – 6:00 pm'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Ends'), 200);
     expect(find.text('17/12/2026, 11:00 am'), findsOneWidget);
   });

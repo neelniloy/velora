@@ -28,6 +28,9 @@ import '../features/users/ui/users_screen.dart';
 import '../features/distributors/ui/distributor_detail_screen.dart';
 import '../features/distributors/ui/distributors_screen.dart';
 import '../features/products/ui/products_screen.dart';
+import '../features/roles/ui/roles_screen.dart';
+import '../features/settings/ui/settings_screen.dart';
+import '../features/zones/ui/zones_screen.dart';
 import '../features/reports/data/drill_down.dart' show Metric;
 import '../features/reports/ui/drill_down_screen.dart';
 import '../features/targets/ui/targets_screen.dart';
@@ -90,6 +93,11 @@ abstract final class Routes {
   static const distributors = '/distributors';
   static String distributor(String id) => '/distributors/$id';
   static const products = '/products';
+  static const roles = '/roles';
+  static String role(String id) => '/roles/$id';
+  static const zones = '/zones';
+  static String area(String id) => '/zones/areas/$id';
+  static const settings = '/settings';
 }
 
 /// The sign-in gate (README "App structure"): where the session says the
@@ -237,6 +245,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => DistributorDetailScreen(id: s.pathParameters['id']!),
       ),
       GoRoute(path: Routes.products, builder: (_, _) => const ProductsScreen()),
+      GoRoute(path: Routes.roles, builder: (_, _) => const RolesScreen()),
+      GoRoute(
+        path: '/roles/:id',
+        builder: (_, s) => RoleDetailScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(path: Routes.zones, builder: (_, _) => const ZonesScreen()),
+      GoRoute(
+        path: '/zones/areas/:id',
+        builder: (_, s) => AreaDetailScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),

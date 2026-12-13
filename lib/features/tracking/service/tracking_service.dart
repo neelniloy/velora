@@ -187,7 +187,7 @@ class TrackingTaskHandler extends TaskHandler {
         return _finish('Not a work day');
       case WorkPhase.before:
         await _stopFixes();
-        _setNotice('Starts at ${_config.workStart}');
+        _setNotice('Starts at ${fmt.clock(_config.workStart)}');
       case WorkPhase.during:
         await _readBattery();
         await _checkGps();

@@ -103,7 +103,8 @@ class ProfileScreen extends ConsumerWidget {
                           ('Days', workDaysLabel(me.tracking.workDays)),
                           (
                             'Hours',
-                            '${me.tracking.workStart}–${me.tracking.workEnd}',
+                            '${fmt.clock(me.tracking.workStart)} – '
+                                '${fmt.clock(me.tracking.workEnd)}',
                           ),
                         ],
                       ),
@@ -141,15 +142,8 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 /// ISO weekdays as short names in the given order: `Sat, Sun, Mon, …`.
-String workDaysLabel(List<int> days) => days.isEmpty
-    ? fmt.dash
-    : days
-          .where((d) => d >= 1 && d <= 7)
-          .map((d) => _dayNames[d - 1])
-          .join(', ');
+String workDaysLabel(List<int> days) => fmt.weekdays(days);
 
 class _Identity extends StatelessWidget {
   const _Identity(this.me);

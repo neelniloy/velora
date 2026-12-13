@@ -241,7 +241,9 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = config;
-    final hours = c == null ? null : 'Work hours ${c.workStart}–${c.workEnd}';
+    final hours = c == null
+        ? null
+        : 'Work hours ${fmt.clock(c.workStart)} – ${fmt.clock(c.workEnd)}';
     final (String title, String body, StatusTone tone) = switch (status) {
       TrackingStatus(running: false) => (
         'Not tracking',
@@ -255,7 +257,7 @@ class _StatusCard extends StatelessWidget {
       ),
       TrackingStatus(phase: WorkPhase.before) => (
         'Waiting for work hours',
-        'Tracking starts at ${c?.workStart ?? 'the start of work'}.',
+        'Tracking starts at ${c == null ? 'the start of work' : fmt.clock(c.workStart)}.',
         StatusTone.neutral,
       ),
       _ => (

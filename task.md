@@ -5,7 +5,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## Start here (next session, 13/12/2026)
 
-State at the end of 12/12: all 247 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has the debug build, signed in as **Rakibul**. **Shakil's 12/12 day is still open on purpose** (checked in 2:17 pm, no check-out). Work hours are 09:00–18:00, so do steps 1–4 in that window.
+State at the end of 12/12: all 247 tests pass (266 on 13/12), analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has the debug build, signed in as **Rakibul**. **Shakil's 12/12 day is still open on purpose** (checked in 2:17 pm, no check-out). Work hours are 09:00–18:00, so do steps 1–4 in that window.
 
 1. **Shakil: missed check-out popup.** Sign in as Shakil. The popup for 12/12 should appear and can't be closed; fill in a leave time and a reason (10+ characters) and send. Check that check-in then works. The server should push "Request submitted" to Admins: the first real server push, if push is set up on the server.
 2. **Shakil: check-in.** Check in with the fixed camera (it should start by itself after the prompts). If the full-screen alarm permission is off, the new "Let the field alarm wake your phone" prompt appears after check-in.
@@ -14,13 +14,14 @@ State at the end of 12/12: all 247 tests pass, analyzer clean, everything commit
 5. **Badge clearing:** with a test push in the shade, mark all of Rakibul's notifications read; the notification and the icon badge should both go.
 6. **Install the latest build** before testing: the phone lacks `0496b80` (MRP line only when it differs).
 
-Then, to build (mobile only): screens for **Roles, Zones & Areas and Settings** in More (Admins only; tapping does nothing now). Read-only first, like Users, Distributors and Products.
+Then: see **Roles, Zones & Areas and Settings** on the phone as Farhana (built 13/12, read-only; not on the phone yet). Install the build from 13/12 first.
 
 **Waiting on the backend team** (pass on; not app work):
 - Push: is the server sending through FCM with a service account from `velora-elegance`? No server push has reached the phone yet.
 - `GET /invoices` has no `search`.
 - ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch.
 - One pending user below Admin, to try Approve / Reject on the phone.
+- Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
 
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
@@ -172,7 +173,11 @@ Then, to build (mobile only): screens for **Roles, Zones & Areas and Settings** 
 - [x] Users list (More > Users, `GET /users` + `/users/stats`): search, status chips with counts (opens on Active), pages of 50, offline copy, Approvals link when people are waiting. Seen on the phone 12/12: Farhana 12 active of 305 (the rest are old inactive test accounts), search "shakil" finds him and opens his details; Rakibul sees only Arif, himself and Shakil
 - [x] Distributors (More, `distributors.manage` / `reports.view`): list with search, Active/Inactive/All chips and counts, pages of 50, offline copy; detail with contact and Call, this month's totals and the SOs serving it. Seen on the phone 12/12 as Rakibul: his 3 distributors; Lake View Traders shows December totals and Arif
 - [x] Products (More, `products.view`): price list from the offline catalog, category chips, search by name, brand or SKU; MRP shown only when it differs from the selling price. Seen on the phone as Rakibul: 16 products
-- [ ] More: Roles, Zones & Areas and Settings still have no screen (tapping does nothing)
+- [x] Roles (More, `roles.manage`), read-only: every role highest level first, System tag, level and user count, description; a role opens its permissions grouped as `/permissions` groups them, "INVOICES · 1 OF 2", held ticked, others greyed; codes the catalog doesn't know listed under Other; offline copy
+- [x] Zones & Areas (More, `zones.manage`), read-only: `/zones?includeInactive=true`, search zones and areas, Active / Inactive / All chips with counts, a zone opens to its areas (code, area and distributor counts; per area SOs posted and boundary drawn or not). An area opens its boundary on a map (Google Maps with the key, else OpenStreetMap) and, with `assignments.manage`, the SOs posted to it (`/areas/:id/sales-officers`); offline copy
+- [x] Settings (More, `tracking.settings` / `pricing.manage` / `settings.manage`), read-only: field tracking, pricing (TP/DP % below MRP, which price invoices use), attendance rules, this year's work calendar with holidays, payroll (day rate, salary split), security (Super Admin); each group only with its read permission, fails on its own with Try again; offline copy (19 tests for the three screens incl. 1.4× on a 360 dp phone)
+- [ ] Roles, Zones & Areas and Settings seen on the phone (Farhana)
+- [x] Work hours shown in 12-hour time everywhere (Profile, the SO Home tracking chip, Field tracking, the tracking notice showed `09:00`)
 - [ ] App icon badge count: built (21adbd4, 2614b49): the server's unread count, 0 at sign-out. This Samsung (One UI 7) takes the count (10 for Rakibul) but draws badges only from notifications in the shade; read ones are cleared at 0 unread. A test push with the app closed showed the badge on the icon (12/12). Still to see: clearing at 0 unread, and a number on an iPhone
 
 ## 7. Release

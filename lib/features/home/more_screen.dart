@@ -15,8 +15,7 @@ import '../users/data/approvals.dart';
 import 'home_shell.dart';
 
 /// The More tab: a grouped list of everything not on a tab (design guide
-/// §7). Each item appears only with its permission. Items without a screen
-/// yet are listed so the permission mapping can be checked.
+/// §7). Each item appears only with its permission.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
@@ -99,12 +98,23 @@ class MoreScreen extends ConsumerWidget {
         any: ['users.view'],
         onTap: () => context.push(Routes.users),
       ),
-      _Item('Roles', AppIcons.shield, any: ['roles.manage']),
-      _Item('Zones & Areas', AppIcons.zones, any: ['zones.manage']),
+      _Item(
+        'Roles',
+        AppIcons.shield,
+        any: ['roles.manage'],
+        onTap: () => context.push(Routes.roles),
+      ),
+      _Item(
+        'Zones & Areas',
+        AppIcons.zones,
+        any: ['zones.manage'],
+        onTap: () => context.push(Routes.zones),
+      ),
       _Item(
         'Settings',
         AppIcons.settings,
-        any: ['tracking.settings', 'pricing.manage'],
+        any: ['tracking.settings', 'pricing.manage', 'settings.manage'],
+        onTap: () => context.push(Routes.settings),
       ),
     ].where((i) => i.allowed(me)).toList();
 
