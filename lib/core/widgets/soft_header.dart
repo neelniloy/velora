@@ -45,7 +45,9 @@ class SoftHeader extends StatelessWidget {
               child: Text(
                 title,
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                // Two lines at the largest text ("New announcement" was
+                // cut to "New announcem…" on a 360 dp phone).
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.headline.copyWith(fontSize: 19),
               ),
