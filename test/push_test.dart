@@ -162,4 +162,11 @@ void main() {
       expect(find.text('Acknowledge'), findsOneWidget);
     });
   });
+
+  // MainActivity shows the app over the lock screen and turns the screen
+  // on only for payloads containing this exact text (13/12: a buzzer
+  // launch stayed behind the lock with the screen off).
+  test('a buzzer payload carries the text MainActivity looks for', () {
+    expect(_buzz().encode(), contains('"type":"field_alert_buzzer"'));
+  });
 }

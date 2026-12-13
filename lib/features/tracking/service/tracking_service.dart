@@ -369,7 +369,15 @@ class TrackingTaskHandler extends TaskHandler {
     _alertId = id;
     _alertRaisedAt = now;
     await _updateRing(now);
-    FlutterForegroundTask.wakeUpScreen();
+    // Not at once: Android launches the full-screen alarm only while the
+    // phone isn't in use, and a screen we just woke counts as in use
+    // (seen 12/12 and 13/12: edge lighting only, no alarm screen). The
+    // launch turns the screen on itself; this is the fallback for phones
+    // that don't allow full-screen alarms, so the notification is seen.
+    Future<void>.delayed(
+      const Duration(seconds: 3),
+      FlutterForegroundTask.wakeUpScreen,
+    );
     unawaited(_sendAlerts()); // escalation runs from receipt: send now
   }
 

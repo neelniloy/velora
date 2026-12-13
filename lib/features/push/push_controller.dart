@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -269,13 +270,24 @@ class PushController extends Notifier<PushMessage?> {
     if (m != null) {
       _ring(m);
     } else if (state != null) {
-      state = null;
+      await _quiet();
     }
   }
 
   Future<void> stop() async {
-    state = null;
+    await _quiet();
     await TrackingNotifications.cancelBuzzer();
+  }
+
+  /// No buzzer: the app goes back behind the lock screen (the buzzer's
+  /// full-screen launch put it over it, see MainActivity).
+  Future<void> _quiet() async {
+    state = null;
+    try {
+      await const MethodChannel(
+        'velora/device',
+      ).invokeMethod<void>('setShowOverLock', false);
+    } catch (_) {}
   }
 
   /// The answer: a manager acknowledges (stops the escalation); the SO

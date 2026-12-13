@@ -74,15 +74,22 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Only the field alarm may show the app over the lock screen. The alarm
-     * notification (flutter_local_notifications) opens the app with action
-     * SELECT_NOTIFICATION and its payload; anything else stays behind the lock.
+     * Only the field alarm and a pushed field buzzer may show the app over
+     * the lock screen (and turn the screen on). Their notifications
+     * (flutter_local_notifications) open the app with action
+     * SELECT_NOTIFICATION and the payload; anything else stays behind the lock.
      */
     private fun showOverLockIfAlarm(intent: Intent?) {
         if (intent?.action != "SELECT_NOTIFICATION") return
         val payload = intent.getStringExtra("payload") ?: return
-        if (payload.contains("\"kind\":\"alarm\"")) setShowOverLock(true)
+        if (isAlarmPayload(payload)) setShowOverLock(true)
     }
+
+    /** The stillness alarm (`kind: alarm`) or a buzzer push (13/12: a
+     *  buzzer launch stayed behind the lock with the screen off). */
+    private fun isAlarmPayload(payload: String): Boolean =
+        payload.contains("\"kind\":\"alarm\"") ||
+            payload.contains("\"type\":\"field_alert_buzzer\"")
 
     private fun setShowOverLock(show: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
