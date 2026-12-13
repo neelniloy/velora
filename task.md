@@ -12,9 +12,9 @@ State at the end of 12/12: all 247 tests pass (266 on 13/12), analyzer clean, ev
 3. **Shakil: alarm retest with the app swiped away.** Clear and keep logcat (`adb logcat -c`, then save it), swipe Velora away, screen off, phone still ~20 min. See whether the alarm takes over the locked screen and, if not, why (section 4).
 4. **Rakibul: buzzer and own check-in.** If Shakil doesn't answer the alarm, the alert escalates and Rakibul should get the buzzer push. Also tap Check In on Rakibul's Management Home (a manager's own check-in, not tried yet).
 5. **Badge clearing:** with a test push in the shade, mark all of Rakibul's notifications read; the notification and the icon badge should both go.
-6. **Install the latest build** before testing: the phone lacks `0496b80` (MRP line only when it differs).
+6. ~~Install the latest build~~ Done 13/12 8:38 am: debug build of `4d1d38f` (with Roles, Zones & Areas, Settings) installed over the old one.
 
-Then: see **Roles, Zones & Areas and Settings** on the phone as Farhana (built 13/12, read-only; not on the phone yet). Install the build from 13/12 first.
+Then: see **Roles, Zones & Areas and Settings** on the phone as Farhana (built 13/12, read-only; not on the phone yet).
 
 **Waiting on the backend team** (pass on; not app work):
 - Push: is the server sending through FCM with a service account from `velora-elegance`? No server push has reached the phone yet.
