@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/format/format.dart' as fmt;
+import '../../../core/location/location_notice.dart';
 import '../../../core/location/quick_fix.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
@@ -166,9 +167,22 @@ class _CaptureState extends ConsumerState<AttendanceCaptureScreen>
     } catch (_) {}
   }
 
+  /// Play's location notice before the system asks (tracked staff are told
+  /// about the background part too).
+  Future<bool> _notice() {
+    final s = ref.read(sessionProvider);
+    return showLocationNotice(
+      context,
+      tracked: s is SignedIn && s.me.tracking.enabled,
+    );
+  }
+
   Future<void> _locate() async {
     setState(() => _locating = true);
-    final r = await requestFix(timeLimit: const Duration(seconds: 20));
+    final r = await requestFix(
+      timeLimit: const Duration(seconds: 20),
+      beforeAsking: _notice,
+    );
     if (!mounted) return;
     setState(() {
       _locating = false;

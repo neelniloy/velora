@@ -62,16 +62,22 @@ Future<GpsFix?> silentFix({
   }
 }
 
-/// A fix the user asked for (Add Outlet): may show the system permission
-/// prompt, and reports why it failed so the screen can say so.
+/// A fix the user asked for (Add Outlet, check-in): may show the system
+/// permission prompt, and reports why it failed so the screen can say so.
+/// [beforeAsking] runs just before that prompt (Play's location notice);
+/// false means don't ask now.
 Future<FixResult> requestFix({
   Duration timeLimit = const Duration(seconds: 15),
+  Future<bool> Function()? beforeAsking,
 }) async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     return const FixResult.failed(FixProblem.serviceOff);
   }
   var perm = await Geolocator.checkPermission();
   if (perm == LocationPermission.denied) {
+    if (beforeAsking != null && !await beforeAsking()) {
+      return const FixResult.failed(FixProblem.denied);
+    }
     perm = await Geolocator.requestPermission();
   }
   if (perm == LocationPermission.deniedForever) {

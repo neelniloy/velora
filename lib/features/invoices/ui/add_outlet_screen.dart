@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../core/format/phone.dart';
+import '../../../core/location/location_notice.dart';
 import '../../../core/location/quick_fix.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -68,9 +69,19 @@ class _AddOutletState extends ConsumerState<AddOutletScreen>
     super.dispose();
   }
 
+  /// Play's location notice before the system asks (tracked staff are told
+  /// about the background part too).
+  Future<bool> _notice() {
+    final s = ref.read(sessionProvider);
+    return showLocationNotice(
+      context,
+      tracked: s is SignedIn && s.me.tracking.enabled,
+    );
+  }
+
   Future<void> _locate() async {
     setState(() => _gps = _Gps.working);
-    final r = await requestFix();
+    final r = await requestFix(beforeAsking: _notice);
     if (!mounted) return;
     setState(() {
       _fix = r.fix;

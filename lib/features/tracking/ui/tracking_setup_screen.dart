@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../core/format/format.dart' as fmt;
+import '../../../core/location/location_notice.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -73,10 +74,19 @@ class _TrackingSetupScreenState extends ConsumerState<TrackingSetupScreen>
     final p = await Geolocator.checkPermission();
     if (p == LocationPermission.deniedForever) {
       await Geolocator.openAppSettings();
-    } else {
+    } else if (await _notice()) {
       await Geolocator.requestPermission();
     }
     await _load();
+  }
+
+  /// Play's location notice before the system prompt or the settings page.
+  Future<bool> _notice() {
+    final s = ref.read(sessionProvider);
+    return showLocationNotice(
+      context,
+      tracked: s is SignedIn && s.me.tracking.enabled,
+    );
   }
 
   Future<void> _askNotifications() async {
@@ -178,7 +188,9 @@ class _TrackingSetupScreenState extends ConsumerState<TrackingSetupScreen>
                           ok: r.locationAlways,
                           action: 'Open settings',
                           onFix: () async {
-                            await Geolocator.openAppSettings();
+                            if (await _notice()) {
+                              await Geolocator.openAppSettings();
+                            }
                           },
                         ),
                         if (Platform.isAndroid) ...[
