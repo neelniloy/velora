@@ -15,6 +15,7 @@ import '../auth/session_controller.dart';
 import '../field/data/field_alerts.dart';
 import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_notifications.dart';
+import 'own_alert.dart';
 import 'push_message.dart';
 
 /// Firebase is set up (main); false in tests and when it failed, and then
@@ -41,6 +42,7 @@ Future<void> onBackgroundPush(RemoteMessage msg) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TrackingNotifications.init();
   final m = PushMessage.from(msg.data);
+  await OwnAlert.instance.onPush(m);
   switch (actionFor(m)) {
     case PushAction.buzzManager || PushAction.buzzSo:
       await TrackingNotifications.showBuzzer(
@@ -161,6 +163,7 @@ class PushController extends Notifier<PushMessage?> {
 
   /// Sign-out: this phone stops getting the user's pushes (auth.md).
   Future<void> unregister() async {
+    await OwnAlert.instance.clear();
     if (!pushReady) return;
     try {
       final token =
@@ -185,6 +188,7 @@ class PushController extends Notifier<PushMessage?> {
     final m = PushMessage.from(msg.data);
     if (!_dedupe.first(m)) return;
     ref.invalidate(unreadCountProvider);
+    unawaited(OwnAlert.instance.onPush(m));
     switch (actionFor(m)) {
       case PushAction.buzzManager || PushAction.buzzSo:
         _ring(m);
@@ -274,6 +278,17 @@ class PushController extends Notifier<PushMessage?> {
     }
   }
 
+  /// The SO's own open alert back on screen to answer (the Home card), when
+  /// the phone still has it. False when it has none.
+  Future<bool> reopenOwnAlert() async {
+    final session = ref.read(sessionProvider);
+    if (session is! SignedIn) return false;
+    final m = await OwnAlert.instance.read(session.me.id);
+    if (m == null) return false;
+    _ring(m);
+    return true;
+  }
+
   Future<void> stop() async {
     await _quiet();
     await TrackingNotifications.cancelBuzzer();
@@ -307,6 +322,7 @@ class PushController extends Notifier<PushMessage?> {
               'respondedAt': DateTime.now().toUtc().toIso8601String(),
             },
           );
+      await OwnAlert.instance.clear();
     } else {
       await ref.read(fieldRepositoryProvider).acknowledge(id, null);
     }

@@ -105,10 +105,11 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
   String? _problem;
 
   /// "Not moving for 25 min" keeps counting while the screen is up.
-  late final _clock = Stream<void>.periodic(const Duration(seconds: 30))
-      .listen((_) {
-        if (mounted) setState(() {});
-      });
+  late final _clock = Stream<void>.periodic(const Duration(seconds: 30)).listen(
+    (_) {
+      if (mounted) setState(() {});
+    },
+  );
 
   bool get _so => actionFor(widget.message) == PushAction.buzzSo;
 

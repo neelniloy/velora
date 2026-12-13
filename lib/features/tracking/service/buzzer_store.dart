@@ -13,8 +13,11 @@ abstract class BuzzerStore {
 
 /// One small file in the app's private support folder.
 class FileBuzzerStore implements BuzzerStore {
+  FileBuzzerStore({this.name = 'buzzer.json'});
+  final String name;
+
   Future<File> _file() async =>
-      File('${(await getApplicationSupportDirectory()).path}/buzzer.json');
+      File('${(await getApplicationSupportDirectory()).path}/$name');
 
   /// Never throws: the alarm rings even if this fails.
   @override
