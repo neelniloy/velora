@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/format/format.dart' as fmt;
+import '../../core/widgets/place_map.dart';
+import '../field/data/field_alerts.dart';
 import '../auth/session_controller.dart';
 import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
@@ -100,12 +104,35 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
   bool _busy = false;
   String? _problem;
 
+  /// "Not moving for 25 min" keeps counting while the screen is up.
+  late final _clock = Stream<void>.periodic(const Duration(seconds: 30))
+      .listen((_) {
+        if (mounted) setState(() {});
+      });
+
   bool get _so => actionFor(widget.message) == PushAction.buzzSo;
 
   @override
+  void initState() {
+    super.initState();
+    _clock; // start it
+  }
+
+  @override
   void dispose() {
+    _clock.cancel();
     _pulse.dispose();
     super.dispose();
+  }
+
+  Future<void> _call(String phone) async {
+    final ok = await launchUrl(
+      Uri(scheme: 'tel', path: phone),
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+    if (!ok && mounted) {
+      setState(() => _problem = "Couldn't open the phone app.");
+    }
   }
 
   Future<void> _answer(String response) async {
@@ -143,6 +170,22 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
     final title = m.title.isNotEmpty
         ? m.title
         : (_so ? 'You left your area' : 'Field alert');
+    // A manager sees how long, where, and can call the SO
+    // (field-tracking.md "Manager side"); the push carries none of it.
+    final session = ref.watch(sessionProvider);
+    final canView =
+        !_so &&
+        m.alertId != null &&
+        session is SignedIn &&
+        session.me.can('tracking.view');
+    final alert = canView
+        ? ref.watch(alertDetailProvider(m.alertId!)).value
+        : null;
+    final phone = alert?.so.phone;
+    final firstName = (alert?.so.name ?? m.data['soName'] ?? '')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .first;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
@@ -188,7 +231,35 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          if (m.body.isNotEmpty) ...[
+                          if (alert != null) ...[
+                            const SizedBox(height: Space.x3),
+                            Text(
+                              buzzerSince(alert, DateTime.now()),
+                              style: AppText.bodyStrong.copyWith(
+                                color: Colors.white,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            if (alert.located) ...[
+                              const SizedBox(height: Space.x4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  Radii.cardLg,
+                                ),
+                                child: SizedBox(
+                                  height: 160,
+                                  child: PlaceMap(
+                                    lat: alert.lat!,
+                                    lng: alert.lng!,
+                                    color: AppColors.danger,
+                                    zoom: 15,
+                                    semanticLabel:
+                                        'Map of where ${alert.so.name} is',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ] else if (m.body.isNotEmpty) ...[
                             const SizedBox(height: Space.x3),
                             Text(
                               m.body,
@@ -235,6 +306,8 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
                       ? null
                       : _so
                       ? () => _answer(AlarmAnswer.acknowledged)
+                      : phone != null && phone.isNotEmpty
+                      ? () => _call(phone)
                       : _openAlert,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
@@ -244,8 +317,26 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
                     shape: const StadiumBorder(),
                     textStyle: AppText.button,
                   ),
-                  child: Text(_so ? 'Acknowledge' : 'Open the alert'),
+                  child: Text(
+                    _so
+                        ? 'Acknowledge'
+                        : phone != null && phone.isNotEmpty
+                        ? (firstName.isEmpty ? 'Call SO' : 'Call $firstName')
+                        : 'Open the alert',
+                  ),
                 ),
+                if (!_so && phone != null && phone.isNotEmpty) ...[
+                  const SizedBox(height: Space.x1),
+                  TextButton(
+                    onPressed: _busy ? null : _openAlert,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(Sizes.touchTarget),
+                      textStyle: AppText.button,
+                    ),
+                    child: const Text('Open the alert'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -253,4 +344,16 @@ class _BuzzerViewState extends ConsumerState<BuzzerView>
       ),
     );
   }
+}
+
+/// "Not moving for 25 min", "Outside their area for 1h 5m", "No signal
+/// for 18 min": how long, from the alert's start.
+String buzzerSince(FieldAlert a, DateTime now) {
+  final d = fmt.duration(now.difference(a.startedAt));
+  return switch (a.type) {
+    AlertType.inactivity => 'Not moving for $d',
+    AlertType.zoneExit => 'Outside their area for $d',
+    AlertType.signalLost => 'No signal for $d',
+    null => 'Started ${fmt.time(a.startedAt)}',
+  };
 }
