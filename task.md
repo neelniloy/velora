@@ -160,7 +160,7 @@ Then: see **Roles, Zones & Areas and Settings** on the phone as Farhana (built 1
 - [x] Field Activity: Acknowledge on the phone: Rakibul 12/12, 6:14 pm, Shakil's zone-exit alert (open 3h 56m, level 3) with a note; the screen shows Resolved, the timeline ends "Resolved by Rakibul Islam" with the note, and the server has it resolved
 - [ ] Field Activity live updates (Socket.IO `tracking:live`) not used: the list re-reads instead
 - [x] Manager buzzer seen on the phone (Rakibul 13/12 9:48, a real escalation): alarm screen with Acknowledge / Open the alert; Acknowledge resolved it on the server. With the screen off the launch stayed behind the lock (fixed in f098f6d, not yet seen)
-- [ ] Manager buzzer screen lacks what field-tracking.md asks for: **Call SO** button, minutes inactive and a map pin (it shows the push's title and "Tap to respond.")
+- [x] Manager buzzer screen now has what field-tracking.md asks for: "Not moving for 25m" (or outside their area / no signal), a map pin when the alert has a location, and **Call {SO}** next to Acknowledge and Open the alert. Shown to managers with `tracking.view`; it loads the alert, since the push carries none of this (tests). Not yet seen on the phone
 - [ ] Admin screens (by permission)
 
 ## 6. Notifications
