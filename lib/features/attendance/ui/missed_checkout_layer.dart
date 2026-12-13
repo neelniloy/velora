@@ -272,7 +272,7 @@ class _MissedState extends ConsumerState<MissedCheckoutView> {
                       label: Text(
                         _time == null
                             ? 'Choose the time'
-                            : _time!.format(context),
+                            : fmt.clock(_hhmm(_time!)),
                       ),
                     ),
                     if (_timeError != null)

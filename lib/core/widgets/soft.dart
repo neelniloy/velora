@@ -351,6 +351,8 @@ class FactRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(width: labelWidth, child: k),
+        // A label that fills its column must not touch the value.
+        const SizedBox(width: Space.x2),
         Expanded(child: v),
       ],
     );

@@ -291,7 +291,7 @@ void main() {
           find.text('You forgot to check out on 10/12/2026'),
           findsOneWidget,
         );
-        expect(find.text('6:40 PM'), findsOneWidget);
+        expect(find.text('6:40 pm'), findsOneWidget);
         // Back doesn't close it.
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();

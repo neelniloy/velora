@@ -100,7 +100,7 @@ class MoreScreen extends ConsumerWidget {
       ),
       _Item(
         'Roles',
-        AppIcons.shield,
+        AppIcons.roles,
         any: ['roles.manage'],
         onTap: () => context.push(Routes.roles),
       ),

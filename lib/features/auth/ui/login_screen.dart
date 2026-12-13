@@ -40,6 +40,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  /// A field's error goes once the person types in it.
+  void _clearFieldError(String field) {
+    if (!_fieldErrors.containsKey(field)) return;
+    setState(() => _fieldErrors = {..._fieldErrors}..remove(field));
+  }
+
   Future<void> _submit() async {
     final phone = _phone.text.trim();
     final password = _password.text;
@@ -88,6 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.telephoneNumber],
               inputFormatters: const [BdMobileFormatter()],
               errorText: _fieldErrors['phone'],
+              onChanged: (_) => _clearFieldError('phone'),
             ),
             const SizedBox(height: Space.x4),
             AppTextField(
@@ -98,6 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.password],
               onSubmitted: (_) => _submit(),
               errorText: _fieldErrors['password'],
+              onChanged: (_) => _clearFieldError('password'),
             ),
             const SizedBox(height: Space.x5),
             if (_error != null) ...[

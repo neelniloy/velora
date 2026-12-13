@@ -49,6 +49,7 @@ abstract final class AppIcons {
   static const IconData logOut = _L.logOut;
   static const IconData user = _L.user;
   static const IconData shield = _L.shieldCheck;
+  static const IconData roles = _L.userCog;
   static const IconData key = _L.keyRound;
   static const IconData minus = _L.minus;
   static const IconData search = _L.search;
