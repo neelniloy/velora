@@ -3,18 +3,20 @@
 Launch target: **25/12/2026**. `[x]` done · `[~]` in progress · `[ ]` to do.
 Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endpoints.
 
-## Start here (next session, 13/12/2026)
+## Start here (next session)
 
-State at the end of 12/12: all 247 tests pass (266 on 13/12), analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has the debug build, signed in as **Rakibul**. **Shakil's 12/12 day is still open on purpose** (checked in 2:17 pm, no check-out). Work hours are 09:00–18:00, so do steps 1–4 in that window.
+State at 10:20 am 13/12: all 273 tests pass, analyzer clean, everything committed (not pushed; last code commit `b087b81`). The phone (Galaxy A14) has the **debug** build of `b087b81` (installed 10:17 am), signed in as **Shakil**, Tracking on. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00.
 
-1. ✅ (13/12 9:04 am: popup for 12/12 appeared, came back after a restart, sent with 6:00 pm and a reason; Home then offered Check In. The Admins' push not checked: no Admin signed in) **Shakil: missed check-out popup.** Sign in as Shakil. The popup for 12/12 should appear and can't be closed; fill in a leave time and a reason (10+ characters) and send. Check that check-in then works. The server should push "Request submitted" to Admins: the first real server push, if push is set up on the server.
-2. ✅ (9:05 am, camera started by itself, ± 18 m, Tracking on; no full-screen prompt: permission already granted) **Shakil: check-in.** Check in with the fixed camera (it should start by itself after the prompts). If the full-screen alarm permission is off, the new "Let the field alarm wake your phone" prompt appears after check-in.
-3. [~] (see section 4: a real zone-exit buzzer took over the locked screen with the app swiped away, but showed Home, not the alarm: fixed in ba3d4e8, not yet seen working) **Shakil: alarm retest with the app swiped away.** Clear and keep logcat (`adb logcat -c`, then save it), swipe Velora away, screen off, phone still ~20 min. See whether the alarm takes over the locked screen and, if not, why (section 4).
-4. ✅ (13/12: Shakil's 9:23 inactivity alert, left unanswered, buzzed Rakibul at 9:48:32 with the screen off; after unlocking, the alarm screen "Shakil Ahmed: not moving" showed (the ba3d4e8 fix); Acknowledge resolved it on the server as Rakibul at 9:55. Rakibul checked in at 9:57 am from Management Home: prompts, camera by itself, ± 16 m. **His day is open: check him out before 6 pm or expect the missed check-out popup**) **Rakibul: buzzer and own check-in.** If Shakil doesn't answer the alarm, the alert escalates and Rakibul should get the buzzer push. Also tap Check In on Rakibul's Management Home (a manager's own check-in, not tried yet).
-5. **Badge clearing:** with a test push in the shade, mark all of Rakibul's notifications read; the notification and the icon badge should both go.
-6. ~~Install the latest build~~ Done 13/12 8:38 am: debug build of `4d1d38f` (with Roles, Zones & Areas, Settings) installed over the old one.
+Done 13/12: Shakil's missed check-out popup (sent 6:00 pm + reason), Shakil's check-in (± 18 m), Rakibul's buzzer (alarm screen shown after unlock; Acknowledge resolved it) and Rakibul's own check-in (± 16 m), Roles / Zones & Areas / Settings seen as Farhana, first real server pushes (zone-exit buzzer, alert resolved).
 
-Then: see **Roles, Zones & Areas and Settings** on the phone as Farhana (built 13/12, read-only; not on the phone yet).
+Open on the phone (in this order):
+1. **Stillness alarm over the lock screen (fix `f098f6d`, not yet seen).** Left running at 10:18 am: Shakil signed in, Velora swiped away (service still running), screen off, logcat cleared. Expect the alarm about 10:40. Check: did the alarm screen take over the locked phone with the screen on (not just edge lighting)? Logcat lines to look for: `notify(7001|7003)`, `Should show fullScreenIntent`, `START u0 … com.velora`, then `dumpsys power | grep mWakefulness`. If it worked, answer it; if not, see section 4 for the earlier runs. Note: `pm clear` earlier reset Shakil's permissions: **background location ("Allow all the time") is not granted**; regrant in the app's Field tracking prompts if pings stop with the screen off.
+2. **Manager buzzer over the lock with the screen off (fix `f098f6d`, not yet seen).** Leave Shakil's alert unanswered until it escalates; Rakibul's phone, locked, should light up with the alarm screen without unlocking first.
+3. **Manager buzzer details (`b087b81`, not yet seen).** On that buzzer as Rakibul: "Not moving for N m", the map pin, **Call Shakil**, Acknowledge, Open the alert.
+4. **Badge clearing.** With a test push in the shade, mark all of Rakibul's notifications read: the notification and the icon badge should both go.
+5. **Rakibul's 13/12 day is still open** (checked in 9:57 am). Check him out before 6 pm, or the missed check-out popup will show at his next sign-in (fine as a second test of it).
+
+Then: remaining `[ ]` items below (2FA code entry on the phone, the SO's "1 field alert is still open" card does nothing, section 7 Release).
 
 **Waiting on the backend team** (pass on; not app work):
 - `GET /invoices` has no `search`.
