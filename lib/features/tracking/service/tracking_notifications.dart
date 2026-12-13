@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../core/db/app_database.dart';
+import 'buzzer_store.dart';
 import 'tracking_bus.dart';
 
 /// The field alarm and the GPS warning (field-tracking.md "Platform notes
@@ -142,6 +143,17 @@ abstract final class TrackingNotifications {
     required String title,
     required String body,
     required String payload,
+  }) async {
+    // Kept on the side first: Android gives back no payload for a
+    // notification still in the shade (see [buzzerPayload]).
+    await _buzzerStore.write(payload);
+    await _showBuzzer(title: title, body: body, payload: payload);
+  }
+
+  static Future<void> _showBuzzer({
+    required String title,
+    required String body,
+    required String payload,
   }) => plugin.show(
     id: buzzerId,
     title: title,
@@ -174,16 +186,44 @@ abstract final class TrackingNotifications {
     ),
   );
 
-  static Future<void> cancelBuzzer() => plugin.cancel(id: buzzerId);
+  static Future<void> cancelBuzzer() async {
+    await plugin.cancel(id: buzzerId);
+    await _buzzerStore.clear();
+  }
 
-  /// The ringing buzzer's payload, if one is in the shade.
+  /// Where the ringing buzzer's payload is kept. Swappable in tests.
+  @visibleForTesting
+  static BuzzerStore buzzerStoreForTest = FileBuzzerStore();
+  static BuzzerStore get _buzzerStore => buzzerStoreForTest;
+
+  /// The ringing buzzer's payload, if one is in the shade. The plugin's
+  /// list of active notifications has no payloads on Android (only id,
+  /// title and text), so it's the payload kept when the buzzer was shown.
   static Future<String?> buzzerPayload() async {
     try {
       final active = await plugin.getActiveNotifications();
-      return active.where((n) => n.id == buzzerId).firstOrNull?.payload;
+      return buzzerPayloadFrom(
+        inShade: active.any((n) => n.id == buzzerId),
+        store: _buzzerStore,
+      );
     } catch (_) {
       return null;
     }
+  }
+
+  /// [buzzerPayload] without the plugin: the kept payload while a buzzer
+  /// is in the shade; otherwise null, and a stale one is dropped (answered
+  /// from the notification, or swiped away).
+  @visibleForTesting
+  static Future<String?> buzzerPayloadFrom({
+    required bool inShade,
+    required BuzzerStore store,
+  }) async {
+    if (!inShade) {
+      await store.clear();
+      return null;
+    }
+    return store.read();
   }
 
   /// A normal notification, for a push that arrives while the app is open.
