@@ -228,7 +228,7 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
                   '${_collection ? ', ${paymentMethods[_method]}' : ''}.',
               so == null
                   ? 'It counts toward whoever served ${d.name} that day, if anyone.'
-                  : 'It counts toward ${so.name}’s target.',
+                  : 'It counts toward ${so.name}’s ${_collection ? 'collection' : 'primary'} target.',
               "It can't be edited later, only voided.",
             ].join('\n\n'),
           ),

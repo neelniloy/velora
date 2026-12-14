@@ -327,7 +327,10 @@ void main() {
 
     // Asks first: records are never edited.
     expect(find.text('Record ${fmt.money('250000.00')}?'), findsOneWidget);
-    expect(find.textContaining("Arif Hossain’s target"), findsOneWidget);
+    expect(
+      find.textContaining("Arif Hossain’s primary target"),
+      findsOneWidget,
+    );
     expect(server.calls.where((c) => c.method == 'POST'), isEmpty);
     await tapButton(tester, 'Record');
 
