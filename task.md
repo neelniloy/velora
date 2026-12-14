@@ -41,6 +41,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 - Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP. Is the demo setting backwards?
 - `/api/docs-json` (Swagger) gives 404: could the mobile team get access? (e.g. to confirm whether a zone `code` is required; the app treats it as optional.)
+
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
 ## 0. Setup
