@@ -320,6 +320,7 @@ void main() {
     expect(world.writes.single.method, 'PATCH');
     expect(world.writes.single.path, '/products/p1');
     expect(world.writes.single.data, {'brand': null, 'mrp': '125.00'});
+    expect(find.text('Choco Cream 100g saved'), findsOneWidget);
     await unmount(tester);
   });
 

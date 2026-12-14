@@ -13,6 +13,7 @@ import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../../invoices/data/order_repository.dart'
     show categoriesProvider, productsProvider;
+import '../data/product_admin.dart' show AdminProduct;
 import 'product_form_screen.dart';
 
 /// The product price list, from the phone's offline catalog (synced from
@@ -68,9 +69,16 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
     final session = ref.watch(sessionProvider);
     final canManage = session is SignedIn && session.me.can('products.manage');
 
-    void open(Widget screen) => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Future<void> open(Widget screen) async {
+      final saved = await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<Object?>(builder: (_) => screen));
+      if (saved is AdminProduct && context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('${saved.name} saved')));
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bg,

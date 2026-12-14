@@ -35,7 +35,9 @@ class DistributorDetailScreen extends ConsumerWidget {
             const SoftHeader(title: 'Distributor'),
             Expanded(
               child: switch (d) {
-                AsyncData(:final value) => _Body(d: value.data),
+                // Keep the page (and its scroll) while it reloads after a
+                // change.
+                AsyncValue(value: final v?) => _Body(d: v.data),
                 AsyncError(:final error) => _Failed(
                   message: friendlyError(error),
                   onRetry: () => ref.invalidate(distributorProvider(id)),
