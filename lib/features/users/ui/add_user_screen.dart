@@ -39,6 +39,10 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
   final _password = TextEditingController(text: makeTempPassword());
   Role? _role;
   Manager? _manager;
+
+  /// A role or manager picked by hand (the automatic picks don't count
+  /// as something to lose).
+  bool _picked = false;
   bool _submitted = false;
   bool _saving = false;
   String? _problem;
@@ -59,8 +63,7 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
       _phone.text.isNotEmpty ||
       _email.text.trim().isNotEmpty ||
       _code.text.trim().isNotEmpty ||
-      _role != null ||
-      _manager != null;
+      _picked;
 
   String? get _nameError {
     final n = _name.text.trim();
@@ -215,6 +218,7 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
     );
     if (picked != null) {
       setState(() {
+        _picked = true;
         _manager = picked;
         _server = {..._server}..remove('reportsTo');
       });
@@ -331,7 +335,10 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
                                   PillChip(
                                     label: r.name,
                                     selected: _role?.id == r.id,
-                                    onTap: () => _pickRole(r, managers, me.id),
+                                    onTap: () {
+                                      _picked = true;
+                                      _pickRole(r, managers, me.id);
+                                    },
                                   ),
                               ],
                             ),

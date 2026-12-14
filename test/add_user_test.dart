@@ -338,6 +338,13 @@ void main() {
     expect(find.text('Add'), findsOneWidget);
   });
 
+  testWidgets('Back on an untouched form just closes', (tester) async {
+    await pump(tester, _Asm.new, _server);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Discard this person?'), findsNothing);
+  });
+
   testWidgets('fits the largest text on a 360 dp phone', (tester) async {
     await pump(tester, _Asm.new, _server, textScale: 1.4);
     expect(tester.takeException(), isNull);

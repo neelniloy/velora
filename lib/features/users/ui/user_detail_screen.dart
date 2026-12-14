@@ -88,6 +88,8 @@ class _Body extends ConsumerWidget {
         me?.id != u.id &&
         u.status != 'pending' &&
         u.status != 'rejected';
+    // Not yourself.
+    final canCall = u.phone.isNotEmpty && me?.id != u.id;
     String when(DateTime? t) => t == null ? '—' : fmt.dateTime(t);
 
     return RefreshIndicator(
@@ -136,11 +138,11 @@ class _Body extends ConsumerWidget {
                   ('Two-factor login', u.twoFactorEnabled ? 'On' : 'Off'),
                 ])
                   _Fact(label: k, value: v),
-                if (u.phone.isNotEmpty || canAttendance) ...[
+                if (canCall || canAttendance) ...[
                   const SizedBox(height: Space.x4),
                   AdaptiveRow(
                     children: [
-                      if (u.phone.isNotEmpty)
+                      if (canCall)
                         _SmallAction(
                           icon: AppIcons.call,
                           label: 'Call',
