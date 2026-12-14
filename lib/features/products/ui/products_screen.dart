@@ -5,16 +5,21 @@ import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
+import '../../auth/session_controller.dart';
 import '../../invoices/data/order_repository.dart'
     show categoriesProvider, productsProvider;
+import 'product_form_screen.dart';
 
 /// The product price list, from the phone's offline catalog (synced from
 /// `GET /products`, active products only): search by name, brand or SKU,
 /// filter by category. Prices are the server's; nothing is calculated here.
+/// With `products.manage`: add a product, tap one to edit it, and see the
+/// inactive ones (product_form_screen.dart).
 class ProductsScreen extends ConsumerStatefulWidget {
   const ProductsScreen({super.key});
 
@@ -60,13 +65,28 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
       count[p.categoryId] = (count[p.categoryId] ?? 0) + 1;
     }
     final shown = all.where(_matches).toList();
+    final session = ref.watch(sessionProvider);
+    final canManage = session is SignedIn && session.me.can('products.manage');
+
+    void open(Widget screen) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
         child: Column(
           children: [
-            const SoftHeader(title: 'Products'),
+            SoftHeader(
+              title: 'Products',
+              trailing: canManage
+                  ? CircleIconButton(
+                      icon: AppIcons.plus,
+                      tooltip: 'Add product',
+                      onPressed: () => open(const ProductFormScreen()),
+                    )
+                  : null,
+            ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,
@@ -141,9 +161,21 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
                       )
                     else
                       for (final p in shown) ...[
-                        _ProductRow(p: p),
+                        _ProductRow(
+                          p: p,
+                          onTap: canManage
+                              ? () => open(ProductFormScreen(id: p.id))
+                              : null,
+                        ),
                         const SizedBox(height: Space.x2),
                       ],
+                    if (canManage)
+                      Center(
+                        child: TextButton(
+                          onPressed: () => open(const InactiveProductsScreen()),
+                          child: const Text('See inactive products'),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -156,8 +188,9 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
 }
 
 class _ProductRow extends StatelessWidget {
-  const _ProductRow({required this.p});
+  const _ProductRow({required this.p, this.onTap});
   final ProductRow p;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +200,7 @@ class _ProductRow extends StatelessWidget {
       p.sku,
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     return SoftCard(
+      onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
