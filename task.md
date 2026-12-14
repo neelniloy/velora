@@ -20,11 +20,11 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] **Badge clearing: passed 10:42 pm.** Firebase console test push (phone locked): in the shade, badge 20; Mark all read → shade empty, badge 0. Push token read with `adb shell run-as com.velora.app cat shared_prefs/com.google.android.gms.appid.xml`.
 
 **Open on the phone, from 09:00 14/12 (in this order)**
-1. **Missed check-out popups.** Shakil's and Rakibul's 13/12 days were left open (checked in 9:05 am and 9:57 am). Rakibul is signed in: the popup should show at the app's start. Send it (time + reason), then check in. Then sign in as Shakil: same for him, then check in (Tracking on).
+1. **Missed check-out popups.** Rakibul's sent 14/12 8:51 am (6:00 pm, "App test day left open on purpose"); he's signed in again, not checked in. Still to do: Rakibul's check-in. Then sign in as Shakil: same for him, then check in (Tracking on).
 2. **Zone exit and the open-alert card (`6ec072b`).** Needs the user to carry the phone out of Shakil's area (Mohammadpur) for 10–15 min, signed in and checked in as Shakil. Check: the "You left your area" buzzer; then, once it's gone from the shade (e.g. swipe Velora away and back, or a restart), Home's "1 field alert is still open" brings the buzzer screen back; I'm working resolves it and the card goes after the refresh.
 3. **Field tracking card and battery** in Sync status during tracking (section 4).
 4. **Camera screen at the largest text** at a check-in or check-out (section 2).
-5. **Two-factor code entry**: only once the user names a test account that may have it turned on (the key on the setup screen gives the code: TOTP from the shown secret).
+5. ~~Two-factor code entry~~: passed 14/12 (section 1).
 
 **Waiting on the backend team** (pass on; not app work):
 - `GET /invoices` has no `search`.
@@ -57,8 +57,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Restricted-session handling (password change / 2FA setup required)
 - [x] Tests: 29 passing (247 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
-- [ ] 2FA: entering a code (setup and login) not tried on the phone. None of the 9 test accounts has two-factor on (checked 14/12: all `enabled: false`); the keyboard report (screenshot 12:57) came from the client's own Admin account, with two-factor on, on the client's phone with the 13/12 check build: the next client build needs `d8ba453`
-- [x] Code input: keyboard comes back on return to the app (it stayed hidden after switching to the authenticator app, focus kept) and on a tap when the field already has focus (`d8ba453`). Not yet seen on the phone
+- [x] 2FA code entry on the phone (14/12 8:55–8:58 am, debug build with `d8ba453`/`d1107a9`): two-factor turned on for Tanvir through the API for the test; sign-in → code screen with the keyboard up → Home and back to Velora: keyboard came back by itself → code → Home. More → Two-factor showed On, 10 codes left; Turn Off sheet: Back hid the keyboard, a tap on the boxes brought it back; the code turned it off in the app ("Two-factor login is off"; server `enabled: false`, now `skipped: true`). Key deleted; phone back on Rakibul. Not tried: recovery-code login, setup with a QR code. The keyboard report came from the client's own Admin account on their phone with the 13/12 check build: the next client build needs `d8ba453`
+- [x] Code input: keyboard comes back on return to the app (it stayed hidden after switching to the authenticator app, focus kept) and on a tap when the field already has focus (`d8ba453`). Both seen on the phone 14/12
 - [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
 - [x] More → Two-factor: on/off, required or optional, recovery codes left (red at 3 or fewer); Turn On (the setup screen with Back, no Skip or Log Out), Make New Recovery Codes (code sheet, then the codes once: Back blocked until "I've saved these codes"), Turn Off only when not required; buttons off while offline. Recovery codes can now be shared as well as copied (tests incl. 1.4× on a 360 dp phone)
 - [x] Code input: the 6 boxes narrow to fit (overflowed 2 px in the sign-in card on a 360 dp phone)
