@@ -31,12 +31,35 @@ class CodeInput extends StatefulWidget {
 class _CodeInputState extends State<CodeInput> {
   late final _ctrl = widget.controller ?? TextEditingController();
   final _focus = FocusNode();
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     _ctrl.addListener(_changed);
     _focus.addListener(() => setState(() {}));
+    // Leaving for the authenticator app hides the keyboard but keeps focus,
+    // so nothing brings it back on return: ask for it again on resume. The
+    // short wait lets Android hand the window its focus first.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => Future.delayed(const Duration(milliseconds: 250), () {
+        if (mounted &&
+            widget.enabled &&
+            ModalRoute.of(context)?.isCurrent != false) {
+          _showKeyboard();
+        }
+      }),
+    );
+  }
+
+  /// Focuses the field, or, when it already has focus (keyboard dismissed
+  /// with Back, or hidden while the app was away), shows the keyboard again.
+  void _showKeyboard() {
+    if (_focus.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    } else {
+      _focus.requestFocus();
+    }
   }
 
   void _changed() {
@@ -46,6 +69,7 @@ class _CodeInputState extends State<CodeInput> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _ctrl.removeListener(_changed);
     if (widget.controller == null) _ctrl.dispose();
     _focus.dispose();
@@ -61,7 +85,7 @@ class _CodeInputState extends State<CodeInput> {
       textField: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _focus.requestFocus(),
+        onTap: _showKeyboard,
         child: Stack(
           children: [
             // The real input: invisible, but receives keys, paste and autofill.
