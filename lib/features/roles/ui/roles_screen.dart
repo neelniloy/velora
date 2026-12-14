@@ -12,7 +12,9 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/retry_message.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
+import '../../auth/session_controller.dart';
 import '../data/roles.dart';
+import 'edit_permissions_screen.dart';
 
 /// "Level 90 · 3 users".
 String roleFacts(Role r) =>
@@ -126,6 +128,7 @@ class _RoleRow extends StatelessWidget {
 
 /// One role (`GET /roles/:id`) with its permissions as the catalog groups
 /// them (`GET /permissions`): what it holds, marked, and what it doesn't.
+/// A role below mine has Edit permissions (`roles.manage`).
 class RoleDetailScreen extends ConsumerWidget {
   const RoleDetailScreen({super.key, required this.id});
   final String id;
@@ -141,6 +144,32 @@ class RoleDetailScreen extends ConsumerWidget {
       await ref.refresh(roleProvider(id).future).then((_) {}, onError: (_) {});
     }
 
+    final session = ref.watch(sessionProvider);
+    final me = session is SignedIn ? session.me : null;
+
+    // Only roles below mine (docs/api/users-roles.md "Rules").
+    bool canEdit(Role r) =>
+        me != null && me.can('roles.manage') && r.level < me.role.level;
+
+    Future<void> edit(RoleDetail d, List<Permission> catalog) async {
+      final saved = await Navigator.of(context).push<RoleDetail>(
+        MaterialPageRoute(
+          builder: (_) => EditPermissionsScreen(
+            role: d,
+            catalog: catalog,
+            mine: me!.permissions.toSet(),
+          ),
+        ),
+      );
+      if (saved != null && context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text('${saved.role.name} permissions saved')),
+          );
+      }
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
@@ -149,14 +178,41 @@ class RoleDetailScreen extends ConsumerWidget {
             const SoftHeader(title: 'Role'),
             Expanded(
               child: switch ((role.value, catalog.value)) {
-                (final r?, final c?) => RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: refresh,
-                  child: _RoleBody(
-                    d: r.data,
-                    groups: groupPermissions(r.data.permissions, c.data),
-                    savedAt: savedAt,
-                  ),
+                (final r?, final c?) => Column(
+                  children: [
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: refresh,
+                        child: _RoleBody(
+                          d: r.data,
+                          groups: groupPermissions(r.data.permissions, c.data),
+                          savedAt: savedAt,
+                        ),
+                      ),
+                    ),
+                    if (canEdit(r.data.role) && savedAt == null)
+                      SafeArea(
+                        top: false,
+                        minimum: const EdgeInsets.only(bottom: Space.x4),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.x4,
+                            Space.x2,
+                            Space.x4,
+                            0,
+                          ),
+                          child: FilledButton(
+                            onPressed: () => edit(r.data, c.data),
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size.fromHeight(56),
+                            ),
+                            child: const Text('Edit permissions'),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 _ when (role.error ?? catalog.error) != null => Center(
                   child: RetryMessage(

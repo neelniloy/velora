@@ -96,7 +96,7 @@ List<PermissionGroup> groupPermissions(
   ];
 }
 
-/// Roles and the permission catalog (`roles.manage`), read-only.
+/// Roles and the permission catalog (`roles.manage`).
 class RolesRepository {
   RolesRepository(this._api, this._db);
   final ApiClient _api;
@@ -117,6 +117,16 @@ class RolesRepository {
     () async => (await _api.get<Map<String, dynamic>>('/roles/$id')).data,
     (j) => RoleDetail.fromJson(j as Map<String, dynamic>),
   );
+
+  /// `PUT /roles/:id/permissions`: replaces the role's whole list. Only
+  /// roles below mine; I can add only what I hold, remove anything.
+  Future<RoleDetail> setPermissions(String id, List<String> codes) async =>
+      RoleDetail.fromJson(
+        (await _api.put<Map<String, dynamic>>(
+          '/roles/$id/permissions',
+          body: {'permissions': codes},
+        )).data,
+      );
 
   Future<Saved<List<Permission>>> catalog() => cachedFetch(
     _db,
