@@ -329,14 +329,26 @@ class LedgerRepository {
     (j) => LedgerStats.fromJson(j as Map<String, dynamic>),
   );
 
-  /// Distributors in scope, each with its balance.
+  /// Distributors in scope, each with its balance: every page of 100 (an
+  /// Admin's scope can be larger than one page; capped at 50 pages).
   Future<Saved<List<LedgerDistributor>>> distributors() => cachedFetch(
     _db,
     'ledger.distributors',
-    () async => (await _api.get<List<dynamic>>(
-      '/distributors',
-      query: {'limit': 100},
-    )).data,
+    () async {
+      final all = <dynamic>[];
+      for (var page = 1; page <= 50; page++) {
+        final res = await _api.get<List<dynamic>>(
+          '/distributors',
+          query: {'page': page, 'limit': 100},
+        );
+        all.addAll(res.data);
+        final total = (res.meta?['total'] as num?)?.toInt();
+        if (res.data.length < 100 || (total != null && all.length >= total)) {
+          break;
+        }
+      }
+      return all;
+    },
     (j) => [
       for (final r in j as List)
         LedgerDistributor.fromJson(r as Map<String, dynamic>),
