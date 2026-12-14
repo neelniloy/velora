@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/router.dart';
 import '../../../core/format/format.dart' as fmt;
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -13,10 +14,12 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
+import '../../territory/ui/assign_so_screen.dart';
 import '../data/distributors.dart';
 
-/// One distributor (`GET /distributors/:id`), read-only: contact, place,
-/// the SOs serving it now and this month's totals.
+/// One distributor (`GET /distributors/:id`): contact, place, the SOs
+/// serving it now and this month's totals. With `assignments.manage`, an
+/// SO can be assigned to it, or an assignment ended.
 class DistributorDetailScreen extends ConsumerWidget {
   const DistributorDetailScreen({super.key, required this.id});
   final String id;
@@ -63,6 +66,80 @@ Future<void> _call(BuildContext context, String phone) async {
   }
 }
 
+Future<void> _assign(BuildContext context, WidgetRef ref, Distributor d) async {
+  final repo = ref.read(distributorsRepositoryProvider);
+  final done = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => AssignSoScreen(
+        to: AssignTo.distributor,
+        placeName: d.name,
+        currentIds: {for (final s in d.salesOfficers) s.id},
+        assign: (soId, startsOn) => repo.assignSo(d.id, soId, startsOn),
+      ),
+    ),
+  );
+  if (done != true || !context.mounted) return;
+  ref.invalidate(distributorProvider(d.id));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('SO assigned to ${d.name}')));
+}
+
+Future<void> _end(
+  BuildContext context,
+  WidgetRef ref,
+  Distributor d,
+  DistributorSo so,
+) async {
+  final ok =
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('End ${so.name}’s assignment?'),
+          content: Text(
+            '${so.name} stops serving ${d.name} today. From now on their '
+            'sales for it no longer count, and it leaves their list.\n\n'
+            'Their past work stays on record.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              child: const Text('End assignment'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+  if (!ok || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  try {
+    await ref.read(distributorsRepositoryProvider).endAssignment(d.id, so.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('${so.name} no longer serves ${d.name}')),
+    );
+  } on ApiException catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          e.code == 'NOT_FOUND'
+              ? '${so.name} no longer serves ${d.name}, or it left your area.'
+              : 'Not ended. ${friendlyError(e)}',
+        ),
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Not ended. ${friendlyError(e)}')),
+    );
+  }
+  ref.invalidate(distributorProvider(d.id));
+}
+
 class _Body extends ConsumerWidget {
   const _Body({required this.d});
   final Distributor d;
@@ -71,6 +148,8 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final canSeeUsers = session is SignedIn && session.me.can('users.view');
+    final canAssign =
+        session is SignedIn && session.me.can('assignments.manage');
     final summary = ref.watch(distributorSummaryProvider(d.id));
     final s = summary.value?.data;
 
@@ -228,11 +307,47 @@ class _Body extends ConsumerWidget {
                           color: AppColors.primary,
                         ),
                       ),
+                    if (canAssign)
+                      PopupMenuButton<void>(
+                        tooltip: 'More for ${so.name}',
+                        icon: const Icon(
+                          AppIcons.more,
+                          size: Sizes.iconSm,
+                          color: AppColors.textSecondary,
+                        ),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            onTap: () => _end(context, ref, d, so),
+                            child: const Text('End assignment'),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),
               const SizedBox(height: Space.x2),
             ],
+          if (canAssign && d.isActive) ...[
+            const SizedBox(height: Space.x2),
+            OutlinedButton.icon(
+              onPressed: () => _assign(context, ref, d),
+              style: OutlinedButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(Sizes.touchTarget),
+                side: const BorderSide(color: AppColors.borderStrong),
+                foregroundColor: AppColors.fg,
+              ),
+              icon: const Icon(AppIcons.plus, size: Sizes.iconSm),
+              label: const Text('Assign SO'),
+            ),
+          ] else if (canAssign)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.x2),
+              child: Text(
+                'Inactive: nobody can be assigned to it.',
+                style: AppText.caption,
+              ),
+            ),
         ],
       ),
     );

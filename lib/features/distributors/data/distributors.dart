@@ -210,6 +210,26 @@ class DistributorsRepository {
         )).data,
         (j) => DistributorSummary.fromJson(j as Map<String, dynamic>),
       );
+
+  /// `POST /distributors/:id/sales-officers` (`assignments.manage`): the
+  /// SO serves the distributor from [startsOn] (`YYYY-MM-DD`, not later
+  /// than today). Returns the distributor.
+  Future<Distributor> assignSo(String id, String soId, String startsOn) async =>
+      Distributor.fromJson(
+        (await _api.post<Map<String, dynamic>>(
+          '/distributors/$id/sales-officers',
+          body: {'soId': soId, 'startsOn': startsOn},
+        )).data,
+      );
+
+  /// `DELETE /distributors/:id/sales-officers/:soId`: the assignment ends
+  /// today and stops counting at once; the history is kept.
+  Future<Distributor> endAssignment(String id, String soId) async =>
+      Distributor.fromJson(
+        (await _api.delete<Map<String, dynamic>>(
+          '/distributors/$id/sales-officers/$soId',
+        )).data,
+      );
 }
 
 final distributorsRepositoryProvider = Provider(
