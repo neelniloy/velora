@@ -17,6 +17,7 @@ import '../../auth/session_controller.dart';
 import '../data/approvals.dart';
 import '../data/user_detail.dart';
 import '../data/users_list.dart';
+import 'add_user_screen.dart';
 import 'user_detail_screen.dart' show userStatus;
 
 /// Everyone the viewer can see (`GET /users`): search by name, phone or
@@ -103,6 +104,15 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<void> _add() async {
+    final user = await Navigator.of(context).push<UserDetail>(
+      MaterialPageRoute(builder: (_) => const AddUserScreen()),
+    );
+    if (user == null || !mounted) return;
+    if (user.status == 'pending') ref.invalidate(pendingCountProvider);
+    await _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
@@ -126,6 +136,17 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      floatingActionButton: me.can('users.create')
+          ? FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: _add,
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: const StadiumBorder(),
+              icon: const Icon(AppIcons.plus),
+              label: const Text('Add'),
+            )
+          : null,
       body: WarmBackground(
         child: Column(
           children: [
