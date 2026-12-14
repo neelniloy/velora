@@ -442,13 +442,23 @@ class _FormState extends ConsumerState<_Form> {
                   children: [
                     if (p != null) ...[
                       SoftCard(
-                        child: Text(
-                          'Now: TP ${fmt.money(p.tp)} (${p.tpPct} %) · '
-                          'DP ${fmt.money(p.dp)} (${p.dpPct} %) · '
-                          'invoices use ${fmt.money(p.invoicePrice)}',
-                          style: AppText.caption.copyWith(
-                            fontFeatures: AppText.tabular,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('PRICES NOW', style: AppText.overline),
+                            const SizedBox(height: Space.x2),
+                            for (final line in [
+                              'TP ${fmt.money(p.tp)} · ${p.tpPct} % below MRP',
+                              'DP ${fmt.money(p.dp)} · ${p.dpPct} % below MRP',
+                              'Invoices use ${fmt.money(p.invoicePrice)}',
+                            ])
+                              Text(
+                                line,
+                                style: AppText.caption.copyWith(
+                                  fontFeatures: AppText.tabular,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: Space.x4),
@@ -481,22 +491,17 @@ class _FormState extends ConsumerState<_Form> {
                           const SizedBox(height: Space.x4),
                           field('name', 'Name', _name, max: 150),
                           const SizedBox(height: Space.x4),
-                          field(
-                            'brand',
-                            'Brand (optional)',
-                            _brand,
-                            hint: 'Olympic',
-                          ),
+                          field('brand', 'Brand (optional)', _brand),
+                          const SizedBox(height: Space.x4),
+                          field('sku', 'SKU (optional)', _sku, max: 50),
                           const SizedBox(height: Space.x4),
                           field(
-                            'sku',
-                            'SKU (optional)',
-                            _sku,
-                            hint: 'CC-100',
-                            max: 50,
+                            'unit',
+                            'Unit',
+                            _unit,
+                            hint: 'pcs, box, pack',
+                            max: 20,
                           ),
-                          const SizedBox(height: Space.x4),
-                          field('unit', 'Unit', _unit, hint: 'pcs', max: 20),
                         ],
                       ),
                     ),
@@ -558,7 +563,7 @@ class _FormState extends ConsumerState<_Form> {
                         ),
                         child: SwitchListTile(
                           value: _active,
-                          activeThumbColor: AppColors.primary,
+                          activeTrackColor: AppColors.primary,
                           onChanged: _saving
                               ? null
                               : (v) => setState(() {

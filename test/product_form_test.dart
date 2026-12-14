@@ -299,7 +299,7 @@ void main() {
     await tester.tap(find.text('Choco Cream 100g'));
     await settle(tester);
     expect(find.text('Edit product'), findsOneWidget);
-    expect(find.textContaining('invoices use ৳'), findsOneWidget);
+    expect(find.textContaining('Invoices use ৳'), findsOneWidget);
 
     // Nothing changed: closes, nothing sent.
     await save(tester, 'Save product');
