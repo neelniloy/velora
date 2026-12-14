@@ -58,6 +58,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Tests: 29 passing (247 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
 - [ ] 2FA: entering a code (setup and login) not tried on the phone
+- [x] Code input: keyboard comes back on return to the app (it stayed hidden after switching to the authenticator app, focus kept) and on a tap when the field already has focus (`d8ba453`). Not yet seen on the phone
 - [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
 - [x] More → Two-factor: on/off, required or optional, recovery codes left (red at 3 or fewer); Turn On (the setup screen with Back, no Skip or Log Out), Make New Recovery Codes (code sheet, then the codes once: Back blocked until "I've saved these codes"), Turn Off only when not required; buttons off while offline. Recovery codes can now be shared as well as copied (tests incl. 1.4× on a 360 dp phone)
 - [x] Code input: the 6 boxes narrow to fit (overflowed 2 px in the sign-in card on a 360 dp phone)
