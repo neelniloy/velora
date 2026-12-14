@@ -37,8 +37,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - An SO has no way to answer their own open alert once the buzzer is gone: the SO dashboard gives only `openAlerts` (a count) and `GET /tracking/alerts` needs `tracking.view`. Could SOs get their own open alerts (ids, type, started) to answer with `/so-response`?
 - A zone exit seems to be raised once when the SO leaves their area: Shakil stayed outside after his 9:05 alert was resolved at 9:24 and no new one came (pings kept arriving). Is that the intended rule?
 - Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
-
-- Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP. Is the demo setting backwards?
+- Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP (the docs' own example: TP 10 %, DP 15 %). Is the demo setting backwards?
 
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
