@@ -32,6 +32,10 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 5. ~~Two-factor code entry~~: passed 14/12 (section 1).
 6. ~~Approve a pending user~~: passed 11:26 pm 14/12 (section 5).
 
+**App work for 15/12** (around the phone checks above; both endpoints are live on the demo API):
+1. Invoices: server-side search (`search` on `GET /invoices` and `/invoices/stats`), offline falls back to this phone's copy (section on Invoices tab).
+2. Payslip "Download PDF" (`GET /payroll/me/payslips/:id/pdf`, docs/api/payroll.md#payslip-pdf-f-38), opened in the system viewer.
+
 **Waiting on the backend team** (pass on; not app work):
 - ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch. Also the app-test leftovers: active SO "App Test Approve" (01799123458), inactive "App Test Zone" / "App Test Area" / "App Test Product".
 - An SO has no way to answer their own open alert once the buzzer is gone: the SO dashboard gives only `openAlerts` (a count) and `GET /tracking/alerts` needs `tracking.view`. Could SOs get their own open alerts (ids, type, started) to answer with `/so-response`?
