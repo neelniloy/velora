@@ -14,11 +14,12 @@ import '../../attendance/data/attendance_models.dart' show shiftMonth;
 import '../../auth/models/me.dart';
 import '../../auth/session_controller.dart';
 import '../data/ledger.dart';
+import 'record_entry_screen.dart';
 
 /// Primary Sales or Collections (docs/api/primary-sales-collections.md "App
 /// implementation"): a month of entries for the distributors in scope, the
-/// month's total and each distributor's outstanding balance. Read-only,
-/// except Void for those with `*.void`. Recording is an Admin tool.
+/// month's total and each distributor's outstanding balance. Record with
+/// `*.create`, Void with `*.void`.
 class LedgerScreen extends ConsumerStatefulWidget {
   const LedgerScreen({super.key, required this.kind});
   final LedgerKind kind;
@@ -128,6 +129,17 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      floatingActionButton: me.can(kind.createPermission)
+          ? FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _record(context),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.onPrimary,
+              shape: const StadiumBorder(),
+              icon: const Icon(AppIcons.plus),
+              label: const Text('Record'),
+            )
+          : null,
       body: WarmBackground(
         child: Column(
           children: [
@@ -141,7 +153,8 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     Space.x4,
                     Space.x2,
                     Space.x4,
-                    MediaQuery.paddingOf(context).bottom + Space.x8,
+                    MediaQuery.paddingOf(context).bottom +
+                        (me.can(kind.createPermission) ? 96 : Space.x8),
                   ),
                   children: [
                     _MonthNav(
@@ -273,6 +286,35 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           ),
         ),
     ];
+  }
+
+  /// Record one, then show its month (and its distributor, when the list
+  /// was on another one) so it's on screen.
+  Future<void> _record(BuildContext context) async {
+    final e = await Navigator.of(context).push<LedgerEntry>(
+      MaterialPageRoute(
+        builder: (_) =>
+            RecordEntryScreen(kind: widget.kind, distributorId: _distributorId),
+      ),
+    );
+    if (e == null || !mounted) return;
+    final month = e.date.length >= 7 ? e.date.substring(0, 7) : _month;
+    setState(() {
+      _month = month;
+      if (_distributorId != null) _distributorId = e.distributorId;
+      _resetPaging();
+    });
+    await _refresh();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '${_capital(widget.kind.noun)} of ${fmt.money(e.amount)} recorded',
+          ),
+        ),
+      );
   }
 
   Future<void> _open(BuildContext context, Me me, LedgerEntry e) async {

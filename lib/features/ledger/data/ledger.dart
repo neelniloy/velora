@@ -17,6 +17,7 @@ enum LedgerKind {
     title: 'Primary Sales',
     noun: 'primary sale',
     voidPermission: 'primary_sales.void',
+    createPermission: 'primary_sales.create',
   ),
   collection(
     path: '/collections',
@@ -24,6 +25,7 @@ enum LedgerKind {
     title: 'Collections',
     noun: 'collection',
     voidPermission: 'collections.void',
+    createPermission: 'collections.create',
   );
 
   const LedgerKind({
@@ -32,6 +34,7 @@ enum LedgerKind {
     required this.title,
     required this.noun,
     required this.voidPermission,
+    required this.createPermission,
   });
 
   final String path;
@@ -39,6 +42,7 @@ enum LedgerKind {
   final String title;
   final String noun;
   final String voidPermission;
+  final String createPermission;
 }
 
 /// Collection `method` → what the user reads.
@@ -138,15 +142,41 @@ class LedgerStats {
   );
 }
 
+/// A Sales Officer serving a distributor now, since [startsOn].
+class ServingSo {
+  const ServingSo(this.id, this.name, this.startsOn);
+  final String id;
+  final String name;
+
+  /// `YYYY-MM-DD`; empty when the server didn't say.
+  final String startsOn;
+
+  /// Served on [date] (`YYYY-MM-DD`), as far as the current assignment
+  /// tells: one that started later didn't.
+  bool servedOn(String date) =>
+      startsOn.isEmpty || startsOn.compareTo(date) <= 0;
+}
+
 /// A distributor in the caller's scope with its all-time balance.
 class LedgerDistributor {
-  const LedgerDistributor(this.id, this.name, this.code, this.outstanding);
+  const LedgerDistributor(
+    this.id,
+    this.name,
+    this.code,
+    this.outstanding, {
+    this.isActive = true,
+    this.salesOfficers = const [],
+  });
   final String id;
   final String name;
   final String code;
 
   /// Σ active primary − Σ active collections; negative is an advance.
   final String outstanding;
+  final bool isActive;
+
+  /// Who serves it now.
+  final List<ServingSo> salesOfficers;
 
   factory LedgerDistributor.fromJson(Map<String, dynamic> j) =>
       LedgerDistributor(
@@ -154,7 +184,53 @@ class LedgerDistributor {
         j['name'] as String? ?? '',
         j['code'] as String? ?? '',
         j['outstanding'] as String? ?? '0.00',
+        isActive: j['isActive'] as bool? ?? true,
+        salesOfficers: [
+          for (final s in (j['salesOfficers'] as List?) ?? const [])
+            if (s is Map<String, dynamic>)
+              ServingSo(
+                s['id'] as String,
+                s['name'] as String? ?? '',
+                s['startsOn'] as String? ?? '',
+              ),
+        ],
       );
+}
+
+/// A primary sale or collection to record. Amount as the API wants it
+/// (`"250000.00"`); [soId] null lets the server credit whoever served.
+class NewLedgerEntry {
+  const NewLedgerEntry({
+    required this.distributorId,
+    required this.date,
+    required this.amount,
+    this.soId,
+    this.method,
+    this.reference,
+    this.note,
+  });
+
+  final String distributorId;
+  final String? soId;
+
+  /// `YYYY-MM-DD`, not after today.
+  final String date;
+  final String amount;
+
+  /// Collections only: a key of [paymentMethods].
+  final String? method;
+  final String? reference;
+  final String? note;
+
+  Map<String, dynamic> toJson(LedgerKind kind) => {
+    'distributorId': distributorId,
+    'soId': ?soId,
+    kind.dateField: date,
+    'amount': amount,
+    if (kind == LedgerKind.collection) 'method': method,
+    'reference': ?reference,
+    'note': ?note,
+  };
 }
 
 /// How a balance reads: "Outstanding ৳ 1,40,000.00", or an advance when the
@@ -275,6 +351,16 @@ class LedgerRepository {
         (await _api.get<Map<String, dynamic>>('/distributors/stats')).data,
     (j) => (j as Map<String, dynamic>)['outstanding'] as String? ?? '0.00',
   );
+
+  /// Records it (201) and returns the record. Never queued: an amount
+  /// that moves a balance is saved while the user watches.
+  Future<LedgerEntry> record(LedgerKind kind, NewLedgerEntry e) async {
+    final res = await _api.post<Map<String, dynamic>>(
+      kind.path,
+      body: e.toJson(kind),
+    );
+    return LedgerEntry.fromJson(res.data, kind);
+  }
 
   Future<void> voidEntry(LedgerKind kind, String id, String reason) =>
       _api.post<Object?>('${kind.path}/$id/void', body: {'reason': reason});

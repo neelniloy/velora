@@ -22,3 +22,25 @@ String fromPaisa(int paisa) {
   final s = '${p ~/ 100}.${(p % 100).toString().padLeft(2, '0')}';
   return negative ? '-$s' : s;
 }
+
+/// A typed amount in the API's form (`"500000.00"`), or null when
+/// it isn't one: digits with at most 2 decimals, nothing else. Empty is
+/// null too. Pure string work: money is never a float here.
+String? normalizeAmount(String input) {
+  final m = RegExp(r'^(\d*)(?:\.(\d{0,2}))?$').firstMatch(input.trim());
+  if (m == null) return null;
+  var whole = m.group(1)!;
+  final frac = (m.group(2) ?? '').padRight(2, '0');
+  if (whole.isEmpty && (m.group(2) ?? '').isEmpty) return null;
+  whole = whole.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  if (whole.isEmpty) whole = '0';
+  return '$whole.$frac';
+}
+
+/// A server amount as the field shows it: `500000.00` → `500000`,
+/// `1250.50` → `1250.50`.
+String amountForField(String apiAmount) {
+  final n = normalizeAmount(apiAmount);
+  if (n == null) return '';
+  return n.endsWith('.00') ? n.substring(0, n.length - 3) : n;
+}
