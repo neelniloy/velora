@@ -23,11 +23,13 @@ Money is a 2-decimal string everywhere (`"25000.00"`), in requests too: never a 
 | POST | `/payroll/runs/:id/unlock` | `payroll.edit_locked` | `{ "reason", "userId"? }`: unlock the month, or one payslip |
 | GET | `/payroll/payslips?userId=&page=&limit=` | `payroll.view` | Payslips in scope, newest month first (one person's history with `userId`) |
 | GET | `/payroll/payslips/:id` | `payroll.view` | One payslip with its payments |
+| GET | `/payroll/payslips/:id/pdf` | `payroll.view` | The payslip as an A4 salary slip PDF ([Payslip PDF](#payslip-pdf-f-38)); someone else's is audited (`payroll_item.pdf`) |
 | PATCH | `/payroll/payslips/:id` | `payroll.manage` | Change this month's `basic`, `components` or `note` |
 | POST | `/payroll/payslips/:id/payments` | `payroll.manage` | Record a payment |
 | POST | `/payroll/payments/:id/void` | `payroll.manage` | `{ "reason" }`: void a payment |
 | GET | `/payroll/me/payslips?page=&limit=` | `payroll.own_payslip` | Own payslips |
 | GET | `/payroll/me/payslips/:id` | `payroll.own_payslip` | One own payslip with its payments |
+| GET | `/payroll/me/payslips/:id/pdf` | `payroll.own_payslip` | One own payslip as a PDF |
 
 The action routes (`recalculate`, `pay-all`, `lock`, `unlock`, `void`) answer `200`, `DELETE` answers `204`; `POST /payroll/runs` and `POST …/payments` answer `201`.
 
@@ -104,6 +106,12 @@ A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, component
 ## Own payslips (app)
 
 `GET /payroll/me/payslips` (paged, newest month first) and `GET /payroll/me/payslips/:id` return the caller's own payslips in the shapes above, read-only, locked or not. Someone else's id is a 404. Suggested screen: a list of months with `net` and `paymentStatus`; the detail shows earnings (`basic` and the allowance, bonus and incentive parts), deductions (the deduction parts and `absenceDeduction` with the number of `absentDates`), `net`, `paidAmount`, `due` and the payments that aren't void.
+
+## Payslip PDF (F-38)
+
+`GET /payroll/payslips/:id/pdf` and `GET /payroll/me/payslips/:id/pdf` answer `200` with `Content-Type: application/pdf` and `Content-Disposition: inline; filename="payslip-<month>.pdf"`, under the same rule as the JSON payslip (out of scope or someone else's own: 404). The layout is the client's salary slip: employee details (name, employee code, role as designation, month, last payment date and methods, account status, working days), earnings (basic, then the allowance, bonus and incentive parts) beside deductions (absence and late deduction with its days, then the deduction parts), gross and total deductions, net in figures and in words, notes (still due, month not locked yet, the payslip's note) and three signature lines. Built from the stored figures, so it always matches the JSON. Department and joining date are on the client's template but not held in the system, so they're left out.
+
+**Mobile:** offer "Download PDF" on the payslip detail: fetch `/payroll/me/payslips/:id/pdf` with the usual bearer token and open it with the system viewer (which also prints and shares).
 
 ## Errors
 

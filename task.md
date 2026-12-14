@@ -33,14 +33,12 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 6. ~~Approve a pending user~~: passed 11:26 pm 14/12 (section 5).
 
 **Waiting on the backend team** (pass on; not app work):
-- `GET /invoices` has no `search`.
 - ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch. Also the app-test leftovers: active SO "App Test Approve" (01799123458), inactive "App Test Zone" / "App Test Area" / "App Test Product".
 - An SO has no way to answer their own open alert once the buzzer is gone: the SO dashboard gives only `openAlerts` (a count) and `GET /tracking/alerts` needs `tracking.view`. Could SOs get their own open alerts (ids, type, started) to answer with `/so-response`?
 - A zone exit seems to be raised once when the SO leaves their area: Shakil stayed outside after his 9:05 alert was resolved at 9:24 and no new one came (pings kept arriving). Is that the intended rule?
 - Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
 
 - Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP. Is the demo setting backwards?
-- `/api/docs-json` (Swagger) gives 404: could the mobile team get access? (e.g. to confirm whether a zone `code` is required; the app treats it as optional.)
 
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
@@ -110,7 +108,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Invoices tab: search, date chips (Today, Yesterday, 7 days, This month, Custom), status filter, paging, unsent invoices first, offline falls back to this phone's copy (checked on the phone: 34 this month)
 - [x] Invoice detail: lines, totals, copyable number, cancelled reason, Share PDF (checked on the phone), Cancel with reason (`invoices.cancel` only; not tried yet: needs an Admin)
 - [x] After saving a new invoice, its detail opens
-- [ ] Invoices: server-side search (the API has no `search` on `/invoices`; search only covers the loaded pages)
+- [ ] Invoices: server-side search. `GET /invoices` and `/invoices/stats` take `search` now (changelog 13/12; live on the demo API, checked 14/12: 1508 → 0 for a nonsense word). Search still only covers the loaded pages
 - [x] Outlets tab: offline list, search (name, owner, phone, address, area), distributor chips with counts, location pin, Not synced badge, pull to refresh, add outlet (asks the distributor when there are several) (checked on the phone: 20 outlets)
 - [x] Outlet detail: details, Call, Open Map (opens Google Maps, checked), New Invoice with the outlet chosen, latest invoices (server + unsent)
 - [x] Attendance tab: today banner (also on Home), month grid with letters (P, I, A, O, H, S), day list with time spans, day sheet with both selfies (checked on the phone with Arif's real December)
@@ -149,6 +147,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Primary sales / collections: recording form (`*.create`; Farhana has it): Record on either list. Distributor (active ones, with their SOs; the list's distributor to start), date (today by default, never later), credit to (the SOs serving it on that date: the only one picked, a choice when several, none: the server credits whoever served), amount (more than 0, 12 digits, 2 decimals, lakh preview), Paid by for a collection, reference and note. Asks before saving ("Record ৳ 1,25,000.00?", whose target, can't be edited later), `DISTRIBUTOR_NOT_ASSIGNED` on the SO, `SO_REQUIRED` explained; after saving, the list shows that month (7 tests incl. 1.4×). Seen on the phone 14/12 (Farhana, Collections): Record → Lake View Traders, Arif picked by himself, ৳ 1,25,000.00 Cash, confirm shown, Check again, Back asked to discard. Then saved for real 14/12 10:18: ৳ 1.00 Cash for Lake View Traders, credited to Arif ("Collection of ৳ 1.00 recorded", Dec total ৳ 17,34,501.00, outstanding ৳ 25,07,999.00), then voided with "App test entry" ("Collection voided", totals back to ৳ 17,34,500.00 / ৳ 25,08,000.00; the entry stays, crossed out, "6 entries · 1 void"). The reference typed on the phone didn't land (a tap missed the field after the keyboard moved the layout), nothing wrong in the app
 - [x] Primary sales / collections: the distributor list (filter and Record picker) loads every page of 100, not only the first (14/12, test with 150)
 - [x] Payslips (read only, More → Payslips): months with net pay and Paid / Partly paid / Unpaid; detail with net pay, paid and due, earnings and gross, deductions in red incl. absence (days × day rate), payments, office note; works offline from the last load (checked on the phone: Nov 2026 ৳ 28,000.00 − ৳ 700.00 − ৳ 1,076.92 = ৳ 26,223.08)
+- [ ] Payslip "Download PDF" (changelog 12/12, docs/api/payroll.md#payslip-pdf-f-38): `GET /payroll/me/payslips/:id/pdf`, opened in the system viewer. Live on the demo API (checked 14/12: 200 application/pdf)
 
 ## 4. Field tracking (overdue since 09/12)
 - [x] Background service (Android foreground service, type location): starts at check-in in work hours, stops at check-out / end of hours / sign-out / tracking disabled; pings buffered in SQLite and sent in batches of 500 every 2 min and on network return; own DB connection and API client, token shared with the app without reusing a refresh token (test); restarts after reboot or app update

@@ -55,7 +55,7 @@ Moves every invoice of `:id` to the target and deactivates `:id` (it isn't delet
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | POST | `/invoices` | `invoices.create` | Create (idempotent by `id`) |
-| GET | `/invoices` | `invoices.view` | List in scope, newest first, **without `items`**. Filters: `soId`, `distributorId`, `zoneId`, `outletId`, `from`, `to` (`YYYY-MM-DD`, inclusive, on `invoiceDate`), `status` (`active` \| `cancelled`), `page`, `limit` (max 100) |
+| GET | `/invoices` | `invoices.view` | List in scope, newest first, **without `items`**. Filters: `soId`, `distributorId`, `zoneId`, `outletId`, `from`, `to` (`YYYY-MM-DD`, inclusive, on `invoiceDate`), `status` (`active` \| `cancelled`), `search` (invoice number, outlet, distributor or SO name; case-insensitive, contains, max 100), `page`, `limit` (max 100) |
 | GET | `/invoices/stats` | `invoices.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): the list's filters; `{ count, active, cancelled, amount, outlets, previous }`. `amount` sums the active invoices' `total`; `outlets` counts distinct outlets with an active invoice |
 | GET | `/invoices/:id` | `invoices.view` | Detail with items |
 | POST | `/invoices/:id/cancel` | `invoices.cancel` | `{ "reason": "Wrong outlet" }` (1–300). Returns the invoice (`200`); already cancelled is `409 CONFLICT`. Excluded from all totals. Audited. Invoices are never edited |

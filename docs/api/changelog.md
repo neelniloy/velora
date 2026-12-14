@@ -3,6 +3,12 @@
 > **Mobile dev: check this file whenever you pull.** Every API change is listed here, newest first.
 > Tags: `ADDED` · `CHANGED` · `BREAKING` · `REMOVED` · `DEPLOYED` (now live on staging or prod)
 
+## 2026-12-13
+- `ADDED` **Invoice search:** `GET /invoices` and `GET /invoices/stats` take `search` (invoice number, outlet, distributor or SO name; case-insensitive, contains, max 100 characters), combined with the other filters and the caller's scope. Local only, not deployed yet. **Mobile:** search on the server instead of only the loaded pages. See [outlets-invoices.md](outlets-invoices.md).
+
+## 2026-12-12
+- `ADDED` **Payslip PDF** (F-38): `GET /payroll/me/payslips/:id/pdf` (`payroll.own_payslip`) and `GET /payroll/payslips/:id/pdf` (`payroll.view`, scoped; audited as `payroll_item.pdf` when it's someone else's). An A4 salary slip, `inline; filename="payslip-<month>.pdf"`. Local only, not deployed yet. **Mobile:** add a "Download PDF" action on the payslip detail. See [payroll.md](payroll.md#payslip-pdf-f-38).
+
 ## 2026-12-11
 - `CHANGED` `POST /products/import` (web only): a file that expands past 64 MB once unzipped, or whose zip is laid out ambiguously, is now `400 VALIDATION_ERROR` with field `file` before it is read (ISS-004). Real Excel files are unaffected. **Mobile:** nothing to change.
 - `CHANGED` A NUL character (`\u0000`) in any body field, query parameter or path value is now **`400 VALIDATION_ERROR`** (`details[].message`: `must not contain a NUL character`), on every endpoint. It used to fail as a `500`. Parallel leave mark and unmark of the same day (`PUT` / `DELETE /attendance/leave/:userId/:date`) now run one after the other instead of sometimes answering `500`. **Mobile:** nothing to change.
