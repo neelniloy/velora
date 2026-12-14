@@ -696,7 +696,7 @@ class _CreatedScreen extends StatelessWidget {
                       minimumSize: const Size.fromHeight(48),
                     ),
                     icon: const Icon(AppIcons.copy, size: 18),
-                    label: const Text('Copy password'),
+                    label: const Text('Copy'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => SharePlus.instance.share(
