@@ -13,10 +13,13 @@ import '../../attendance/data/attendance_models.dart' show shiftMonth;
 import '../../auth/session_controller.dart';
 import '../../home/so_dashboard.dart' show TargetLine, outboxSummaryProvider;
 import '../data/targets.dart';
+import 'set_targets_screen.dart';
 
-/// Targets (docs/api/targets.md "App implementation"): read-only, never an
-/// edit control. An SO sees their own three targets; a manager sees the
-/// team's sum and each SO below them, lowest secondary % first.
+/// Targets (docs/api/targets.md "App implementation"). An SO sees their own
+/// three targets, read-only, with no edit control ever; a manager sees the
+/// team's sum and each SO below them, lowest secondary % first. With
+/// `targets.manage` there's Set targets, and each SO's sheet shows the
+/// month's changes and Change targets.
 class TargetsScreen extends ConsumerStatefulWidget {
   const TargetsScreen({super.key, this.month});
 
@@ -68,6 +71,7 @@ class _TargetsScreenState extends ConsumerState<TargetsScreen> {
         if (t.soId != me.id) t,
     ];
     final isManager = others.isNotEmpty;
+    final canSet = me.can('targets.manage') && isManager;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -144,8 +148,28 @@ class _TargetsScreenState extends ConsumerState<TargetsScreen> {
                         title: 'Sales Officers',
                         action: 'Lowest secondary first',
                       ),
+                      if (canSet) ...[
+                        FilledButton.tonal(
+                          onPressed: () => _set(context),
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          child: Text('Set targets for ${fmt.month(_month)}'),
+                        ),
+                        const SizedBox(height: Space.x3),
+                      ],
                       for (final t in sortTeam(others)) ...[
-                        _SoRow(t: t),
+                        _SoRow(
+                          t: t,
+                          onTap: () => _showSo(
+                            context,
+                            t,
+                            onChange: canSet
+                                ? () => _set(context, soId: t.soId)
+                                : null,
+                          ),
+                        ),
                         const SizedBox(height: Space.x3),
                       ],
                     ],
@@ -154,6 +178,27 @@ class _TargetsScreenState extends ConsumerState<TargetsScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+extension on _TargetsScreenState {
+  Future<void> _set(BuildContext context, {String? soId}) async {
+    final month = _month;
+    final saved = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => SetTargetsScreen(month: month, soId: soId),
+      ),
+    );
+    if (saved == null || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved == 1
+              ? 'Targets saved for ${fmt.month(month)}'
+              : 'Targets saved for $saved Sales Officers',
         ),
       ),
     );
@@ -303,14 +348,15 @@ class _TargetCard extends StatelessWidget {
 
 /// One SO in a manager's list: the secondary bar, and all three on tap.
 class _SoRow extends StatelessWidget {
-  const _SoRow({required this.t});
+  const _SoRow({required this.t, required this.onTap});
   final Targets t;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tone = targetTone(t.secondary.pct);
     return SoftCard(
-      onTap: () => _showSo(context, t),
+      onTap: onTap,
       semanticLabel:
           '${t.soName}, secondary ${t.secondary.pct == null ? 'no target' : fmt.percent(t.secondary.pct)}',
       padding: const EdgeInsets.all(Space.x4),
@@ -354,43 +400,165 @@ class _SoRow extends StatelessWidget {
   }
 }
 
-Future<void> _showSo(BuildContext context, Targets t) =>
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.bg,
-      builder: (_) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x5),
-          child: Column(
+/// [onChange] (with `targets.manage`) adds the month's changes and a
+/// Change targets button.
+Future<void> _showSo(
+  BuildContext context,
+  Targets t, {
+  VoidCallback? onChange,
+}) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  isScrollControlled: true,
+  backgroundColor: AppColors.bg,
+  builder: (sheet) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(Space.x4, 0, Space.x4, Space.x5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.soName, style: AppText.headline),
+          Text(fmt.month(t.month), style: AppText.caption),
+          const SizedBox(height: Space.x4),
+          if (onChange != null) ...[
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(sheet);
+                onChange();
+              },
+              style: FilledButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: Text(t.isSet ? 'Change targets' : 'Set targets'),
+            ),
+            const SizedBox(height: Space.x4),
+          ],
+          _TargetCard(
+            label: 'Primary',
+            line: t.primary,
+            icon: AppIcons.primarySales,
+          ),
+          const SizedBox(height: Space.x3),
+          _TargetCard(
+            label: 'Secondary',
+            line: t.secondary,
+            icon: AppIcons.invoices,
+          ),
+          const SizedBox(height: Space.x3),
+          _TargetCard(
+            label: 'Collection',
+            line: t.collection,
+            icon: AppIcons.collections,
+          ),
+          if (onChange != null) _History(soId: t.soId, month: t.month),
+        ],
+      ),
+    ),
+  ),
+);
+
+/// Who the SO reports to and every change to this month's targets
+/// (`GET /targets/:soId/:month`), newest first.
+class _History extends ConsumerWidget {
+  const _History({required this.soId, required this.month});
+  final String soId;
+  final String month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final detail = ref.watch(targetDetailProvider((soId, month)));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: 'Changes this month'),
+        switch (detail) {
+          AsyncData(:final value) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.soName, style: AppText.headline),
-              Text(fmt.month(t.month), style: AppText.caption),
-              const SizedBox(height: Space.x4),
-              _TargetCard(
-                label: 'Primary',
-                line: t.primary,
-                icon: AppIcons.primarySales,
+              if (value.history.isEmpty)
+                Text(
+                  'No changes made in the app or on the web for this month.',
+                  style: AppText.caption,
+                ),
+              for (final h in value.history) ...[
+                _ChangeCard(h: h),
+                const SizedBox(height: Space.x3),
+              ],
+              if (value.chain.isNotEmpty) ...[
+                const SizedBox(height: Space.x3),
+                Text('Reports to ${value.chain.first}', style: AppText.caption),
+              ],
+              if (value.distributors.isNotEmpty)
+                Text(
+                  'Distributors: ${value.distributors.join(', ')}',
+                  style: AppText.caption,
+                ),
+            ],
+          ),
+          AsyncError(:final error) => Row(
+            children: [
+              Expanded(
+                child: Text(friendlyError(error), style: AppText.caption),
               ),
-              const SizedBox(height: Space.x3),
-              _TargetCard(
-                label: 'Secondary',
-                line: t.secondary,
-                icon: AppIcons.invoices,
-              ),
-              const SizedBox(height: Space.x3),
-              _TargetCard(
-                label: 'Collection',
-                line: t.collection,
-                icon: AppIcons.collections,
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(targetDetailProvider((soId, month))),
+                child: const Text('Try again'),
               ),
             ],
           ),
-        ),
+          _ => const LinearProgressIndicator(color: AppColors.primary),
+        },
+      ],
+    );
+  }
+}
+
+class _ChangeCard extends StatelessWidget {
+  const _ChangeCard({required this.h});
+  final TargetChange h;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = h.before, a = h.after;
+    final lines = [
+      ('Primary', b?.primary, a?.primary),
+      ('Secondary', b?.secondary, a?.secondary),
+      ('Collection', b?.collection, a?.collection),
+    ];
+    return SoftCard(
+      padding: const EdgeInsets.all(Space.x4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            b == null ? 'Set by ${h.actorName}' : 'Changed by ${h.actorName}',
+            style: AppText.bodyStrong,
+          ),
+          Text(fmt.dateTime(h.at), style: AppText.caption),
+          const SizedBox(height: Space.x2),
+          for (final (label, was, now) in lines)
+            // A first set shows all three; a revision only what moved.
+            if (b == null ||
+                normalizeAmount(was ?? '') != normalizeAmount(now ?? ''))
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  b == null
+                      ? '$label ${fmt.money(now)}'
+                      : '$label ${fmt.money(was)} → ${fmt.money(now)}',
+                  style: AppText.caption.copyWith(
+                    color: AppColors.text,
+                    fontFeatures: AppText.tabular,
+                  ),
+                ),
+              ),
+        ],
       ),
     );
+  }
+}
 
 class _Error extends StatelessWidget {
   const _Error({required this.message, required this.onRetry});
