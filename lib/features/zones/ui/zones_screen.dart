@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
 import '../../../core/format/format.dart' as fmt;
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
@@ -14,6 +15,8 @@ import '../../../core/widgets/retry_message.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
+import '../../distributors/data/distributors.dart' show DistributorSo;
+import '../../territory/ui/assign_so_screen.dart';
 import '../data/zones.dart';
 
 String _plural(int n, String one, [String? many]) =>
@@ -474,6 +477,7 @@ class _AreaBody extends ConsumerWidget {
                   style: AppText.caption,
                 ),
               ),
+              _PostButton(z: z, a: a, current: v.data),
             ],
             AsyncValue(value: final v?) => [
               if (v.savedAt != null)
@@ -490,25 +494,47 @@ class _AreaBody extends ConsumerWidget {
                   onTap: canSeeUsers
                       ? () => context.push(Routes.user(so.id))
                       : null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Text(so.name, style: AppText.bodyStrong),
-                      Text(
-                        [
-                          if (so.phone != null) so.phone!,
-                          if (so.startsOn != null)
-                            'since ${fmt.date(so.startsOn)}',
-                        ].join(' · '),
-                        style: AppText.caption.copyWith(
-                          fontFeatures: AppText.tabular,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(so.name, style: AppText.bodyStrong),
+                            Text(
+                              [
+                                if (so.phone != null) so.phone!,
+                                if (so.startsOn != null)
+                                  'since ${fmt.date(so.startsOn)}',
+                              ].join(' · '),
+                              style: AppText.caption.copyWith(
+                                fontFeatures: AppText.tabular,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                      if (v.savedAt == null)
+                        PopupMenuButton<void>(
+                          tooltip: 'More for ${so.name}',
+                          icon: const Icon(
+                            AppIcons.more,
+                            size: Sizes.iconSm,
+                            color: AppColors.textSecondary,
+                          ),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              onTap: () => _endPosting(context, ref, a, so),
+                              child: const Text('End posting'),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(height: Space.x2),
               ],
+              if (v.savedAt == null) _PostButton(z: z, a: a, current: v.data),
             ],
             AsyncValue(:final error?) => [
               RetryMessage(
@@ -522,4 +548,115 @@ class _AreaBody extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Post an SO to the area: only while the area and its zone are active.
+class _PostButton extends ConsumerWidget {
+  const _PostButton({required this.z, required this.a, required this.current});
+  final Zone z;
+  final Area a;
+  final List<DistributorSo> current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!a.isActive || !z.isActive) {
+      return Padding(
+        padding: const EdgeInsets.only(top: Space.x2),
+        child: Text(
+          'Inactive: nobody can be posted here.',
+          style: AppText.caption,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.x2),
+      child: OutlinedButton.icon(
+        onPressed: () async {
+          final repo = ref.read(zonesRepositoryProvider);
+          final done = await Navigator.of(context).push<bool>(
+            MaterialPageRoute(
+              builder: (_) => AssignSoScreen(
+                to: AssignTo.area,
+                placeName: a.name,
+                currentIds: {for (final s in current) s.id},
+                assign: (soId, startsOn) => repo.postSo(a.id, soId, startsOn),
+              ),
+            ),
+          );
+          if (done != true || !context.mounted) return;
+          ref
+            ..invalidate(areaSalesOfficersProvider(a.id))
+            ..invalidate(zonesProvider);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text('SO posted to ${a.name}')));
+        },
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(Sizes.touchTarget),
+          side: const BorderSide(color: AppColors.borderStrong),
+          foregroundColor: AppColors.fg,
+        ),
+        icon: const Icon(AppIcons.plus, size: Sizes.iconSm),
+        label: const Text('Post SO'),
+      ),
+    );
+  }
+}
+
+Future<void> _endPosting(
+  BuildContext context,
+  WidgetRef ref,
+  Area a,
+  DistributorSo so,
+) async {
+  final ok =
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('End ${so.name}’s posting?'),
+          content: Text(
+            '${so.name} is no longer posted to ${a.name} from today: leaving '
+            'it no longer raises a zone-exit alert, unless it is one of their '
+            'other areas.\n\nThe history is kept.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              child: const Text('End posting'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+  if (!ok || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  try {
+    await ref.read(zonesRepositoryProvider).endPosting(a.id, so.id);
+    messenger.showSnackBar(
+      SnackBar(content: Text('${so.name} is no longer posted to ${a.name}')),
+    );
+  } on ApiException catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          e.code == 'NOT_FOUND'
+              ? '${so.name} is no longer posted to ${a.name}.'
+              : 'Not ended. ${friendlyError(e)}',
+        ),
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Not ended. ${friendlyError(e)}')),
+    );
+  }
+  ref
+    ..invalidate(areaSalesOfficersProvider(a.id))
+    ..invalidate(zonesProvider);
 }

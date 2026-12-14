@@ -120,6 +120,32 @@ class ZonesRepository {
           for (final s in j as List) DistributorSo.fromJson((s as Map).cast()),
         ],
       );
+
+  /// `POST /areas/:id/sales-officers`: posts an SO to the area from
+  /// [startsOn] (not later than today). Returns the area's SOs now.
+  Future<List<DistributorSo>> postSo(
+    String areaId,
+    String soId,
+    String startsOn,
+  ) async => _sos(
+    (await _api.post<List<dynamic>>(
+      '/areas/$areaId/sales-officers',
+      body: {'soId': soId, 'startsOn': startsOn},
+    )).data,
+  );
+
+  /// `DELETE /areas/:id/sales-officers/:soId`: the posting ends today;
+  /// the history is kept.
+  Future<List<DistributorSo>> endPosting(String areaId, String soId) async =>
+      _sos(
+        (await _api.delete<List<dynamic>>(
+          '/areas/$areaId/sales-officers/$soId',
+        )).data,
+      );
+
+  List<DistributorSo> _sos(List<dynamic> j) => [
+    for (final s in j) DistributorSo.fromJson((s as Map).cast()),
+  ];
 }
 
 final zonesRepositoryProvider = Provider(

@@ -14,6 +14,7 @@ import 'package:velora/features/auth/models/me.dart';
 import 'package:velora/features/auth/session_controller.dart';
 import 'package:velora/features/distributors/ui/distributor_detail_screen.dart';
 import 'package:velora/features/territory/ui/assign_so_screen.dart';
+import 'package:velora/features/zones/ui/zones_screen.dart';
 
 import 'support/fake_server.dart';
 
@@ -173,13 +174,15 @@ void main() {
     _World world, {
     SessionController Function() session = _Admin.new,
     double textScale = 1.0,
+    Widget home = const DistributorDetailScreen(id: 'd1'),
+    (int, Object?) Function(RequestOptions)? handler,
   }) async {
     tester.view.physicalSize = const Size(360 * 3, 740 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     FlutterSecureStorage.setMockInitialValues({});
     final store = SecureStore();
-    final server = FakeServer(world.handle);
+    final server = FakeServer(handler ?? world.handle);
     final dio = Dio(BaseOptions(baseUrl: 'https://api.test/api/v1'))
       ..httpClientAdapter = server;
     await tester.pumpWidget(
@@ -203,7 +206,7 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
-          home: const DistributorDetailScreen(id: 'd1'),
+          home: home,
         ),
       ),
     );
@@ -217,7 +220,9 @@ void main() {
         120,
         scrollable: find
             .descendant(
-              of: find.byType(DistributorDetailScreen),
+              of: find.byWidgetPredicate(
+                (w) => w is DistributorDetailScreen || w is AreaDetailScreen,
+              ),
               matching: find.byType(Scrollable),
             )
             .first,
@@ -393,5 +398,175 @@ void main() {
     expect(find.text('Shakil Ahmed'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await unmount(tester);
+  });
+
+  group('area postings', () {
+    late List<Map<String, Object?>> posted;
+    late bool areaActive;
+    (int, Object?)? onPost;
+
+    setUp(() {
+      areaActive = true;
+      onPost = null;
+      posted = [
+        {
+          'id': 'arif',
+          'name': 'Arif Hossain',
+          'phone': '01836471925',
+          'startsOn': '2026-12-11',
+        },
+      ];
+    });
+
+    (int, Object?) handle(RequestOptions o) {
+      if (o.path == '/areas/a1/sales-officers') {
+        if (o.method == 'POST') {
+          if (onPost != null) return onPost!;
+          final b = o.data as Map;
+          posted.add({
+            'id': b['soId'],
+            'name': 'Shakil Ahmed',
+            'phone': '01923768540',
+            'startsOn': b['startsOn'],
+          });
+        }
+        return (o.method == 'POST' ? 201 : 200, {'data': posted});
+      }
+      if (o.method == 'DELETE' &&
+          o.path.startsWith('/areas/a1/sales-officers/')) {
+        posted.removeWhere((s) => s['id'] == o.path.split('/').last);
+        return (200, {'data': posted});
+      }
+      if (o.path == '/zones') {
+        return (
+          200,
+          {
+            'data': [
+              {
+                'id': 'z1',
+                'name': 'Dhaka',
+                'code': 'Z-01',
+                'isActive': true,
+                'distributorCount': 3,
+                'areas': [
+                  {
+                    'id': 'a1',
+                    'zoneId': 'z1',
+                    'name': 'Mohammadpur',
+                    'isActive': areaActive,
+                    'boundary': null,
+                    'salesOfficerCount': posted.length,
+                  },
+                ],
+              },
+            ],
+          },
+        );
+      }
+      return _World().handle(o);
+    }
+
+    testWidgets('post an SO to an area, then end the posting', (tester) async {
+      final server = await pump(
+        tester,
+        _World(),
+        home: const AreaDetailScreen(id: 'a1'),
+        handler: handle,
+      );
+      await reveal(tester, find.text('Post SO'));
+      await tester.ensureVisible(find.text('Post SO'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Post SO'));
+      await settle(tester);
+      expect(find.byType(AssignSoScreen), findsOneWidget);
+
+      await tester.tap(find.text('Pick a Sales Officer'));
+      await settle(tester);
+      expect(find.text('Posted here now'), findsOneWidget);
+      await tester.tap(find.text('Shakil Ahmed'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Post SO'));
+      await settle(tester);
+      expect(find.text('Post Shakil Ahmed to Mohammadpur?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await settle(tester);
+
+      final post = server.calls.singleWhere((c) => c.method == 'POST');
+      expect(post.path, '/areas/a1/sales-officers');
+      expect(post.data, {
+        'soId': 'shakil',
+        'startsOn': fmt.apiDate(DateTime.now()),
+      });
+      expect(find.text('SO posted to Mohammadpur'), findsOneWidget);
+      await reveal(tester, find.byTooltip('More for Shakil Ahmed'));
+
+      await tester.tap(find.byTooltip('More for Shakil Ahmed'));
+      await settle(tester);
+      await tester.tap(find.text('End posting'));
+      await settle(tester);
+      expect(find.text('End Shakil Ahmed’s posting?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'End posting'));
+      await settle(tester);
+      expect(
+        server.calls.singleWhere((c) => c.method == 'DELETE').path,
+        '/areas/a1/sales-officers/shakil',
+      );
+      expect(
+        find.text('Shakil Ahmed is no longer posted to Mohammadpur'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('More for Shakil Ahmed'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('posting refused: already posted', (tester) async {
+      onPost = (
+        409,
+        {
+          'error': {
+            'code': 'ALREADY_ASSIGNED',
+            'message': 'Already posted',
+            'details': [],
+          },
+        },
+      );
+      await pump(
+        tester,
+        _World(),
+        home: const AreaDetailScreen(id: 'a1'),
+        handler: handle,
+      );
+      await reveal(tester, find.text('Post SO'));
+      await tester.ensureVisible(find.text('Post SO'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Post SO'));
+      await settle(tester);
+      await tester.tap(find.text('Pick a Sales Officer'));
+      await settle(tester);
+      await tester.tap(find.text('Shakil Ahmed'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Post SO'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await settle(tester);
+      expect(
+        find.text('Shakil Ahmed is already posted to Mohammadpur.'),
+        findsOneWidget,
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('inactive area: nobody can be posted', (tester) async {
+      areaActive = false;
+      await pump(
+        tester,
+        _World(),
+        home: const AreaDetailScreen(id: 'a1'),
+        handler: handle,
+      );
+      await reveal(tester, find.text('Inactive: nobody can be posted here.'));
+      expect(find.text('Post SO'), findsNothing);
+      await unmount(tester);
+    });
   });
 }
