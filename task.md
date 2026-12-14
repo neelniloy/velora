@@ -57,7 +57,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Restricted-session handling (password change / 2FA setup required)
 - [x] Tests: 29 passing (247 in the app now)
 - [x] 2FA setup screen and "Skip for now" checked on the phone (Rakibul, Mahmudul, Farhana; all three skipped)
-- [ ] 2FA: entering a code (setup and login) not tried on the phone
+- [ ] 2FA: entering a code (setup and login) not tried on the phone. None of the 9 test accounts has two-factor on (checked 14/12: all `enabled: false`); the user's code-screen screenshot (12:57, another phone) came from some other account
 - [x] Code input: keyboard comes back on return to the app (it stayed hidden after switching to the authenticator app, focus kept) and on a tap when the field already has focus (`d8ba453`). Not yet seen on the phone
 - [x] More → Profile (read only from `/auth/me`: name, role, mobile, email, reports to, distributors, zones/areas, work days and hours for tracked staff, when this sign-in ends; pull to refresh; offline from the saved profile). Checked on the phone (Arif): every field right, sign-in ends 18/12/2026 4:51 pm
 - [x] More → Two-factor: on/off, required or optional, recovery codes left (red at 3 or fewer); Turn On (the setup screen with Back, no Skip or Log Out), Make New Recovery Codes (code sheet, then the codes once: Back blocked until "I've saved these codes"), Turn Off only when not required; buttons off while offline. Recovery codes can now be shared as well as copied (tests incl. 1.4× on a 360 dp phone)
@@ -120,6 +120,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] Selfie optional for Admin and Super Admin ("without a photo" button); tracking still follows `me.tracking.enabled`
   - [x] Check-out notes (`address` not sent: no reverse geocoding in the app)
   - [x] Missed check-out popup seen on the phone with a real missed day (Shakil 12/12, sent 13/12 9:04 am; can't be skipped, back after a restart)
+- [x] Missed check-out popup asked again on every return to the app (`d1107a9`): Rakibul's app was left open overnight and showed Home with no popup on 14/12 although the server had the 13/12 day blocking; it only asked at start. After the fresh install (14/12 8:44 am) the popup showed. The return-to-app path itself not yet seen on the phone
   - [x] Payslip: `lateDates`, `lateDeductionDays`, `lateDaysUntilNext`, `deductionDays`
   - [x] Notification types `checkout_request_*`: approved and rejected open the day's month in Attendance; submitted (Admins) shows the text, since reviewing is on the web
 - [x] **Maps: Google Maps (D-056)** on Android: key in `android/local.properties` (`MAPS_API_KEY`, not in git), into the manifest at build time; the field alert map shows Google Maps with the white-ringed dot (seen on the phone 12/12, Rakibul, Shakil's zone-exit alert); without a key the app keeps OpenStreetMap (tests). Package `com.velora.app`, debug SHA-1 `75:4D:77:FC:E3:F3:0D:98:84:FF:F4:8F:41:32:90:16:18:B7:49:AB`, upload SHA-1 `04:66:47:EC:D5:B5:96:97:1B:1B:62:3D:33:13:70:F3:61:29:C0:53`
