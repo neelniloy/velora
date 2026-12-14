@@ -5,7 +5,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## Start here (next session)
 
-**State at 11:15 pm 14/12.** 338 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has a **debug** build of today's code, signed in as **Farhana** (Admin), every permission granted, text size normal (1.0). The phone also runs the user's other app (contract_farming): leave it in front when done. The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: ask the user (never written down). All demo data is dummy: real test saves need no OK, but clean up after.
+**State at 11:30 pm 14/12.** 338 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has a **debug** build of today's code, signed in as **Farhana** (Admin), every permission granted, text size normal (1.0). The phone also runs the user's other app (contract_farming): leave it in front when done. The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: in Claude's memory (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after.
 
 **Client check build** (given to the user 13/12 to pass on): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-13.apk` (release, demo server, upload key, 1.0.0 (1), `9a06bc9`). Only the .apk goes to the client, never that folder (its README has the key password).
 
@@ -30,12 +30,11 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 3. **Field tracking card and battery** in Sync status during tracking (section 4).
 4. **Camera screen at the largest text** at a check-in or check-out (section 2).
 5. ~~Two-factor code entry~~: passed 14/12 (section 1).
-6. **Approve a pending user** (section 5, needs the test password): as Rakibul add a person (pending), then as Farhana Approve it.
+6. ~~Approve a pending user~~: passed 11:26 pm 14/12 (section 5).
 
 **Waiting on the backend team** (pass on; not app work):
 - `GET /invoices` has no `search`.
-- ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch.
-- One pending user below Admin, to try Approve / Reject on the phone.
+- ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch. Also the app-test leftovers: active SO "App Test Approve" (01799123458), inactive "App Test Zone" / "App Test Area" / "App Test Product".
 - An SO has no way to answer their own open alert once the buzzer is gone: the SO dashboard gives only `openAlerts` (a count) and `GET /tracking/alerts` needs `tracking.view`. Could SOs get their own open alerts (ids, type, started) to answer with `/so-response`?
 - A zone exit seems to be raised once when the SO leaves their area: Shakil stayed outside after his 9:05 alert was resolved at 9:24 and no new one came (pings kept arriving). Is that the intended rule?
 - Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
@@ -172,7 +171,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Management Home checked on the phone (Rakibul; Farhana for zone chips): figures match the drill-down and Arif's Targets; fixed "1 invoices"
 - [x] Approvals (`users.approve` + `users.view`; More → Approvals with a red count, and the Management Home approvals row): pending users with role, phone, employee code, reports to, added by and when; Approve (confirm) and Reject (reason required); someone else deciding first or a role at/above mine handled; count and dashboard refresh after each decision (tests)
 - [x] Approvals opens for Admins only (Farhana; RMM and ASM correctly don't see it); empty state checked
-- [ ] Approvals: Approve / Reject on the phone (needs a pending user: someone below Admin adds one on the web)
+- [x] Approvals: Approve / Reject on the phone. Reject 14/12 ("App Test Person"). Approve 11:26 pm 14/12: Rakibul sent "App Test Approve" (01799123458, SO under him); Farhana's More showed "Approvals, 1 waiting"; Approve → confirm → "App Test Approve approved", empty state; Users shows them Active, created and approved times on their page. Leftover: they stay an active SO (the app has no deactivate; ask the backend team to remove before launch)
 - [x] Drill-down (`reports.view`; Reports tab, and the Management Home month cards and Today card): zone › distributor › SO › the SO's invoices (or primary sales / collections), metric switch and period (today, this month, last month, custom up to 366 days) kept as you go deeper, tappable breadcrumb, back steps up a level, total and % of total per row, uncredited row not tappable, invoices open their detail, ledger entries their details (tests incl. the full tap path against a fake server)
 - [x] Drill-down checked on the phone (Rakibul): zone › distributor › SO › invoices › invoice detail, totals add up at every level
 - [x] Field Activity (`tracking.view`, Field tab; the Management Home field card opens it on open alerts): team alerts newest first, Open / Today / 7 days / 30 days / type filters, SO, type, zone, started, how long, Open / Resolved, escalation level; re-read every minute and on return to the app; load more
