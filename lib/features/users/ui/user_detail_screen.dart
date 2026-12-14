@@ -92,7 +92,10 @@ class _Body extends ConsumerWidget {
 
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () => ref.refresh(userDetailProvider(u.id).future),
+      onRefresh: () {
+        ref.invalidate(directReportsProvider(u.id));
+        return ref.refresh(userDetailProvider(u.id).future);
+      },
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           Space.x4,
@@ -160,6 +163,7 @@ class _Body extends ConsumerWidget {
               ],
             ),
           ),
+          _Team(user: u),
           const SectionHeader(title: 'Account'),
           SoftCard(
             child: Column(
@@ -180,6 +184,63 @@ class _Body extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+/// Their direct reports, each opening their own details: a manager walks
+/// down their tree this way (users-roles.md "My team"). Hidden for people
+/// nobody reports to.
+class _Team extends ConsumerWidget {
+  const _Team({required this.user});
+  final UserDetail user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final team = ref.watch(directReportsProvider(user.id));
+    return switch (team) {
+      AsyncData(:final value) when value.isEmpty => const SizedBox.shrink(),
+      AsyncData(:final value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            title: 'Team',
+            action: value.length == 1 ? '1 person' : '${value.length} people',
+          ),
+          SoftCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (i, p) in value.indexed) ...[
+                  if (i > 0) const Divider(height: 1, indent: Space.x4),
+                  ListTile(
+                    onTap: () => context.push(Routes.user(p.id)),
+                    title: Text(p.name, style: AppText.body),
+                    subtitle: Text(p.roleName, style: AppText.caption),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (p.status != 'active')
+                          StatusPill(
+                            label: userStatus(p.status).$1,
+                            tone: userStatus(p.status).$2,
+                          ),
+                        const Icon(
+                          AppIcons.chevronRight,
+                          size: Sizes.iconSm,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      // Optional extra: a failure here doesn't hide the person.
+      _ => const SizedBox.shrink(),
+    };
   }
 }
 

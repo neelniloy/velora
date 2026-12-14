@@ -77,3 +77,16 @@ final userDetailProvider = FutureProvider.autoDispose
           .get<Map<String, dynamic>>('/users/${Uri.encodeComponent(id)}');
       return UserDetail.fromJson(res.data);
     });
+
+/// Who reports to [id] directly (`GET /users?reportsTo=`), any status, by
+/// name. One page of 100: a manager's direct reports.
+final directReportsProvider = FutureProvider.autoDispose
+    .family<List<UserDetail>, String>((ref, id) async {
+      final res = await ref
+          .read(apiClientProvider)
+          .get<List<dynamic>>('/users', query: {'reportsTo': id, 'limit': 100});
+      return [
+        for (final r in res.data)
+          if (r is Map) UserDetail.fromJson(r.cast()),
+      ];
+    });

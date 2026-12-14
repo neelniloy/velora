@@ -120,7 +120,7 @@ void main() {
         (o) => (200, {'data': _user()}),
         scale: scale,
       );
-      expect(server.calls.single.path, '/users/u1');
+      expect(server.count('/users/u1'), 1);
       expect(find.text('Shakil Ahmed Chowdhury Rahman'), findsOneWidget);
       expect(find.text('Active'), findsOneWidget);
       expect(find.text('Sales Officer'), findsOneWidget);
@@ -133,6 +133,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('team: direct reports, pending marked, each opens', (
+    tester,
+  ) async {
+    final server = await pump(
+      tester,
+      (o) => o.path == '/users'
+          ? (
+              200,
+              {
+                'data': [
+                  _user()..addAll({'id': 'a', 'name': 'Arif Hossain'}),
+                  _user(status: 'pending')
+                    ..addAll({'id': 'r', 'name': 'Rahim Uddin'}),
+                ],
+                'meta': {'total': 2},
+              },
+            )
+          : (200, {'data': _user()}),
+    );
+    final team = server.calls.singleWhere((c) => c.path == '/users');
+    expect(team.queryParameters['reportsTo'], 'u1');
+    await tester.scrollUntilVisible(find.text('Rahim Uddin'), 200);
+    expect(find.text('2 people'), findsOneWidget);
+    expect(find.text('Arif Hossain'), findsOneWidget);
+    expect(find.text('Pending approval'), findsOneWidget);
+  });
 
   testWidgets('a pending user: no attendance link', (tester) async {
     await pump(tester, (o) => (200, {'data': _user(status: 'pending')}));

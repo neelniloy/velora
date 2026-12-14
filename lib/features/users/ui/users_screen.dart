@@ -30,6 +30,9 @@ class UsersScreen extends ConsumerStatefulWidget {
   ConsumerState<UsersScreen> createState() => _UsersScreenState();
 }
 
+/// Sales Officers: nobody reports to them.
+const _lowestLevel = 10;
+
 class _UsersScreenState extends ConsumerState<UsersScreen> {
   final _searchText = TextEditingController();
   Timer? _debounce;
@@ -188,6 +191,26 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                         ],
                       ),
                     ),
+                    if (me.role.level > _lowestLevel) ...[
+                      const SizedBox(height: Space.x3),
+                      SoftCard(
+                        onTap: () => context.push(Routes.user(me.id)),
+                        child: Row(
+                          children: [
+                            const IconCircle(icon: AppIcons.users, size: 40),
+                            const SizedBox(width: Space.x3),
+                            Expanded(
+                              child: Text('My team', style: AppText.body),
+                            ),
+                            const Icon(
+                              AppIcons.chevronRight,
+                              size: Sizes.iconSm,
+                              color: AppColors.textTertiary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (waiting != null && waiting > 0) ...[
                       const SizedBox(height: Space.x3),
                       SoftCard(
