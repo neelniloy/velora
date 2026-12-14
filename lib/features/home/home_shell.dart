@@ -10,6 +10,7 @@ import '../auth/session_controller.dart';
 import '../dashboard/ui/management_home_screen.dart';
 import '../reports/ui/drill_down_screen.dart';
 import '../field/ui/field_activity_screen.dart';
+import '../attendance/data/attendance_repository.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
@@ -133,6 +134,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // connection, which this one's live queries don't see: re-read them.
       ref.read(databaseProvider).refreshLiveQueries();
       ref.read(sessionProvider.notifier).reloadMe().catchError((_) {});
+      // A day left open shows its missed check-out popup only once the
+      // server closes it at night: an app left open since then asks again.
+      ref.invalidate(blockingDayProvider);
       _startSync();
     }
   }
