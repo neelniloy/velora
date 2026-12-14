@@ -90,8 +90,8 @@ class Zone {
   );
 }
 
-/// Zones and their areas (`zones.manage`), read-only. Inactive ones are
-/// loaded too and filtered on the phone.
+/// Zones and their areas (`zones.manage`). Inactive ones are loaded too
+/// and filtered on the phone.
 class ZonesRepository {
   ZonesRepository(this._api, this._db);
   final ApiClient _api;
@@ -142,6 +142,60 @@ class ZonesRepository {
           '/areas/$areaId/sales-officers/$soId',
         )).data,
       );
+
+  /// `POST /zones` (`zones.manage`). Names and codes are unique,
+  /// whatever the case.
+  Future<Zone> createZone(String name, {String? code}) async => Zone.fromJson(
+    (await _api.post<Map<String, dynamic>>(
+      '/zones',
+      body: {'name': name, 'code': ?code},
+    )).data,
+  );
+
+  /// `PATCH /zones/:id`: rename (and recode), or `isActive`.
+  Future<Zone> updateZone(
+    String id, {
+    String? name,
+    String? code,
+    bool? isActive,
+  }) async => Zone.fromJson(
+    (await _api.patch<Map<String, dynamic>>(
+      '/zones/$id',
+      body: {'name': ?name, 'code': ?code, 'isActive': ?isActive},
+    )).data,
+  );
+
+  /// `POST /zones/:id/merge`: moves every area and distributor into
+  /// [intoZoneId], then deactivates this zone. Returns the target zone.
+  Future<Zone> mergeZone(String id, String intoZoneId) async => Zone.fromJson(
+    (await _api.post<Map<String, dynamic>>(
+      '/zones/$id/merge',
+      body: {'intoZoneId': intoZoneId},
+    )).data,
+  );
+
+  /// `POST /areas`: a new area in an active zone; its name is unique in
+  /// the zone.
+  Future<Area> createArea(String zoneId, String name) async => Area.fromJson(
+    (await _api.post<Map<String, dynamic>>(
+      '/areas',
+      body: {'zoneId': zoneId, 'name': name},
+    )).data,
+  );
+
+  /// `PATCH /areas/:id`: rename, `isActive`, or `zoneId` (moves the area
+  /// and its distributors). The boundary is left as it is.
+  Future<Area> updateArea(
+    String id, {
+    String? name,
+    bool? isActive,
+    String? zoneId,
+  }) async => Area.fromJson(
+    (await _api.patch<Map<String, dynamic>>(
+      '/areas/$id',
+      body: {'name': ?name, 'isActive': ?isActive, 'zoneId': ?zoneId},
+    )).data,
+  );
 
   List<DistributorSo> _sos(List<dynamic> j) => [
     for (final s in j) DistributorSo.fromJson((s as Map).cast()),

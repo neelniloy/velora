@@ -18,6 +18,7 @@ import '../../auth/session_controller.dart';
 import '../../distributors/data/distributors.dart' show DistributorSo;
 import '../../territory/ui/assign_so_screen.dart';
 import '../data/zones.dart';
+import 'zone_edit.dart';
 
 String _plural(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : (many ?? '${one}s')}';
@@ -34,9 +35,10 @@ String areaFacts(Area a) => [
   a.hasBoundary ? 'Boundary drawn' : 'No boundary',
 ].join(' · ');
 
-/// Zones with their areas (`GET /zones?includeInactive=true`), read-only:
-/// search zones and areas, Active / Inactive / All, a zone opens to its
-/// areas, an area opens its boundary and SOs.
+/// Zones with their areas (`GET /zones?includeInactive=true`): search
+/// zones and areas, Active / Inactive / All, a zone opens to its areas, an
+/// area opens its boundary and SOs. With `zones.manage` (and a live list):
+/// add a zone, and each zone's ⋮ (zone_edit.dart).
 class ZonesScreen extends ConsumerStatefulWidget {
   const ZonesScreen({super.key});
 
@@ -92,13 +94,22 @@ class _ZonesState extends ConsumerState<ZonesScreen> {
       false: all.where((z) => !z.isActive).length,
     };
     final shown = [for (final z in all) ?_filtered(z)];
+    final session = ref.watch(sessionProvider);
+    final canManage =
+        session is SignedIn &&
+        session.me.can('zones.manage') &&
+        zones.hasValue &&
+        savedAt == null;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
         child: Column(
           children: [
-            const SoftHeader(title: 'Zones & Areas'),
+            SoftHeader(
+              title: 'Zones & Areas',
+              trailing: canManage ? const AddZoneButton() : null,
+            ),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,
@@ -170,6 +181,12 @@ class _ZonesState extends ConsumerState<ZonesScreen> {
                       for (final z in shown) ...[
                         _ZoneCard(
                           z: z,
+                          menu: canManage
+                              ? ZoneMenu(
+                                  zone: all.firstWhere((x) => x.id == z.id),
+                                  all: all,
+                                )
+                              : null,
                           // Searching opens every zone it finds.
                           open: _search.isNotEmpty || _open.contains(z.id),
                           onToggle: () => setState(
@@ -196,8 +213,10 @@ class _ZoneCard extends StatelessWidget {
     required this.z,
     required this.open,
     required this.onToggle,
+    this.menu,
   });
   final Zone z;
+  final Widget? menu;
   final bool open;
   final VoidCallback onToggle;
 
@@ -247,6 +266,7 @@ class _ZoneCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    ?menu,
                     if (z.areas.isNotEmpty)
                       AnimatedRotation(
                         turns: open ? 0.5 : 0,
@@ -347,13 +367,27 @@ class AreaDetailScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final canPostings =
         session is SignedIn && session.me.can('assignments.manage');
+    final canManage =
+        session is SignedIn &&
+        session.me.can('zones.manage') &&
+        zones.value?.savedAt == null;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
         child: Column(
           children: [
-            const SoftHeader(title: 'Area'),
+            SoftHeader(
+              title: 'Area',
+              trailing: switch ((zone, area)) {
+                (final z?, final a?) when canManage => AreaMenu(
+                  zone: z,
+                  area: a,
+                  all: zones.value!.data,
+                ),
+                _ => null,
+              },
+            ),
             Expanded(
               child: switch ((zone, area)) {
                 (final z?, final a?) => RefreshIndicator(
