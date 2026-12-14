@@ -39,6 +39,8 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - A zone exit seems to be raised once when the SO leaves their area: Shakil stayed outside after his 9:05 alert was resolved at 9:24 and no new one came (pings kept arriving). Is that the intended rule?
 - Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
 
+- Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP. Is the demo setting backwards?
+- `/api/docs-json` (Swagger) gives 404: could the mobile team get access? (e.g. to confirm whether a zone `code` is required; the app treats it as optional.)
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
 ## 0. Setup
