@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/format/format.dart' as fmt;
@@ -254,9 +255,34 @@ class PayslipDetailScreen extends ConsumerWidget {
   }
 }
 
+/// Opens a saved PDF in the phone's own viewer; false when no app can.
+typedef PdfOpener = Future<bool> Function(String path);
+
+final pdfOpenerProvider = Provider<PdfOpener>(
+  (ref) =>
+      (path) async =>
+          (await OpenFilex.open(path, type: 'application/pdf')).type ==
+          ResultType.done,
+);
+
+/// Hands a saved PDF to the share sheet (print, save, send).
+typedef PdfSharer = Future<void> Function(String path, String title);
+
+final pdfSharerProvider = Provider<PdfSharer>(
+  (ref) =>
+      (path, title) => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path, mimeType: 'application/pdf')],
+          subject: title,
+          title: title,
+        ),
+      ),
+);
+
 /// "Download PDF" (payroll.md "Payslip PDF"): fetches the server's salary
-/// slip and hands it to the share sheet, where it can be opened in a PDF
-/// viewer, printed or saved. Needs the server, unlike the rest of the page.
+/// slip and opens it in the phone's PDF viewer (which can print, save or
+/// share it); the share sheet only when no viewer is installed. Needs the
+/// server, unlike the rest of the page.
 class PayslipPdfButton extends ConsumerStatefulWidget {
   const PayslipPdfButton({super.key, required this.payslip});
   final Payslip payslip;
@@ -273,14 +299,13 @@ class _PayslipPdfButtonState extends ConsumerState<PayslipPdfButton> {
     setState(() => _busy = true);
     try {
       final file = await ref.read(payslipRepositoryProvider).downloadPdf(p);
-      final title = 'Payslip, ${fmt.month(p.month)}';
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: title,
-          title: title,
-        ),
-      );
+      final opened = await ref.read(pdfOpenerProvider)(file.path);
+      if (!opened) {
+        await ref.read(pdfSharerProvider)(
+          file.path,
+          'Payslip, ${fmt.month(p.month)}',
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
