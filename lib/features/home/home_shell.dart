@@ -7,6 +7,7 @@ import '../../core/sync/sync_engine.dart';
 import '../../core/widgets/floating_nav_bar.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../dashboard/data/management_dashboard.dart';
 import '../dashboard/ui/management_home_screen.dart';
 import '../reports/ui/drill_down_screen.dart';
 import '../field/ui/field_activity_screen.dart';
@@ -17,6 +18,7 @@ import '../outlets/ui/outlets_screen.dart';
 import 'home_tab.dart';
 import 'more_screen.dart';
 import 'placeholder_tab.dart';
+import 'so_dashboard.dart';
 import 'so_home_screen.dart';
 
 /// A bottom tab, shown only when the user has its permission.
@@ -137,6 +139,10 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // A day left open shows its missed check-out popup only once the
       // server closes it at night: an app left open since then asks again.
       ref.invalidate(blockingDayProvider);
+      // Field alerts open and close while the app is away (pushes to a
+      // closed app reach only the system): Home's counts are re-read.
+      ref.invalidate(soDashboardProvider);
+      ref.invalidate(managementDashboardProvider);
       _startSync();
     }
   }

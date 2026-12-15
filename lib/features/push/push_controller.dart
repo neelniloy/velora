@@ -12,7 +12,9 @@ import '../../app/router.dart';
 import '../../core/providers.dart';
 import '../../firebase_options.dart';
 import '../auth/session_controller.dart';
+import '../dashboard/data/management_dashboard.dart';
 import '../field/data/field_alerts.dart';
+import '../home/so_dashboard.dart';
 import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_notifications.dart';
 import 'own_alert.dart';
@@ -188,6 +190,11 @@ class PushController extends Notifier<PushMessage?> {
     final m = PushMessage.from(msg.data);
     if (!_dedupe.first(m)) return;
     ref.invalidate(unreadCountProvider);
+    if (m.type.startsWith('field_alert')) {
+      // An alert opened or closed: Home's "still open" cards are stale.
+      ref.invalidate(soDashboardProvider);
+      ref.invalidate(managementDashboardProvider);
+    }
     unawaited(OwnAlert.instance.onPush(m));
     switch (actionFor(m)) {
       case PushAction.buzzManager || PushAction.buzzSo:
