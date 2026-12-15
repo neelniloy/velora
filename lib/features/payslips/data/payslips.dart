@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/saved.dart';
@@ -234,6 +237,16 @@ class PayslipRepository {
         (await _api.get<Map<String, dynamic>>('/payroll/me/payslips/$id')).data,
     (j) => Payslip.fromJson(j as Map<String, dynamic>),
   );
+
+  /// The salary slip as the server prints it (payroll.md "Payslip PDF"),
+  /// saved to a temp file named like the server's `payslip-<month>.pdf`.
+  Future<File> downloadPdf(Payslip p, {Directory? dir}) async {
+    final bytes = await _api.bytes('/payroll/me/payslips/${p.id}/pdf');
+    final to = dir ?? await getTemporaryDirectory();
+    final file = File('${to.path}/payslip-${p.month}.pdf');
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
 }
 
 final payslipRepositoryProvider = Provider<PayslipRepository>(

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/network/error_messages.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
@@ -128,6 +130,8 @@ class PayslipDetailScreen extends ConsumerWidget {
         ),
       ),
       const SizedBox(height: Space.x3),
+      PayslipPdfButton(payslip: p),
+      const SizedBox(height: Space.x3),
 
       _Section(
         title: 'Earnings',
@@ -247,6 +251,66 @@ class PayslipDetailScreen extends ConsumerWidget {
         textAlign: TextAlign.center,
       ),
     ];
+  }
+}
+
+/// "Download PDF" (payroll.md "Payslip PDF"): fetches the server's salary
+/// slip and hands it to the share sheet, where it can be opened in a PDF
+/// viewer, printed or saved. Needs the server, unlike the rest of the page.
+class PayslipPdfButton extends ConsumerStatefulWidget {
+  const PayslipPdfButton({super.key, required this.payslip});
+  final Payslip payslip;
+
+  @override
+  ConsumerState<PayslipPdfButton> createState() => _PayslipPdfButtonState();
+}
+
+class _PayslipPdfButtonState extends ConsumerState<PayslipPdfButton> {
+  bool _busy = false;
+
+  Future<void> _download() async {
+    final p = widget.payslip;
+    setState(() => _busy = true);
+    try {
+      final file = await ref.read(payslipRepositoryProvider).downloadPdf(p);
+      final title = 'Payslip, ${fmt.month(p.month)}';
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          subject: title,
+          title: title,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: _busy ? null : _download,
+      style: OutlinedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size.fromHeight(Sizes.buttonLg),
+      ),
+      icon: _busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            )
+          : const Icon(AppIcons.download, size: Sizes.icon),
+      label: Text(_busy ? 'Preparing PDF…' : 'Download PDF'),
+    );
   }
 }
 

@@ -61,6 +61,7 @@ abstract final class AppIcons {
   static const IconData cancel = _L.circleX;
   static const IconData copy = _L.copy;
   static const IconData share = _L.share2;
+  static const IconData download = _L.download;
   static const IconData note = _L.stickyNote;
   static const IconData morning = _L.sun;
   static const IconData evening = _L.sunset;
