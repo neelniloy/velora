@@ -333,6 +333,10 @@ class PushController extends Notifier<PushMessage?> {
     } else {
       await ref.read(fieldRepositoryProvider).acknowledge(id, null);
     }
+    // The server sends no "resolved" push to whoever resolved it: Home's
+    // open-alert count is re-read here.
+    ref.invalidate(soDashboardProvider);
+    ref.invalidate(managementDashboardProvider);
     await stop();
   }
 }
