@@ -236,6 +236,7 @@ class InvoiceRowView {
     required this.state,
     this.soId,
     this.soName,
+    this.distributorName,
   });
 
   final String id;
@@ -247,6 +248,7 @@ class InvoiceRowView {
   final RowState state;
   final String? soId;
   final String? soName;
+  final String? distributorName;
 
   /// Not priced by the server yet: the amount is an estimate.
   bool get isEstimate => state == RowState.pending || state == RowState.failed;
@@ -261,6 +263,7 @@ class InvoiceRowView {
     state: i.isCancelled ? RowState.cancelled : RowState.active,
     soId: i.soId,
     soName: i.soName,
+    distributorName: i.distributorName,
   );
 
   factory InvoiceRowView.fromLocal(LocalInvoiceRow r) => InvoiceRowView(
@@ -275,29 +278,47 @@ class InvoiceRowView {
       'synced' => RowState.active,
       _ => RowState.pending,
     },
+    distributorName: r.distributorName,
   );
 
+  /// The server's search rule (`GET /invoices?search=`): invoice number,
+  /// outlet, distributor or SO name; case-insensitive, contains.
   bool matches(String query) {
-    final q = query.trim().toLowerCase();
+    final q = normalizeInvoiceSearch(query).toLowerCase();
     if (q.isEmpty) return true;
     return outletName.toLowerCase().contains(q) ||
         (invoiceNo?.toLowerCase().contains(q) ?? false) ||
+        (distributorName?.toLowerCase().contains(q) ?? false) ||
         (soName?.toLowerCase().contains(q) ?? false);
   }
+}
+
+/// The search as sent to the server: trimmed, at most 100 characters.
+String normalizeInvoiceSearch(String s) {
+  final t = s.trim();
+  return t.length > 100 ? t.substring(0, 100) : t;
 }
 
 /// The list as shown (outlets-invoices.md "History"): this phone's unsent
 /// invoices first, then the server's. With no server copy ([remote] null,
 /// offline), invoices this phone has already synced stand in for it.
 /// Everything is limited to the filter's dates and status and the search.
+///
+/// [remoteSearch] is the search [remote] was loaded with: when it is the
+/// current [search], the server has already searched every page and its
+/// rows are kept as they are; otherwise (still typing, or an older answer)
+/// they are searched here until the server's answer arrives.
 List<InvoiceRowView> mergeInvoiceRows({
   required List<LocalInvoiceRow> local,
   required List<Invoice>? remote,
   required InvoiceFilter filter,
   required String userId,
   String search = '',
+  String remoteSearch = '',
   DateTime? now,
 }) {
+  final serverSearched =
+      normalizeInvoiceSearch(search) == normalizeInvoiceSearch(remoteSearch);
   final r = filter.range(now ?? DateTime.now());
   bool inRange(String d) => d.compareTo(r.from) >= 0 && d.compareTo(r.to) <= 0;
   bool statusOk(RowState s) => switch (filter.status) {
@@ -316,7 +337,12 @@ List<InvoiceRowView> mergeInvoiceRows({
       : remote.map(InvoiceRowView.fromInvoice);
   final unsentIds = {for (final v in unsent) v.id};
 
-  return [...unsent, ...serverRows.where((v) => !unsentIds.contains(v.id))]
-      .where((v) => inRange(v.date) && statusOk(v.state) && v.matches(search))
-      .toList();
+  return [
+    ...unsent.where((v) => v.matches(search)),
+    ...serverRows.where(
+      (v) =>
+          !unsentIds.contains(v.id) &&
+          ((remote != null && serverSearched) || v.matches(search)),
+    ),
+  ].where((v) => inRange(v.date) && statusOk(v.state)).toList();
 }

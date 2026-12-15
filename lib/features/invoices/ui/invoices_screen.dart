@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,13 +29,34 @@ class InvoicesScreen extends ConsumerStatefulWidget {
 }
 
 class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
-  final _search = TextEditingController();
-  String _query = '';
+  late final TextEditingController _search;
+  late String _query;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    // The search outlives the tab (the list was loaded with it).
+    _query = ref.read(invoiceSearchProvider);
+    _search = TextEditingController(text: _query);
+  }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  /// Rows on screen are searched at once; the server is asked once typing
+  /// pauses.
+  void _onSearch(String v) {
+    setState(() => _query = v);
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 400),
+      () => ref.read(invoiceSearchProvider.notifier).set(v),
+    );
   }
 
   Future<void> _pickCustom(InvoiceFilter f) async {
@@ -138,6 +161,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       filter: filter,
       userId: me.id,
       search: _query,
+      remoteSearch: list.search,
     );
     final range = filter.range(DateTime.now());
     final canCreate = me.can('invoices.create');
@@ -172,7 +196,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                       SearchPill(
                         hint: 'Outlet or invoice number',
                         controller: _search,
-                        onChanged: (v) => setState(() => _query = v),
+                        onChanged: _onSearch,
                         onFilter: () => _pickStatus(filter),
                       ),
                     ],
@@ -217,7 +241,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     filter: filter,
                     list: list,
                     rows: rows,
-                    searching: _query.trim().isNotEmpty,
+                    searched: normalizeInvoiceSearch(_query) == list.search,
                     onClearStatus: () => ref
                         .read(invoiceFilterProvider.notifier)
                         .set(filter.copyWith(status: () => null)),
@@ -314,12 +338,20 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
               padding: EdgeInsets.only(bottom: Space.x3),
               child: _OfflineStrip(),
             ),
-          if (rows.isEmpty)
+          if (rows.isEmpty && list.loading)
+            const Padding(
+              padding: EdgeInsets.all(Space.x8),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            )
+          else if (rows.isEmpty)
             _query.trim().isNotEmpty
                 ? const _Message(
                     icon: AppIcons.search,
                     title: 'No matching invoices',
-                    body: 'Try another outlet name or invoice number.',
+                    body:
+                        'Try an outlet, distributor or SO name, or an invoice number.',
                   )
                 : _Message(
                     icon: AppIcons.invoices,
@@ -366,14 +398,16 @@ class _Summary extends StatelessWidget {
     required this.filter,
     required this.list,
     required this.rows,
-    required this.searching,
+    required this.searched,
     required this.onClearStatus,
   });
 
   final InvoiceFilter filter;
   final InvoiceListState list;
   final List<InvoiceRowView> rows;
-  final bool searching;
+
+  /// The server's rows are for the search in the box.
+  final bool searched;
   final VoidCallback onClearStatus;
 
   @override
@@ -383,8 +417,9 @@ class _Summary extends StatelessWidget {
         ? fmt.date(r.from)
         : '${fmt.date(r.from)} – ${fmt.date(r.to)}';
     // Unsent ones plus the server's total, which counts pages not loaded
-    // yet; while searching or offline, just what's shown.
-    final count = list.rows != null && !searching
+    // yet; offline or while the server's search is on its way, just what's
+    // shown.
+    final count = list.rows != null && searched
         ? rows.where((r) => r.isEstimate).length + list.total
         : rows.length;
     final status = switch (filter.status) {

@@ -212,5 +212,53 @@ void main() {
       expect(find('inv-77'), ['77']);
       expect(find('nothing'), isEmpty);
     });
+
+    test('search also matches the distributor name', () {
+      final rows = mergeInvoiceRows(
+        local: [_local('p', today)],
+        remote: [_server('77', '2026-12-11')],
+        filter: const InvoiceFilter(),
+        userId: _me,
+        search: 'abc trad',
+        now: _now,
+      );
+      expect(rows.map((r) => r.id), ['p', '77']);
+    });
+
+    test("the server's answer for this search is kept as it is", () {
+      // The server matched '77' on something the row doesn't carry.
+      List<String> find(String remoteSearch) => mergeInvoiceRows(
+        local: [_local('p', today)],
+        remote: [_server('77', '2026-12-11')],
+        filter: const InvoiceFilter(),
+        userId: _me,
+        search: ' Karim ',
+        remoteSearch: remoteSearch,
+        now: _now,
+      ).map((r) => r.id).toList();
+      expect(find('Karim'), ['77']); // unsent ones are still searched here
+      expect(find(''), isEmpty); // older rows: searched here meanwhile
+    });
+
+    test('offline, the search runs on this phone', () {
+      final rows = mergeInvoiceRows(
+        local: [
+          _local('s', today, sync: 'synced'),
+          _local('t', today, sync: 'synced'),
+        ],
+        remote: null,
+        filter: const InvoiceFilter(),
+        userId: _me,
+        search: 'local s',
+        remoteSearch: 'local s',
+        now: _now,
+      );
+      expect(rows.map((r) => r.id), ['s']);
+    });
+
+    test('the search sent is trimmed and at most 100 characters', () {
+      expect(normalizeInvoiceSearch('  inv-1 '), 'inv-1');
+      expect(normalizeInvoiceSearch('x' * 150), hasLength(100));
+    });
   });
 }

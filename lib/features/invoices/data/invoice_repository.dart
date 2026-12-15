@@ -18,18 +18,22 @@ class InvoiceRepository {
   static const pageSize = 20;
 
   /// One page, newest first, without items. Returns the rows and the total.
+  /// [search] is searched on the server, across every page.
   Future<({List<Invoice> rows, int total})> list({
     required InvoiceFilter filter,
     int page = 1,
+    String search = '',
     DateTime? now,
   }) async {
     final r = filter.range(now ?? DateTime.now());
+    final q = normalizeInvoiceSearch(search);
     final res = await _api.get<List<dynamic>>(
       '/invoices',
       query: {
         'from': r.from,
         'to': r.to,
         'status': filter.status,
+        if (q.isNotEmpty) 'search': q,
         'page': page,
         'limit': pageSize,
       },
@@ -93,6 +97,22 @@ class InvoiceFilterController extends Notifier<InvoiceFilter> {
   void set(InvoiceFilter f) => state = f;
 }
 
+/// The Invoices tab's search, once typing has paused: the list reloads
+/// from the server with it.
+final invoiceSearchProvider = NotifierProvider<InvoiceSearchController, String>(
+  InvoiceSearchController.new,
+);
+
+class InvoiceSearchController extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String q) {
+    final n = normalizeInvoiceSearch(q);
+    if (n != state) state = n;
+  }
+}
+
 // -------------------------------------------------------------- the list
 
 class InvoiceListState {
@@ -103,6 +123,7 @@ class InvoiceListState {
     this.loading = false,
     this.loadingMore = false,
     this.error,
+    this.search = '',
   });
 
   /// The server's rows loaded so far; null when it couldn't be reached.
@@ -112,6 +133,9 @@ class InvoiceListState {
   final bool loading;
   final bool loadingMore;
   final Object? error;
+
+  /// The search [rows] were loaded with.
+  final String search;
 
   bool get hasMore => rows != null && rows!.length < total;
 
@@ -135,6 +159,8 @@ class InvoiceListController extends Notifier<InvoiceListState> {
   @override
   InvoiceListState build() {
     ref.watch(invoiceFilterProvider);
+    // A new search keeps the rows shown until the server answers.
+    ref.listen(invoiceSearchProvider, (_, _) => reload());
     Future.microtask(reload);
     return const InvoiceListState(loading: true);
   }
@@ -142,16 +168,25 @@ class InvoiceListController extends Notifier<InvoiceListState> {
   Future<void> reload() async {
     final gen = ++_generation;
     final filter = ref.read(invoiceFilterProvider);
+    final search = ref.read(invoiceSearchProvider);
     state = InvoiceListState(
       rows: state.rows,
       total: state.total,
       page: state.page,
       loading: true,
+      search: state.search,
     );
     try {
-      final r = await ref.read(invoiceRepositoryProvider).list(filter: filter);
+      final r = await ref
+          .read(invoiceRepositoryProvider)
+          .list(filter: filter, search: search);
       if (gen != _generation) return;
-      state = InvoiceListState(rows: r.rows, total: r.total, page: 1);
+      state = InvoiceListState(
+        rows: r.rows,
+        total: r.total,
+        page: 1,
+        search: search,
+      );
     } catch (e) {
       if (gen != _generation) return;
       state = InvoiceListState(error: e);
@@ -168,17 +203,19 @@ class InvoiceListController extends Notifier<InvoiceListState> {
       total: s.total,
       page: s.page,
       loadingMore: true,
+      search: s.search,
     );
     try {
       final r = await ref
           .read(invoiceRepositoryProvider)
-          .list(filter: filter, page: s.page + 1);
+          .list(filter: filter, page: s.page + 1, search: s.search);
       if (gen != _generation) return;
       final seen = {for (final i in s.rows!) i.id};
       state = InvoiceListState(
         rows: [...s.rows!, ...r.rows.where((i) => !seen.contains(i.id))],
         total: r.total,
         page: s.page + 1,
+        search: s.search,
       );
     } catch (e) {
       if (gen != _generation) return;
@@ -188,6 +225,7 @@ class InvoiceListController extends Notifier<InvoiceListState> {
         total: s.total,
         page: s.page,
         error: e,
+        search: s.search,
       );
     }
   }
