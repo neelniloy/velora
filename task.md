@@ -79,7 +79,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - [x] Soft rounded cards on warm ivory, floating emerald pill tab bar (active tab shows its label)
 - [x] Shared pieces in `lib/core/widgets/soft.dart`: circle icon button, stat tile, pill chips with counts, search pill, status pill, gold tag, progress bar, section header
 - [x] Restyle the sign-in screens to match: warm ivory wash, wordmark, the form in a soft card, the circle Back button or a white "Log Out" pill in place of the app bar, pill buttons (`AppButton`, used only by these screens and Two-factor); sign in, two-factor code, forced password change, two-factor setup, recovery codes (tests at 1.0× and 1.4× on a 360 dp phone). Change Password from More seen on the phone in the new style (Back circle, wordmark, soft card, pill button); the other sign-in steps not seen on the phone yet (need a sign-out, which clears the phone's data)
-- [~] Largest text size on a small phone (font 2.0 → the app's 1.4 cap, 360 dp wide), screen by screen on the phone:
+- [x] Largest text size on a small phone (font 2.0 → the app's 1.4 cap, 360 dp wide), screen by screen on the phone:
   - Shared: `isLargeText` (body text ≥ 1.25×), `AdaptiveRow` (side by side, or stacked full width), `StatTileRow` (stacks when a label won't fit, measured with the real font); tab bar sizes the selected tab to its label, keeps 48 dp tabs, label capped at 1.2× (tests with the real fonts)
   - [x] SO Home: buttons and Today cards stacked, month tiles stacked
   - [x] Invoices: rows stacked (full name and number; amount and status on their own line), range line wraps; filter sheet; invoice detail
