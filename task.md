@@ -5,9 +5,20 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## Start here (next session)
 
-**State at 9:30 am 15/12.** 345 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has a **debug** build of today's code (15/12 9:20 am: `42cd0c6`), signed in as **Shakil** (SO, checked in 8:52 am, tracking on; Rakibul checked in 8:51 am), every permission granted, text size normal (1.0). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: in Claude's memory (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after.
+**State at 10:00 am 15/12** (the user went to the office; work resumes later). 346 tests pass, analyzer clean, everything committed (not pushed). The phone (Galaxy A14) has a **debug** build (`41f7e55`), signed in as **Tanvir** (Admin, two-factor off as before), every permission granted, text size normal (1.0). Shakil checked out 9:29 am (early, reason given); Rakibul is still checked in from 8:51 am (no tracking for ASMs). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: in Claude's memory (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after. At the start of a session, check the live `api/changelog` (dev-docs) against `docs/api/changelog.md` (it matched on 15/12).
 
-**Client check build** (made 15/12, for the user to pass on): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-15.apk` (release, demo server, upload key, 1.0.0 (2), `c867117`, 74.5 MB; installs over the 13/12 one, which is `Velora-1.0.0-2026-12-13.apk` in the same folder). Only the .apk goes to the client, never that folder (its README has the key password).
+**Client check build** (made 15/12, for the user to pass on): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-15.apk` (release, demo server, upload key, 1.0.0 (2), `c867117`, 74.5 MB; installs over the 13/12 one, which is `Velora-1.0.0-2026-12-13.apk` in the same folder). Only the .apk goes to the client, never that folder (its README has the key password). The next one needs the version bumped again (`pubspec.yaml`, 1.0.0+3).
+
+**Next session**
+- No app work is left in this file that doesn't need the client (Play Console, Mac + Apple account, Transistor licence) or the backend team. Check the changelog for new API work first.
+- Ask the user: (1) add `open_filex` so the payslip PDF opens straight in the system viewer (adding the package was blocked 15/12; the share sheet works meanwhile); (2) alarm screen colour: design guide 13.10 says a red top half, its Android section lists the alarm as an emerald screen; the app is emerald.
+- Optional on the phone: `tracking_config_changed` (needs a tracking settings change by an Admin; the only push type not seen yet).
+
+**Done 15/12**
+- Before 09:00: invoice search on the server (`844324b`) and payslip "Download PDF" via the share sheet (`b0688d2`), both checked on the phone as Farhana (section 3).
+- Phone checks (all passed): Rakibul's and Shakil's check-ins; **zone exit at the desk** (Shakil is posted only to Uttara, the phone sits in Mohammadpur, Arif's area): buzzer at 9:02, Home's card brought it back, posting Shakil to Mohammadpur for a few minutes made the server resolve it and stop the alarm (9:04:28), ending the posting gave new buzzers (9:13, 9:23); Sync status field-tracking card and battery (`battery: 100` on the live map); camera screen at the largest text; every two-factor action (Turn On, new recovery codes, Turn Off) as Tanvir.
+- Fixes: Home re-reads the open-alert count on field-alert pushes and on return to the app (`53a75fc`) and after answering a buzzer (`42cd0c6`); Continue after Turn On no longer reopens the setup screen (`41f7e55`, now closed through the router; new test drives a real GoRouter).
+- Client check build 1.0.0 (2) (`c867117`).
 
 **Done 14/12**
 - Day: two-factor code entry and the keyboard fix (`d8ba453`); targets set and recorded / voided entries as Farhana; My team and Add a person as Rakibul, Reject as Farhana.
@@ -23,22 +34,10 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
   - [x] **Manager buzzer details (`b087b81`): passed.** "Shakil Ahmed: signal lost", "No signal for 21m", map pin, Acknowledge, Call Shakil, Open the alert. Acknowledge from the lock screen resolved it (by Rakibul Islam). Call not tapped (real number).
   - [x] **Badge clearing: passed 10:42 pm.** Firebase console test push (phone locked): in the shade, badge 20; Mark all read → shade empty, badge 0. Push token read with `adb shell run-as com.velora.app cat shared_prefs/com.google.android.gms.appid.xml`.
 
-**Open on the phone, from 09:00 15/12 (in this order; 1–4 need work hours)**
-1. ~~Missed check-out popups~~: passed 15/12. Rakibul checked in 8:51 am, Shakil 8:52 am (no popup for either; tracking from 9:00).
-2. ~~Zone exit and the open-alert card~~: passed 15/12 at the desk (Shakil is posted only to **Uttara**; Arif has Mohammadpur, Dhanmondi, Mirpur, where the phone is). Buzzer "You are outside your area" at 9:02; swiping Velora away doesn't clear it (the tracking service keeps the app alive); Home's card brought the buzzer back. Walking back in: Shakil posted to Mohammadpur at 9:04:07 → the server resolved it and the alarm stopped at 9:04:28. Leaving again (posting ended) → a new buzzer at 9:13 and 9:23 (so "raised once" only means once per stay outside). **Two fixes** on the way: Home re-reads the open-alert count on field-alert pushes and on return to the app (`53a75fc`), and after answering a buzzer (`42cd0c6`: the server sends no resolved push to whoever answered). After them: the card was already on Home under the 9:23 alarm, and I'm working took it away by itself. Temporary posting ended 9:22: Mohammadpur is Arif only again.
-3. ~~Field tracking card and battery~~: passed 15/12 (Sync status: "Waiting to send, 1 location since 9:23 am"; Sync now → everything synced; the live map has Shakil's 9:23 ping with `battery: 100`).
-4. ~~Camera screen at the largest text~~: passed 15/12 (font 2.0, Shakil's check-out: confirm dialog, camera, location and Notes all fit and scroll; left without checking out; font back to 1.0).
-5. ~~Two-factor code entry~~: passed 14/12 (section 1).
-6. ~~Approve a pending user~~: passed 11:26 pm 14/12 (section 5).
-
-**App work for 15/12**: both built before 09:00, 345 tests pass, analyzer clean; the changelog matched the live docs.
-1. ~~Invoices: server-side search~~ (`844324b`, section 3), passed on the phone.
-2. ~~Payslip "Download PDF"~~ (`b0688d2`, section 3), via the share sheet, passed on the phone; `open_filex` for the system viewer needs the user's OK.
-
 **Waiting on the backend team** (pass on; not app work):
+- Lift the SO accounts' two-factor `exempt` mark: the app has every two-factor screen now (all checked on the phone 15/12).
 - ~290 inactive test accounts ("2fa-e2e …") crowd the Users list: remove before launch. Also the app-test leftovers: active SO "App Test Approve" (01799123458), inactive "App Test Zone" / "App Test Area" / "App Test Product".
 - An SO has no way to answer their own open alert once the buzzer is gone: the SO dashboard gives only `openAlerts` (a count) and `GET /tracking/alerts` needs `tracking.view`. Could SOs get their own open alerts (ids, type, started) to answer with `/so-response`?
-- A zone exit seems to be raised once when the SO leaves their area: Shakil stayed outside after his 9:05 alert was resolved at 9:24 and no new one came (pings kept arriving). Is that the intended rule?
 - Docs disagree on Settings in the app: mobile README, overview, design guide and field-tracking.md list a Settings screen; settings-audit.md says "No settings or audit screens in the app" and tracking.md says "Never show the global or per-SO settings screens in the app". The app now shows them read-only; which is right, and should the app ever edit them?
 - Demo pricing: `/settings/pricing` gives TP 20 % and DP 16 % below MRP, so DP (৳84 on a ৳100 MRP) is above TP (৳80). Normally DP < TP (the docs' own example: TP 10 %, DP 15 %). Is the demo setting backwards?
 
