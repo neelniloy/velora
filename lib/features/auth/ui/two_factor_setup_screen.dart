@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -42,6 +44,9 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
   List<String>? _recoveryCodes;
   bool _busy = false;
   String? _error;
+
+  /// Continue was tapped from More: the codes are saved, Back may close.
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -114,18 +119,29 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
   void _copy(String text, String what) => _copyText(context, text, what);
 
   Future<void> _done() async {
+    final session = ref.read(sessionProvider.notifier);
+    if (widget.fromSettings) {
+      // Close through the router, then re-read the profile. Closed with
+      // Navigator.pop, the profile's change made the router build this
+      // page again, and the new setup failed ("already on"; phone, 15/12).
+      // Two-factor (below) catches up when the profile arrives.
+      setState(() => _leaving = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) {
+        final router = GoRouter.maybeOf(context);
+        router != null ? router.pop(true) : Navigator.of(context).pop(true);
+      }
+      unawaited(session.reloadMe().catchError((_) {}));
+      return;
+    }
     setState(() => _error = null);
     try {
-      await ref.read(sessionProvider.notifier).reloadMe();
+      // Signing in needs the new profile to move on (the router then
+      // leaves this screen for Home).
+      await session.reloadMe();
     } catch (e) {
-      // Signing in needs the new profile to move on; from More it can
-      // catch up later.
-      if (!widget.fromSettings) {
-        if (mounted) setState(() => _error = friendlyError(e));
-        return;
-      }
+      if (mounted) setState(() => _error = friendlyError(e));
     }
-    if (widget.fromSettings && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -137,7 +153,7 @@ class _TwoFactorSetupScreenState extends ConsumerState<TwoFactorSetupScreen> {
     // Once the codes are shown, two-factor is on: Continue is the way out,
     // so they aren't lost to a stray Back.
     return PopScope(
-      canPop: codes == null,
+      canPop: codes == null || _leaving,
       child: AuthScaffold(
         title: _recoveryCodes == null
             ? 'Set Up Two-factor Login'

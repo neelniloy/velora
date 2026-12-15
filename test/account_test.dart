@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:velora/app/router.dart';
 import 'package:velora/core/format/format.dart' as fmt;
 import 'package:velora/core/network/api_client.dart';
 import 'package:velora/core/network/device_headers.dart';
@@ -68,6 +70,22 @@ Map<String, Object?> _meJson({
 /// Signed in as [me] (the profile's starting state).
 SessionController Function() _as(Map<String, Object?> me) =>
     () => _Fixed(me);
+
+GoRouter? _router;
+
+/// Signed in as [me]; reloadMe() reads `/auth/me` like the real one.
+class _Reloading extends SessionController {
+  _Reloading();
+  Map<String, Object?> me = const {};
+
+  @override
+  SessionState build() => SignedIn(Me.fromJson(me));
+}
+
+extension on _Reloading Function() {
+  _Reloading Function() withMe(Map<String, Object?> me) =>
+      () => this()..me = me;
+}
 
 class _Fixed extends SessionController {
   _Fixed(this.me);
@@ -353,6 +371,126 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(server.count('/auth/me'), 1);
+  });
+
+  testWidgets('turn on from More: Continue goes back to Two-factor (router)', (
+    tester,
+  ) async {
+    // As the app: a GoRouter refreshed by every session change, so the
+    // profile re-read after Continue must not rebuild the setup screen.
+    const png =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = SecureStore();
+    var enabled = false;
+    final server = FakeServer(
+      (o) => switch (o.path) {
+        '/auth/2fa/setup' =>
+          enabled
+              ? (
+                  409,
+                  {
+                    'error': {
+                      'code': 'CONFLICT',
+                      'message': 'Two-factor login is already on',
+                    },
+                  },
+                )
+              : (
+                  200,
+                  {
+                    'data': {
+                      'secret': 'JBSWY3DPEHPK3PXP',
+                      'otpauthUri': 'otpauth://totp/Velora',
+                      'qrCode': 'data:image/png;base64,$png',
+                    },
+                  },
+                ),
+        '/auth/2fa/enable' => () {
+          enabled = true;
+          return (
+            200,
+            {
+              'data': {'recoveryCodes': _codes},
+            },
+          );
+        }(),
+        '/auth/me' => (
+          200,
+          {'data': _meJson(enabled: enabled, codesLeft: enabled ? 10 : 0)},
+        ),
+        _ => (404, null),
+      },
+    );
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.test/api/v1'))
+      ..httpClientAdapter = server;
+    final me = _meJson(); // off, skipped: no setup forced at sign-in
+    late final ProviderContainer c;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sessionProvider.overrideWith(_Reloading.new.withMe(me)),
+          secureStoreProvider.overrideWithValue(store),
+          apiClientProvider.overrideWithValue(
+            ApiClient(
+              store: store,
+              deviceHeaders: DeviceHeaders(store),
+              dio: dio,
+            ),
+          ),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) {
+            c = ProviderScope.containerOf(context);
+            final refresh = ValueNotifier<SessionState>(
+              ref.read(sessionProvider),
+            );
+            ref.listen(sessionProvider, (_, next) => refresh.value = next);
+            return MaterialApp.router(
+              routerConfig: _router ??= GoRouter(
+                initialLocation: Routes.twoFactorSettings,
+                refreshListenable: refresh,
+                redirect: (_, state) => sessionRedirect(
+                  c.read(sessionProvider),
+                  state.matchedLocation,
+                ),
+                routes: [
+                  GoRoute(
+                    path: Routes.twoFactorSettings,
+                    builder: (_, _) => const TwoFactorSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: Routes.twoFactorTurnOn,
+                    builder: (_, _) =>
+                        const TwoFactorSetupScreen(fromSettings: true),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn On'));
+    await tester.pumpAndSettle();
+    await typeCode(tester, '123456');
+    expect(find.text('Save Your Recovery Codes'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text("I've saved these codes"), 200);
+    await tester.tap(find.text("I've saved these codes"));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Set Up Two-factor Login'), findsNothing);
+    expect(find.text('Two-factor login is already on'), findsNothing);
+    expect(server.count('/auth/2fa/setup'), 1);
+    expect(find.text('Turn Off'), findsOneWidget);
+    _router = null;
   });
 
   // Largest text the app allows on a 360 dp phone: any overflow fails.
