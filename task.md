@@ -12,7 +12,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 **Next session**
 - No app work is left in this file that doesn't need the client (Play Console, Mac + Apple account, Transistor licence) or the backend team. Check the changelog for new API work first.
 - **Phone check (Farhana, Payslips):** Download PDF now opens the PDF in the phone's viewer (`35c1105`, `open_filex`; share sheet only when no viewer). Built and tested, not yet on the phone (it wasn't connected 15/12 afternoon): install the debug build and try it.
-- Ask the user: alarm screen colour: design guide 13.10 says a red top half, its Android section lists the alarm as an emerald screen; the app is emerald.
+- **Phone check: the new buzzer sound** (`field_alarm_v2`): Settings' test alarm (or a real buzzer) in normal mode and in silent mode; both should play Velora's beeping, not the notification tone. Also check that "Field alarm" in the app's Android notification settings shows only the new channel.
 - Optional on the phone: `tracking_config_changed` (needs a tracking settings change by an Admin; the only push type not seen yet).
 
 **Done 15/12**
@@ -20,6 +20,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 - Phone checks (all passed): Rakibul's and Shakil's check-ins; **zone exit at the desk** (Shakil is posted only to Uttara, the phone sits in Mohammadpur, Arif's area): buzzer at 9:02, Home's card brought it back, posting Shakil to Mohammadpur for a few minutes made the server resolve it and stop the alarm (9:04:28), ending the posting gave new buzzers (9:13, 9:23); Sync status field-tracking card and battery (`battery: 100` on the live map); camera screen at the largest text; every two-factor action (Turn On, new recovery codes, Turn Off) as Tanvir.
 - Fixes: Home re-reads the open-alert count on field-alert pushes and on return to the app (`53a75fc`) and after answering a buzzer (`42cd0c6`); Continue after Turn On no longer reopens the setup screen (`41f7e55`, now closed through the router; new test drives a real GoRouter).
 - Client check build 1.0.0 (2) (`c867117`).
+- 16/12: the user decided the alarm screen stays emerald. The user noticed the buzzer played the default notification sound when the phone wasn't on silent. The field alarm and the buzzer now play Velora's own sound, `android/app/src/main/res/raw/velora_buzzer.ogg` (an original 2 s two-tone beep, made for the app; loops while ringing, on the alarm stream so it also rings in silent mode), on a new channel `field_alarm_v2`; the old `field_alarm_v1` is deleted at start. **To swap in the client's sound:** replace that file under the same name (Android takes .ogg / .mp3 / .wav) and bump the channel id to v3 in `tracking_notifications.dart` (add v2 to `_oldChannels`). Kept in release builds (`keep.xml`, checked in the release APK). iOS: needs a .caf in the Runner bundle with the Mac build.
 - Afternoon: changelog checked (matches). Payslip Download PDF opens in the system PDF viewer (`35c1105`): `open_filex` added; the storage and media permissions it merges in are removed in the manifest (checked in the merged manifest; Play restricts `READ_MEDIA_*`). 348 tests pass.
 
 **Done 14/12**

@@ -16,8 +16,11 @@ abstract final class TrackingNotifications {
   static final plugin = FlutterLocalNotificationsPlugin();
 
   // Channel sound and vibration are fixed when a channel is first made;
-  // change the id (v2…) to change them.
-  static const alarmChannel = 'field_alarm_v1';
+  // change the id (v3…) to change them, and add the old id to
+  // [_oldChannels]. v1 used the phone's alarm tone, which some phones
+  // played as the plain notification sound.
+  static const alarmChannel = 'field_alarm_v2';
+  static const _oldChannels = ['field_alarm_v1'];
   static const gpsChannel = 'tracking_gps_v1';
   static const alarmId = 7001;
   static const gpsId = 7002;
@@ -31,10 +34,12 @@ abstract final class TrackingNotifications {
   /// Taps on notifications that aren't the field alarm (pushes).
   static void Function(NotificationResponse)? onOtherOpen;
 
-  /// The phone's own alarm tone, on the alarm stream: it plays in silent
+  /// Velora's own buzzer (android/app/src/main/res/raw/velora_buzzer.ogg;
+  /// to change it, replace that file with the same name and bump
+  /// [alarmChannel]). Played on the alarm stream, so it rings in silent
   /// mode, like an alarm clock.
-  static const _alarmSound = UriAndroidNotificationSound(
-    'content://settings/system/alarm_alert',
+  static const _alarmSound = RawResourceAndroidNotificationSound(
+    'velora_buzzer',
   );
 
   static bool _ready = false;
@@ -65,6 +70,13 @@ abstract final class TrackingNotifications {
       onDidReceiveBackgroundNotificationResponse: onAlarmAction,
     );
     _ready = true;
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final id in _oldChannels) {
+      await android?.deleteNotificationChannel(channelId: id);
+    }
   }
 
   static bool _isAnswer(NotificationResponse r) =>

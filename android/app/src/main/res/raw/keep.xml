@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Release builds drop resources nothing references by id. These are
-     referenced by name (notification icons), so keep them. -->
+     referenced by name (notification icons, the field alarm sound), so
+     keep them. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_velora" />
+    tools:keep="@drawable/ic_stat_velora,@raw/velora_buzzer" />
