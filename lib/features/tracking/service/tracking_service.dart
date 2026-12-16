@@ -6,6 +6,7 @@ import 'dart:ui' show IsolateNameServer;
 import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
@@ -305,6 +306,8 @@ class TrackingTaskHandler extends TaskHandler {
         );
       case 'config':
         _applyConfig((m['config'] as Map).cast());
+      case 'refreshConfig':
+        await _refreshConfig();
       case 'finish':
         await _finish('Checked out');
         return;
@@ -314,6 +317,11 @@ class TrackingTaskHandler extends TaskHandler {
 
   void _applyConfig(Map<String, dynamic> json) {
     _config = TrackingConfig.fromJson(json);
+    debugPrint(
+      'Tracking settings: ${_config.workStart}–${_config.workEnd}, '
+      'still ${_config.inactivityMinutes} min, ${_config.radiusM} m, '
+      'every ${_config.pingIntervalS} s',
+    );
     _detector
       ..radiusM = _config.radiusM.toDouble()
       ..limit = Duration(minutes: _config.inactivityMinutes);

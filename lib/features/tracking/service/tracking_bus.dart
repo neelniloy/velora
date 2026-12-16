@@ -18,6 +18,10 @@ abstract final class TrackingBus {
   /// timer starts again (BR-7.2). Safe to call when nothing is running.
   static void activity() => send({'type': 'activity'});
 
+  /// The tracking settings changed (`tracking_config_changed`): the running
+  /// service fetches them again now, not at its next 30-minute refresh.
+  static bool refreshConfig() => send({'type': 'refreshConfig'});
+
   static bool answer(String alertId, String response, DateTime at) => send({
     'type': 'answer',
     'alertId': alertId,

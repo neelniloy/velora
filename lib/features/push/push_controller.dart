@@ -16,6 +16,7 @@ import '../dashboard/data/management_dashboard.dart';
 import '../field/data/field_alerts.dart';
 import '../home/so_dashboard.dart';
 import '../notifications/data/notifications.dart';
+import '../tracking/service/tracking_bus.dart';
 import '../tracking/service/tracking_notifications.dart';
 import 'own_alert.dart';
 import 'push_message.dart';
@@ -59,8 +60,12 @@ Future<void> onBackgroundPush(RemoteMessage msg) async {
       if (ringing != null && ringing.alertId == m.alertId) {
         await TrackingNotifications.cancelBuzzer();
       }
-    case PushAction.refreshConfig || PushAction.show:
-      break; // config: re-read on the next start; shown: by the system
+    case PushAction.refreshConfig:
+      // The running tracking service fetches it now; the app's profile is
+      // read again on its next start.
+      TrackingBus.refreshConfig();
+    case PushAction.show:
+      break; // shown by the system
   }
 }
 
@@ -210,6 +215,7 @@ class PushController extends Notifier<PushMessage?> {
         if (state?.alertId == m.alertId) unawaited(stop());
         unawaited(_showGeneral(m));
       case PushAction.refreshConfig:
+        TrackingBus.refreshConfig();
         unawaited(
           ref.read(sessionProvider.notifier).reloadMe().catchError((_) {}),
         );
