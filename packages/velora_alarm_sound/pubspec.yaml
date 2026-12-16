@@ -1,0 +1,19 @@
+name: velora_alarm_sound
+description: Rings the field alarm on the alarm stream when the phone is on silent or vibrate (Android).
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.velora.alarm_sound
+        pluginClass: AlarmSoundPlugin

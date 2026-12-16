@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:velora_alarm_sound/velora_alarm_sound.dart';
 
 import '../../../core/db/app_database.dart';
 import 'buzzer_store.dart';
@@ -36,10 +37,17 @@ abstract final class TrackingNotifications {
 
   /// Velora's own buzzer (android/app/src/main/res/raw/velora_buzzer.ogg;
   /// to change it, replace that file with the same name and bump
-  /// [alarmChannel]). Played on the alarm stream, so it rings in silent
-  /// mode, like an alarm clock.
-  static const _alarmSound = RawResourceAndroidNotificationSound(
-    'velora_buzzer',
+  /// [alarmChannel]). On the alarm stream. The phone mutes a notification's
+  /// sound on silent or vibrate, so there the app plays it itself
+  /// ([_ringThroughSilent]), like an alarm clock.
+  static const _soundName = 'velora_buzzer';
+  static const _alarmSound = RawResourceAndroidNotificationSound(_soundName);
+
+  /// Rings on silent or vibrate too; stops by itself once neither the
+  /// alarm nor the buzzer is showing.
+  static Future<void> _ringThroughSilent() => VeloraAlarmSound.start(
+    sound: _soundName,
+    notificationIds: const [alarmId, buzzerId],
   );
 
   static bool _ready = false;
@@ -103,6 +111,15 @@ abstract final class TrackingNotifications {
     required String alertId,
     required String title,
     required String body,
+  }) async {
+    await _showAlarm(alertId: alertId, title: title, body: body);
+    await _ringThroughSilent();
+  }
+
+  static Future<void> _showAlarm({
+    required String alertId,
+    required String title,
+    required String body,
   }) => plugin.show(
     id: alarmId,
     title: title,
@@ -147,7 +164,10 @@ abstract final class TrackingNotifications {
     ),
   );
 
-  static Future<void> cancelAlarm() => plugin.cancel(id: alarmId);
+  static Future<void> cancelAlarm() async {
+    await plugin.cancel(id: alarmId);
+    await VeloraAlarmSound.sync();
+  }
 
   /// Like the field alarm, without answer buttons: opening it shows the
   /// alarm screen, where the answer is sent.
@@ -160,6 +180,7 @@ abstract final class TrackingNotifications {
     // notification still in the shade (see [buzzerPayload]).
     await _buzzerStore.write(payload);
     await _showBuzzer(title: title, body: body, payload: payload);
+    await _ringThroughSilent();
   }
 
   static Future<void> _showBuzzer({
@@ -201,6 +222,7 @@ abstract final class TrackingNotifications {
   static Future<void> cancelBuzzer() async {
     await plugin.cancel(id: buzzerId);
     await _buzzerStore.clear();
+    await VeloraAlarmSound.sync();
   }
 
   /// Where the ringing buzzer's payload is kept. Swappable in tests.
@@ -300,6 +322,8 @@ abstract final class TrackingNotifications {
 /// it sends it when it next starts.
 @pragma('vm:entry-point')
 Future<void> onAlarmAction(NotificationResponse r) async {
+  // The button already took the notification away: quiet at once.
+  await VeloraAlarmSound.sync();
   final alertId = TrackingNotifications.alarmIdFrom(r.payload);
   final answer = r.actionId;
   if (alertId == null || answer == null) return;
