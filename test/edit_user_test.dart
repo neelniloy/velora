@@ -300,7 +300,7 @@ void main() {
 
   testWidgets('user detail: Edit only on a lower role', (tester) async {
     await pump(tester, const UserDetailScreen(id: 'u1'), _World());
-    expect(find.text('Edit'), findsOneWidget);
+    expect(find.byTooltip('Edit'), findsOneWidget);
     expect(find.text('SA'), findsOneWidget); // initials, no photo
     await tester.scrollUntilVisible(find.text('Tracking settings'), 200);
     expect(find.text('Tracking settings'), findsOneWidget);
@@ -308,7 +308,7 @@ void main() {
 
   testWidgets('user detail: no Edit on an equal role', (tester) async {
     await pump(tester, const UserDetailScreen(id: 'a1'), _World());
-    expect(find.text('Edit'), findsNothing);
+    expect(find.byTooltip('Edit'), findsNothing);
     expect(find.text('Tracking settings'), findsNothing); // not tracked
   });
 

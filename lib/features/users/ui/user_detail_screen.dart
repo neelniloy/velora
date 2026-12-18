@@ -38,12 +38,33 @@ class UserDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userDetailProvider(id));
+    final session = ref.watch(sessionProvider);
+    final u = user.value;
+    // In the header: the row of actions keeps room for Call and Attendance.
+    final canEdit =
+        u != null && session is SignedIn && canEditUser(session.me, u);
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: WarmBackground(
         child: Column(
           children: [
-            const SoftHeader(title: 'User'),
+            SoftHeader(
+              title: 'User',
+              trailing: canEdit
+                  ? CircleIconButton(
+                      icon: AppIcons.edit,
+                      tooltip: 'Edit',
+                      onPressed: () async {
+                        await Navigator.of(context).push<UserDetail>(
+                          MaterialPageRoute(
+                            builder: (_) => EditUserScreen(id: u.id),
+                          ),
+                        );
+                        ref.invalidate(userDetailProvider(u.id));
+                      },
+                    )
+                  : null,
+            ),
             Expanded(
               child: switch (user) {
                 AsyncData(:final value) => _Body(user: value),
@@ -94,7 +115,6 @@ class _Body extends ConsumerWidget {
         u.status != 'rejected';
     // Not yourself.
     final canCall = u.phone.isNotEmpty && me?.id != u.id;
-    final canEdit = me != null && canEditUser(me, u);
     String when(DateTime? t) => t == null ? '—' : fmt.dateTime(t);
 
     return RefreshIndicator(
@@ -156,23 +176,10 @@ class _Body extends ConsumerWidget {
                   ('Two-factor login', u.twoFactorEnabled ? 'On' : 'Off'),
                 ])
                   _Fact(label: k, value: v),
-                if (canCall || canAttendance || canEdit) ...[
+                if (canCall || canAttendance) ...[
                   const SizedBox(height: Space.x4),
                   AdaptiveRow(
                     children: [
-                      if (canEdit)
-                        _SmallAction(
-                          icon: AppIcons.edit,
-                          label: 'Edit',
-                          onTap: () async {
-                            await Navigator.of(context).push<UserDetail>(
-                              MaterialPageRoute(
-                                builder: (_) => EditUserScreen(id: u.id),
-                              ),
-                            );
-                            ref.invalidate(userDetailProvider(u.id));
-                          },
-                        ),
                       if (canCall)
                         _SmallAction(
                           icon: AppIcons.call,

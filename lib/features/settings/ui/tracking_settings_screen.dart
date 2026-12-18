@@ -368,6 +368,38 @@ class _FormState extends ConsumerState<_Form> {
     );
   }
 
+  /// Per SO, under the hours: one line for start and end together.
+  Widget _hoursSource(TrackingSettings c) {
+    if (!_perSo) return const SizedBox.shrink();
+    final own = _isOwn('workStart') || _isOwn('workEnd');
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.x2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              own
+                  ? 'Own setting · company: ${fmt.clock(c.workStart)} – '
+                        '${fmt.clock(c.workEnd)}'
+                  : 'Company setting',
+              style: AppText.caption.copyWith(
+                color: own ? AppColors.primary : AppColors.textTertiary,
+              ),
+            ),
+          ),
+          if (own)
+            TextButton(
+              onPressed: () {
+                _useCompany('workStart');
+                _useCompany('workEnd');
+              },
+              child: const Text('Use company'),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _errorText(String? e) => e == null
       ? const SizedBox.shrink()
       : Padding(
@@ -460,6 +492,7 @@ class _FormState extends ConsumerState<_Form> {
                             ],
                           ),
                           _errorText(_err('workDays')),
+                          if (_perSo) const SizedBox(height: Space.x2),
                           _source('workDays', fmt.weekdays(c.workDays)),
                           const SizedBox(height: Space.x4),
                           Text('Work hours', style: AppText.label),
@@ -472,8 +505,7 @@ class _FormState extends ConsumerState<_Form> {
                             ],
                           ),
                           _errorText(_err('workStart') ?? _err('workEnd')),
-                          _source('workStart', fmt.clock(c.workStart)),
-                          _source('workEnd', fmt.clock(c.workEnd)),
+                          _hoursSource(c),
                         ],
                       ),
                     ),
