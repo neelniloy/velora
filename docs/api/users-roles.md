@@ -11,7 +11,13 @@
 | GET | `/users/:id` | `users.view` | Detail |
 | POST | `/users` | `users.create` | Create a user for a lower role |
 | POST | `/users/super-admins` | `security.manage`, and the caller must be a Super Admin | Create another Super Admin with consent (D-072). See [below](#post-userssuper-admins) |
-| PATCH | `/users/:id` | `users.update` | Edit name, email, `reportsTo`, `roleId` (still below your level) |
+| PATCH | `/users/me` | Super Admin only (`security.manage`) | Your own name, phone, email, employee code. See [PATCH /users/me](#patch-usersme) |
+| PUT | `/users/me/avatar` | any logged-in user | Your own profile photo (multipart `photo`). See [Profile photo](#profile-photo) |
+| DELETE | `/users/me/avatar` | any logged-in user | Removes your photo → `204` |
+| PUT | `/users/:id/avatar` | `users.update` | Someone else's photo, same rights as editing them → the user |
+| DELETE | `/users/:id/avatar` | `users.update` | Removes their photo → `204` |
+| GET | `/avatars/:file` | public | The photo file (`image/webp`), by the name in `avatarUrl` |
+| PATCH | `/users/:id` | `users.update` | Edit name, email, employee code, `reportsTo`, `roleId` (still below your level); `phone` too, Super Admin only. See [PATCH /users/:id](#patch-usersid) |
 | POST | `/users/:id/approve` | `users.approve` | pending → active. The creator gets a `user_approved` notification |
 | POST | `/users/:id/reject` | `users.approve` | pending → rejected. Body `{ "reason": "..." }` |
 | POST | `/users/:id/deactivate` | `users.deactivate` | active → inactive. Ends all their sessions at once |
@@ -32,7 +38,7 @@
   "employeeCode": "SO-0042"
 }
 ```
-- `phone`: 11-digit Bangladesh mobile number (`01[3-9]` + 8 digits). It's the login and can't be changed with PATCH.
+- `phone`: 11-digit Bangladesh mobile number (`01[3-9]` + 8 digits). It's the login; only a Super Admin can change it later ([PATCH](#patch-usersid)).
 - `password`: 8 to 128 characters. It's a **temporary** password: the user must change it at first login (`mustChangePassword`).
 - `reportsTo` is required. `email` and `employeeCode` are optional.
 
@@ -60,7 +66,40 @@ The one way to create a user at your own level (D-072). Same fields as `POST /us
 
 **Who can act on whom.** Every action on another user (`PATCH`, approve, reject, deactivate, activate, reset password) needs that user to be in your scope (otherwise `404`) and to have a **lower** role level than yours (otherwise `403 ROLE_LEVEL_NOT_ALLOWED`). So nobody can change their own account here; use `/auth/change-password`. Status actions return `409 CONFLICT` if the user isn't in the expected status (e.g. approving someone already active).
 
-`PATCH` accepts `name`, `email`, `employeeCode`, `roleId`, `reportsTo`; `email` and `employeeCode` take `null` to clear them. A new role must still be below your level and above the roles of everyone who reports to the user.
+### PATCH /users/:id
+Send only the fields that change; every field is optional.
+```json
+{
+  "name": "Rahim Uddin",
+  "phone": "01711000001",
+  "email": "rahim@example.com",
+  "employeeCode": "SO-0042",
+  "roleId": "uuid",
+  "reportsTo": "uuid"
+}
+```
+- `email` and `employeeCode` take `null` to clear them. `name`, `phone`, `roleId` and `reportsTo` can't be `null` (`400`).
+- `roleId`: still below your level and above the roles of everyone who reports to the user (`422 HIERARCHY_CONFLICT`).
+- `phone` (the login): **Super Admin only** (`security.manage`). Same format as at create. Anyone else sending a *different* number gets `403 FORBIDDEN` with `details[0].field = "phone"`; sending the current number unchanged is fine. A number another user has → `409 PHONE_TAKEN`. A change **ends all the user's sessions**: every device must log in again with the new number. The password and two-factor login are kept.
+- To set a new password use `POST /users/:id/reset-password`; status changes use approve, reject, deactivate and activate (above).
+
+→ `200` with the user. Audited as `user.update` (before and after, phone included).
+
+### PATCH /users/me
+A Super Admin's own details (BR-1.11): nobody can edit a Super Admin through `PATCH /users/:id`, so they edit themselves here. Anyone else → `403 FORBIDDEN` (their manager edits them). Send only what changes:
+```json
+{ "name": "Karim Ahmed", "phone": "01811000001", "email": null, "employeeCode": null, "currentPassword": "<your password>" }
+```
+- Same rules as `PATCH /users/:id` for `name`, `phone`, `email`, `employeeCode`. The role and manager don't change here.
+- **A new phone needs `currentPassword`**: missing → `400 VALIDATION_ERROR` (field `currentPassword`); wrong → `401 INVALID_CREDENTIALS` (field `currentPassword`, counts toward the login lockout, audited `user.update_self_failed`). The change **signs out every other device**; this session stays.
+- → `200` with the user. Audited as `user.update_self`. Re-fetch `/auth/me` afterwards.
+
+### Profile photo
+Everyone sets their own (`PUT /users/me/avatar`); anyone who may edit a user sets theirs (`PUT /users/:id/avatar`, same rules as PATCH). Body: `multipart/form-data` with one file field **`photo`**.
+- Accepted: **JPEG, PNG or WebP**, up to **10 MB**. The server reads the bytes, not the file name or MIME type. Anything else → `400 VALIDATION_ERROR` (field `photo`); over 10 MB → `413 PAYLOAD_TOO_LARGE`. HEIC isn't accepted: convert to JPEG on the phone.
+- **The server optimizes it:** turned upright from the EXIF, centre-cropped to a square, resized to **512×512**, saved as **WebP** (quality 80) with all metadata removed (GPS included). Typically 20 to 60 KB.
+- → `200` with the user; `avatarUrl` is the new photo. The old file is deleted. Audited `user.avatar_set` / `user.avatar_remove`.
+- `avatarUrl` (on the user and on `/auth/me`) is a path **relative to the API base**: `GET {API_BASE}{avatarUrl}`, e.g. `https://…/api/v1/avatars/<uuid>.webp`. `null` = no photo, show initials. The URL is public but unguessable (the user's call, 2026-12-18), needs no token and is cached for a year (`immutable`): a new photo always gets a new URL.
 
 User object:
 ```json
@@ -83,7 +122,7 @@ User object:
 
 `tracked`: the role has `tracking.ping` and is below Admin level (field staff; Admins hold every permission but aren't tracked), so the user is tracked in the field and can have per-SO tracking settings ([tracking.md](tracking.md)).
 
-Errors: `ROLE_LEVEL_NOT_ALLOWED` (403), `PHONE_TAKEN` (409, `details[0].field` is `phone`), `CONFLICT` (409: email or employee code already used, `details[0].field` says which; or wrong status), `INVALID_MANAGER` (422: `reportsTo` must be an active user in your scope with a higher level), `HIERARCHY_CONFLICT` (422: a role change would put the user at or below someone who reports to them).
+Errors: `ROLE_LEVEL_NOT_ALLOWED` (403), `FORBIDDEN` (403: phone change by a non-Super Admin, `details[0].field` is `phone`), `PHONE_TAKEN` (409, `details[0].field` is `phone`), `CONFLICT` (409: email or employee code already used, `details[0].field` says which; or wrong status), `INVALID_MANAGER` (422: `reportsTo` must be an active user in your scope with a higher level), `HIERARCHY_CONFLICT` (422: a role change would put the user at or below someone who reports to them).
 
 ## Roles and permissions
 
@@ -125,5 +164,15 @@ Errors: `ROLE_LEVEL_NOT_ALLOWED` (403), `PERMISSION_NOT_GRANTABLE` (403), `CONFL
 
 - **Create user screen** (shown if `users.create`): role picker lists only roles with a lower level (use `/roles` and filter `level < me.role.level`). Manager picker: `/users?status=active` filtered to higher levels.
 - **Pending approvals screen** (shown if `users.approve`): `/users?status=pending` with Approve and Reject buttons. A badge count comes from the same call with `limit=1` (read `meta.total`).
+- **Edit user screen** (shown if `users.update`, on users with a lower role level than yours). Every person can be fully edited here: name, phone, email, employee code, role and manager, plus the **Reset password** and **Activate / Deactivate** actions from the table above. Pre-fill the form from `GET /users/:id`. Put the photo at the top (`PUT` / `DELETE /users/:id/avatar`, saved as soon as it's picked, not with the form).
+  - **Phone field:** editable only if `me.permissions` has `security.manage` (the Super Admin); otherwise show it read-only with the hint "Only a Super Admin can change the phone number." When editable, validate `^01[3-9]\d{8}$` before sending, and put `phone` in the body **only if it changed**.
+  - When the phone changed, confirm first ("They'll be signed out on every device and must log in with the new number."), and after the `200` show that in the success message.
+  - Errors: show `details[].message` under its field (`phone`, `email`, `employeeCode`, `roleId`, `reportsTo`); `PHONE_TAKEN` goes under the phone field.
+  - The role and manager pickers work like the create screen; when the role changes, clear a manager who no longer outranks it.
+- **My profile screen** (everyone, from the account menu): the photo with **Change photo** and **Remove** (`PUT` / `DELETE /users/me/avatar`). Under it name, phone, email and employee code: editable only with `security.manage` (the Super Admin), otherwise read-only with "To change your details, ask your manager." When the phone changed, ask for the password (`currentPassword`) before saving, and after the `200` say "Your other devices are signed out." Then re-fetch `/auth/me`.
+- **Photos:**
+  - Picking: camera or gallery, then a square crop on the phone (nice to have; the server crops the centre anyway). **Shrink before upload** to save the rep's data: resize the long side to about 1024 px and encode JPEG at about 80 % (a 3 to 5 MB camera photo becomes 150 to 300 KB). iOS: ask the picker for JPEG, never upload HEIC.
+  - Upload as multipart, field `photo`. Show `details[0].message` on `400`; on `413` say "Choose a smaller photo".
+  - Show: load `{API_BASE}{avatarUrl}` with your image cache (no auth header needed; the URL never changes for a photo, so cache it on disk). `null` or a load error → initials. Show it on My profile, the user list and user details, and the edit user screen.
 - **My team** (managers): `/users?reportsTo=<me>`, then tap a user to see their subtree.
 - **Roles screen** (`roles.manage`): list roles; edit permissions as a checklist grouped by `group` from `/permissions`.

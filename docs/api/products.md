@@ -81,6 +81,8 @@ Formula: `TP = MRP × (1 − TP%/100)`, rounded half up to 2 decimals. The same 
 | GET | `/settings/pricing` | `products.view` | `{ "tpPct": "10.00", "dpPct": "15.00", "invoicePriceType": "TP" }` |
 | PUT | `/settings/pricing` | `pricing.manage` | Send any of these fields (percentages as strings, `invoicePriceType` one of `TP`, `DP`, `MRP`). Returns the new settings. Audited as `settings.update` |
 
+**DP is never above TP (BR-3.9):** the effective DP % (the product's own, else the global) must be at least the effective TP %. `PUT /settings/pricing` with `dpPct` below `tpPct` is `400 VALIDATION_ERROR` (field `dpPct`), and `409 CONFLICT` (field `dpPct`) if products with their own percentages would then break the rule (change those first). `POST` / `PATCH /products` with overrides that break it is `400 VALIDATION_ERROR` (field `dpPctOverride`); a `PATCH` that leaves the overrides alone isn't checked. An import row that breaks it is an error row.
+
 ## Excel import (web)
 
 | Method | Path | Permission | Purpose |

@@ -22,6 +22,7 @@
 | POST | `/tracking/alerts` | `tracking.ping` | SO's phone raises an alert (idempotent by `id`) |
 | POST | `/tracking/alerts/:id/so-response` | `tracking.ping` | SO answers their own alert |
 | POST | `/tracking/alerts/:id/respond` | `tracking.respond` | Manager answers an escalated alert (stops escalation) |
+| GET | `/tracking/alerts/mine` | `tracking.ping` | The caller's own alerts (an SO's open ones to answer). Filters: `type`, `status`, `page`, `limit` |
 | GET | `/tracking/alerts` | `tracking.view` | Field activity log. Filters: `soId`, `zoneId`, `type`, `status`, `from`, `to`, `page` |
 | GET | `/tracking/alerts/stats` | `tracking.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): the list's filters; `{ count, open, resolved, escalated, salesOfficers, previous }`. `escalated`: reached a manager (level 1+) |
 | GET | `/tracking/alerts/:id` | `tracking.view` | Detail including the escalation timeline |
@@ -64,6 +65,9 @@ Send in batches (every 1–5 minutes, or when the network returns). Max 500 per 
 { "action": "acknowledged", "note": "Called him, he's at a shop" }
 ```
 Stops escalation and resolves the alert (`resolvedBy` = the caller, `resolvedAt` = now). Any manager with the SO in their subtree may answer, buzzed or not; Admins any. The SO can't use this route (`403`); an alert outside your subtree is `404`. Answering a resolved alert changes nothing (`200`). Returns the alert.
+
+### GET /tracking/alerts/mine
+Only the caller's own alerts, never anyone else's: this is how an SO finds an alert that is still open after the buzzer is gone (app restarted, push missed), then answers it with `so-response`. Same [alert objects](#alert-object) and paging as the list below, newest `startedAt` first. Filters: `type`; `status` (`open` · `resolved`); `page`, `limit` (≤ 100). Any other filter is `400`. Open ones for the SO: `GET /tracking/alerts/mine?status=open`.
 
 ### GET /tracking/alerts
 Scoped by the SO: managers see their subtree's alerts, Admins all. Newest `startedAt` first, paged (`page`, `limit` ≤ 100). Filters: `soId`; `zoneId` (SOs currently serving a distributor in that zone); `type`; `status` (`open` · `resolved`); `from` / `to` (inclusive Dhaka dates of `startedAt`). List items have no `escalations`; `GET /tracking/alerts/:id` adds them.
@@ -129,4 +133,5 @@ Only for users with `tracking.ping` (SOs). The on-phone logic (timers, buzzer, p
 4. **Inactivity:** if the SO stays within `radiusM` for `inactivityMinutes`, buzz the phone and show "I'm working". Raise the alert with `POST /tracking/alerts` using an `id` (UUID) made on the phone, so a retry never makes a second alert. The SO's answer goes to `POST /tracking/alerts/:id/so-response`. Both work offline: queue them in the outbox ([../mobile/offline-sync.md](../mobile/offline-sync.md)).
 5. **Zone exit:** the server decides from the pings; the phone raises nothing. A `field_alert_buzzer` push with `soId` equal to the signed-in user is the SO's own alert (`alertType: zone_exit`): ring like the inactivity alarm with **I'm working** · **Acknowledge** → `POST /tracking/alerts/:id/so-response`. `field_alert_resolved` (the SO walked back in, or a manager answered) stops it.
 6. **Managers** (`tracking.respond`): `field_alert_buzzer` plays a loud alarm with a full-screen "Acknowledge"; that button calls `POST /tracking/alerts/:id/respond`, which stops escalation. `field_alert_resolved` stops the alarm if it's still ringing. The activity log is `GET /tracking/alerts` (`tracking.view`), and the timeline is `GET /tracking/alerts/:id`.
-7. **Never** show the global or per-SO settings screens in the app; they live on the web (`tracking.settings`).
+7. **Open alerts after a restart:** on app start and on foreground, an SO calls `GET /tracking/alerts/mine?status=open` and shows each one with **I'm working** · **Acknowledge** (`so-response`), so an alert whose buzzer was missed can still be answered.
+8. **Settings screens** (`tracking.settings`): global settings (`/settings/tracking`) and the per-SO override (`/users/:id/tracking-settings`) are viewed **and edited** in the app by users with the permission (D-075). Hide them from everyone else.

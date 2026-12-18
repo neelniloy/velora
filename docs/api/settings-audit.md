@@ -81,6 +81,6 @@ Read-only. There's no API to edit or delete entries.
 
 ## App implementation
 
-- **No settings or audit screens in the app.** Both are web-only (admin work on a big screen).
+- **Settings screens in the app (D-075):** users with the permission view and edit them, as on the web: pricing (`pricing.manage`), tracking (`tracking.settings`). Everyone else doesn't see them. The audit log stays web-only.
 - The app reads only what it needs: the invoice price type through `GET /settings/pricing` ([products.md](products.md#pricing-settings)) and its own tracking settings through `/auth/me → tracking` or `GET /tracking/config` ([tracking.md](tracking.md)).
 - Every request is audited with the device headers the app sends ([README.md](README.md#device-headers)), so send them on every call; that's the app's whole part in the audit log.

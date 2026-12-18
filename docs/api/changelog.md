@@ -3,11 +3,22 @@
 > **Mobile dev: check this file whenever you pull.** Every API change is listed here, newest first.
 > Tags: `ADDED` · `CHANGED` · `BREAKING` · `REMOVED` · `DEPLOYED` (now live on staging or prod)
 
+## 2026-12-18
+- `ADDED` **Profile photos** (BR-1.12): `PUT` / `DELETE /users/me/avatar` (anyone, own photo) and `PUT` / `DELETE /users/:id/avatar` (`users.update`). Multipart field `photo`, JPEG / PNG / WebP up to 10 MB; the server turns it into a 512×512 WebP without metadata. `avatarUrl` added to the user object and to `/auth/me` (path relative to the API base, served publicly by `GET /avatars/:file`, cached for good). **Mobile:** photo on My profile and the edit user screen; shrink to ~1024 px JPEG before upload. See [users-roles.md](users-roles.md#profile-photo).
+- `ADDED` **`PATCH /users/me`**: a Super Admin edits their own name, phone, email and employee code (BR-1.11); a new phone needs `currentPassword` and signs out their other devices. `employeeCode` added to `/auth/me`. **Mobile:** editable details on My profile for Super Admins. See [users-roles.md](users-roles.md#patch-usersme).
+- `ADDED` **A Super Admin can change a user's phone number:** `PATCH /users/:id` takes `phone` (11-digit BD mobile). Super Admin only (`security.manage`), else `403 FORBIDDEN` with field `phone`; a number in use → `409 PHONE_TAKEN`. The change ends all of the user's sessions (they log in again with the new number). **Mobile:** on the edit user screen, make the phone editable for Super Admins and send it only when changed. See [users-roles.md](users-roles.md#patch-usersid).
+
+## 2026-12-17
+- `ADDED` **`GET /tracking/alerts/mine`** (`tracking.ping`): the caller's own alerts, filters `type`, `status`, `page`, `limit`. **Mobile:** on app start and on foreground, an SO loads `?status=open` and offers **I'm working** · **Acknowledge** (`POST /tracking/alerts/:id/so-response`) for each, so an alert can be answered after the buzzer is gone. See [tracking.md](tracking.md#get-trackingalertsmine).
+- `CHANGED` **DP can't be above TP (BR-3.9):** `PUT /settings/pricing` refuses `dpPct` below `tpPct` (`400 VALIDATION_ERROR`, field `dpPct`), or `409 CONFLICT` when products with their own percentages would break the rule; product create and edit refuse overrides that break it (`400`, field `dpPctOverride`). **Mobile:** show the error message on the pricing and product forms. See [products.md](products.md#pricing-settings).
+- `CHANGED` Docs only: **settings screens belong in the app** for users with the permission, editable (D-075). The old "web only" lines in [tracking.md](tracking.md#app-implementation) and [settings-audit.md](settings-audit.md#app-implementation) are corrected. The audit log stays web-only.
+- `DEPLOYED` Invoice search (2026-12-13) and the payslip PDF (2026-12-12) are live in production.
+
 ## 2026-12-13
-- `ADDED` **Invoice search:** `GET /invoices` and `GET /invoices/stats` take `search` (invoice number, outlet, distributor or SO name; case-insensitive, contains, max 100 characters), combined with the other filters and the caller's scope. Local only, not deployed yet. **Mobile:** search on the server instead of only the loaded pages. See [outlets-invoices.md](outlets-invoices.md).
+- `ADDED` **Invoice search:** `GET /invoices` and `GET /invoices/stats` take `search` (invoice number, outlet, distributor or SO name; case-insensitive, contains, max 100 characters), combined with the other filters and the caller's scope. Live in production. **Mobile:** search on the server instead of only the loaded pages. See [outlets-invoices.md](outlets-invoices.md).
 
 ## 2026-12-12
-- `ADDED` **Payslip PDF** (F-38): `GET /payroll/me/payslips/:id/pdf` (`payroll.own_payslip`) and `GET /payroll/payslips/:id/pdf` (`payroll.view`, scoped; audited as `payroll_item.pdf` when it's someone else's). An A4 salary slip, `inline; filename="payslip-<month>.pdf"`. Local only, not deployed yet. **Mobile:** add a "Download PDF" action on the payslip detail. See [payroll.md](payroll.md#payslip-pdf-f-38).
+- `ADDED` **Payslip PDF** (F-38): `GET /payroll/me/payslips/:id/pdf` (`payroll.own_payslip`) and `GET /payroll/payslips/:id/pdf` (`payroll.view`, scoped; audited as `payroll_item.pdf` when it's someone else's). An A4 salary slip, `inline; filename="payslip-<month>.pdf"`. Live in production. **Mobile:** add a "Download PDF" action on the payslip detail. See [payroll.md](payroll.md#payslip-pdf-f-38).
 
 ## 2026-12-11
 - `CHANGED` `POST /products/import` (web only): a file that expands past 64 MB once unzipped, or whose zip is laid out ambiguously, is now `400 VALIDATION_ERROR` with field `file` before it is read (ISS-004). Real Excel files are unaffected. **Mobile:** nothing to change.

@@ -102,6 +102,8 @@ No body. → `204`. Ends the session of the access token used: its access token 
     "name": "Rahim Uddin",
     "phone": "01711000000",
     "email": null,
+    "employeeCode": "SO-0042",
+    "avatarUrl": "/avatars/3f2a…-….webp",
     "role": { "id": "uuid", "name": "Sales Officer", "level": 10 },
     "permissions": ["dashboard.so", "invoices.create", "invoices.view", "outlets.create", "targets.view", "tracking.ping"],
     "reportsTo": { "id": "uuid", "name": "ASM Karim" },
