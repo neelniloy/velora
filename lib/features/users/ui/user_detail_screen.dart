@@ -15,6 +15,8 @@ import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../../settings/ui/tracking_settings_screen.dart';
 import '../data/user_detail.dart';
+import 'edit_user_screen.dart';
+import 'user_photo.dart';
 
 /// The web's wording and colours (design-guide.md, section 12).
 (String, StatusTone) userStatus(String status) => switch (status) {
@@ -25,9 +27,10 @@ import '../data/user_detail.dart';
   _ => (status, StatusTone.neutral),
 };
 
-/// One person (`GET /users/:id`, `users.view`), read-only: who they are,
-/// their role and manager, account dates, and shortcuts to call them or
-/// open their attendance. Opened from notifications and Approvals.
+/// One person (`GET /users/:id`, `users.view`): photo, who they are, their
+/// role and manager, account dates, and shortcuts to call them, open
+/// their attendance or edit them (`users.update`, a lower role). Opened
+/// from Users, notifications and Approvals.
 class UserDetailScreen extends ConsumerWidget {
   const UserDetailScreen({super.key, required this.id});
   final String id;
@@ -91,6 +94,7 @@ class _Body extends ConsumerWidget {
         u.status != 'rejected';
     // Not yourself.
     final canCall = u.phone.isNotEmpty && me?.id != u.id;
+    final canEdit = me != null && canEditUser(me, u);
     String when(DateTime? t) => t == null ? '—' : fmt.dateTime(t);
 
     return RefreshIndicator(
@@ -111,23 +115,36 @@ class _Body extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: Space.x2,
-                  runSpacing: Space.x2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Row(
                   children: [
-                    Text(
-                      u.name,
-                      style: AppText.headline.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                    UserAvatar(name: u.name, avatarUrl: u.avatarUrl),
+                    const SizedBox(width: Space.x3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: Space.x2,
+                            runSpacing: Space.x2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                u.name,
+                                style: AppText.headline.copyWith(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              StatusPill(label: label, tone: tone),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(u.roleName, style: AppText.caption),
+                        ],
                       ),
                     ),
-                    StatusPill(label: label, tone: tone),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(u.roleName, style: AppText.caption),
                 const SizedBox(height: Space.x4),
                 for (final (k, v) in [
                   ('Phone', u.phone),
@@ -139,10 +156,23 @@ class _Body extends ConsumerWidget {
                   ('Two-factor login', u.twoFactorEnabled ? 'On' : 'Off'),
                 ])
                   _Fact(label: k, value: v),
-                if (canCall || canAttendance) ...[
+                if (canCall || canAttendance || canEdit) ...[
                   const SizedBox(height: Space.x4),
                   AdaptiveRow(
                     children: [
+                      if (canEdit)
+                        _SmallAction(
+                          icon: AppIcons.edit,
+                          label: 'Edit',
+                          onTap: () async {
+                            await Navigator.of(context).push<UserDetail>(
+                              MaterialPageRoute(
+                                builder: (_) => EditUserScreen(id: u.id),
+                              ),
+                            );
+                            ref.invalidate(userDetailProvider(u.id));
+                          },
+                        ),
                       if (canCall)
                         _SmallAction(
                           icon: AppIcons.call,

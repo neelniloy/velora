@@ -214,7 +214,7 @@ class _AddUserScreenState extends ConsumerState<AddUserScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       backgroundColor: AppColors.bg,
-      builder: (_) => _ManagerSheet(managers: eligible, selected: _manager),
+      builder: (_) => ManagerSheet(managers: eligible, selected: _manager),
     );
     if (picked != null) {
       setState(() {
@@ -522,18 +522,22 @@ class _Retry extends StatelessWidget {
   );
 }
 
-/// The people the new user may report to, with a search when there are
+/// The people someone may report to (add and edit), with a search when there are
 /// many.
-class _ManagerSheet extends StatefulWidget {
-  const _ManagerSheet({required this.managers, required this.selected});
+class ManagerSheet extends StatefulWidget {
+  const ManagerSheet({
+    super.key,
+    required this.managers,
+    required this.selected,
+  });
   final List<Manager> managers;
   final Manager? selected;
 
   @override
-  State<_ManagerSheet> createState() => _ManagerSheetState();
+  State<ManagerSheet> createState() => _ManagerSheetState();
 }
 
-class _ManagerSheetState extends State<_ManagerSheet> {
+class _ManagerSheetState extends State<ManagerSheet> {
   String _q = '';
 
   @override

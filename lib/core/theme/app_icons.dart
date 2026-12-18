@@ -23,6 +23,10 @@ abstract final class AppIcons {
   static const IconData field = _L.mapPin;
   static const IconData attendance = _L.clock;
   static const IconData selfie = _L.camera;
+  static const IconData camera = _L.camera;
+  static const IconData image = _L.image;
+  static const IconData edit = _L.pencil;
+  static const IconData userOff = _L.userX;
   static const IconData notifications = _L.bell;
   static const IconData announcements = _L.megaphone;
   static const IconData payslips = _L.banknote;

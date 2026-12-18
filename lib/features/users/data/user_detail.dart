@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
 
-/// `GET /users/:id` (users-roles.md, "User object"): read-only here;
-/// editing people is on the web.
+/// `GET /users/:id` (users-roles.md, "User object").
 class UserDetail {
   const UserDetail({
     required this.id,
@@ -22,6 +21,8 @@ class UserDetail {
     this.approvedAt,
     this.lastLoginAt,
     this.createdAt,
+    this.roleId,
+    this.avatarUrl,
   });
 
   final String id;
@@ -29,8 +30,12 @@ class UserDetail {
   final String phone;
   final String? email;
   final String? employeeCode;
+  final String? roleId;
   final String roleName;
   final int roleLevel;
+
+  /// Path under the API base; null: initials.
+  final String? avatarUrl;
 
   /// `active`, `pending`, `inactive` or `rejected`.
   final String status;
@@ -55,7 +60,9 @@ class UserDetail {
       phone: j['phone'] as String? ?? '',
       email: text(j['email']),
       employeeCode: text(j['employeeCode']),
+      roleId: text(role['id']),
       roleName: role['name'] as String? ?? '',
+      avatarUrl: text(j['avatarUrl']),
       roleLevel: (role['level'] as num?)?.toInt() ?? 0,
       status: j['status'] as String? ?? '',
       tracked: j['tracked'] == true,

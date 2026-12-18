@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Velora lets you pick a profile photo from your photos.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>For your check-in selfie.</string>
+	<string>For your check-in selfie and your profile photo.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>During work hours, from check-in to check-out, Velora records your route so your manager can see field activity, and rings if you stay in one place too long.</string>
 	<key>UIBackgroundModes</key>

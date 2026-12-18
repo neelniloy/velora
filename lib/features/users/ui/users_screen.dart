@@ -17,6 +17,7 @@ import '../../auth/session_controller.dart';
 import '../data/approvals.dart';
 import '../data/user_detail.dart';
 import '../data/users_list.dart';
+import 'user_photo.dart';
 import 'add_user_screen.dart';
 import 'user_detail_screen.dart' show userStatus;
 
@@ -343,6 +344,8 @@ class _UserRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
+          UserAvatar(name: u.name, avatarUrl: u.avatarUrl, size: 40),
+          const SizedBox(width: Space.x3),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

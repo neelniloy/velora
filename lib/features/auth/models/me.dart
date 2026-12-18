@@ -18,12 +18,19 @@ class Me {
     required this.sessionExpiresAt,
     required this.serverTime,
     required this.raw,
+    this.employeeCode,
+    this.avatarUrl,
   });
 
   final String id;
   final String name;
   final String phone;
   final String? email;
+  final String? employeeCode;
+
+  /// The profile photo's path under the API base (users-roles.md
+  /// "Profile photo"); null: show initials.
+  final String? avatarUrl;
   final RoleRef role;
   final Set<String> permissions;
   final Ref? reportsTo;
@@ -56,6 +63,8 @@ class Me {
       name: j['name'] as String,
       phone: j['phone'] as String,
       email: j['email'] as String?,
+      employeeCode: j['employeeCode'] as String?,
+      avatarUrl: j['avatarUrl'] as String?,
       role: RoleRef.fromJson((j['role'] as Map).cast()),
       permissions: {...(j['permissions'] as List? ?? const []).cast<String>()},
       reportsTo: j['reportsTo'] == null

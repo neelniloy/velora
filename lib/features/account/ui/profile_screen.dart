@@ -9,10 +9,14 @@ import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/models/me.dart';
 import '../../auth/session_controller.dart';
+import '../../users/ui/user_photo.dart';
+import 'my_details_card.dart';
 
-/// More → Profile: who the server says this user is (`GET /auth/me`), read
-/// only. Changes are made by an admin on the web. Shows when this sign-in
-/// ends (`sessionExpiresAt`, auth.md asks for it here).
+/// More → Profile: who the server says this user is (`GET /auth/me`).
+/// Everyone sets their own photo; the Super Admin (`security.manage`) also
+/// edits their own name, phone, email and employee code (`PATCH
+/// /users/me`); for everyone else their manager does. Shows when this
+/// sign-in ends (`sessionExpiresAt`, auth.md asks for it here).
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -55,16 +59,21 @@ class ProfileScreen extends ConsumerWidget {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                    _Identity(me),
+                    _Identity(me, offline: session.offline),
                     const SizedBox(height: Space.x3),
-                    _Facts(
-                      title: 'Contact',
-                      rows: [
-                        ('Mobile', me.phone),
-                        ('Email', me.email ?? fmt.dash),
-                        ('Reports to', me.reportsTo?.name ?? fmt.dash),
-                      ],
-                    ),
+                    if (me.can('security.manage') && !session.offline)
+                      MyDetailsCard(key: ValueKey(me.raw), me: me)
+                    else
+                      _Facts(
+                        title: 'Contact',
+                        rows: [
+                          ('Mobile', me.phone),
+                          ('Email', me.email ?? fmt.dash),
+                          if (me.employeeCode != null)
+                            ('Employee code', me.employeeCode!),
+                          ('Reports to', me.reportsTo?.name ?? fmt.dash),
+                        ],
+                      ),
                     if (me.distributors.isNotEmpty) ...[
                       const SizedBox(height: Space.x3),
                       _Facts(
@@ -117,12 +126,14 @@ class ProfileScreen extends ConsumerWidget {
                         ('Two-factor', me.twoFactor.enabled ? 'On' : 'Off'),
                       ],
                     ),
-                    const SizedBox(height: Space.x4),
-                    Text(
-                      'To change these details, ask your admin.',
-                      style: AppText.caption,
-                      textAlign: TextAlign.center,
-                    ),
+                    if (!me.can('security.manage')) ...[
+                      const SizedBox(height: Space.x4),
+                      Text(
+                        'To change your details, ask your manager.',
+                        style: AppText.caption,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -145,52 +156,33 @@ class ProfileScreen extends ConsumerWidget {
 /// ISO weekdays as short names in the given order: `Sat, Sun, Mon, …`.
 String workDaysLabel(List<int> days) => fmt.weekdays(days);
 
-class _Identity extends StatelessWidget {
-  const _Identity(this.me);
+class _Identity extends ConsumerWidget {
+  const _Identity(this.me, {required this.offline});
   final Me me;
-
-  String get _initials {
-    final parts = me.name.trim().split(RegExp(r'\s+'));
-    final first = parts.first.isEmpty ? '' : parts.first[0];
-    final last = parts.length > 1 ? parts.last[0] : '';
-    return (first + last).toUpperCase();
-  }
+  final bool offline;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SoftCard(
       padding: const EdgeInsets.all(Space.x5),
-      child: Row(
+      child: Column(
         children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.2,
-                child: Text(
-                  _initials,
-                  style: AppText.cardTitle.copyWith(color: Colors.white),
-                ),
-              ),
+          if (offline)
+            UserAvatar(name: me.name, avatarUrl: me.avatarUrl, size: 96)
+          else
+            EditablePhoto(
+              name: me.name,
+              avatarUrl: me.avatarUrl,
+              userId: null,
+              onSaved: (_) => ref
+                  .read(sessionProvider.notifier)
+                  .reloadMe()
+                  .catchError((_) {}),
             ),
-          ),
-          const SizedBox(width: Space.x4),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(me.name, style: AppText.headline),
-                const SizedBox(height: Space.x1),
-                Text(me.role.name, style: AppText.caption),
-              ],
-            ),
-          ),
+          const SizedBox(height: Space.x2),
+          Text(me.name, style: AppText.headline, textAlign: TextAlign.center),
+          const SizedBox(height: Space.x1),
+          Text(me.role.name, style: AppText.caption),
         ],
       ),
     );

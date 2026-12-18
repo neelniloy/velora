@@ -202,6 +202,10 @@ void main() {
     expect(find.text('D-001'), findsOneWidget);
     expect(find.text('ABC Traders\nDhaka North'), findsOneWidget);
     expect(find.text('Mirpur'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Sat, Sun, Mon, Tue, Wed, Thu'),
+      200,
+    );
     expect(find.text('Sat, Sun, Mon, Tue, Wed, Thu'), findsOneWidget);
     expect(find.text('9:00 am – 6:00 pm'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Ends'), 200);
