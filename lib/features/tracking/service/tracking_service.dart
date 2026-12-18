@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
@@ -73,6 +74,13 @@ void trackingServiceMain() {
 /// (field-tracking.md "Lifecycle"). It takes fixes, keeps them in the ping
 /// buffer, uploads them every 2 minutes, runs the inactivity timer and
 /// rings the alarm. It sends its own alerts and answers.
+///
+/// iPhones have no foreground service: this runs in a second engine of the
+/// app, and iOS lets the app run in the background only while it receives
+/// locations. So there the location stream starts with the service, while
+/// the app is open, and is never restarted: with "While Using" location,
+/// iOS refuses a stream started in the background. Closing the app from
+/// the app switcher ends it (AppDelegate tells the SO to open it again).
 class TrackingTaskHandler extends TaskHandler {
   static const _uploadEvery = Duration(minutes: 2);
   static const _configEvery = Duration(minutes: 30);
@@ -91,6 +99,7 @@ class TrackingTaskHandler extends TaskHandler {
 
   final _port = ReceivePort();
   StreamSubscription<Position>? _fixes;
+  final _pings = PingFilter();
   StreamSubscription<List<ConnectivityResult>>? _net;
 
   DateTime? _lastFixAt;
@@ -105,6 +114,7 @@ class TrackingTaskHandler extends TaskHandler {
   String? _alertId;
   DateTime? _alertRaisedAt;
   bool _sounding = false;
+  DateTime? _shownAt;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -187,7 +197,14 @@ class TrackingTaskHandler extends TaskHandler {
       case WorkPhase.dayOff:
         return _finish('Not a work day');
       case WorkPhase.before:
-        await _stopFixes();
+        if (Platform.isIOS) {
+          // Keeps the app awake until work starts; nothing is recorded
+          // before then (_onFix).
+          await _checkGps();
+          if (_gpsOn) await _startFixes();
+        } else {
+          await _stopFixes();
+        }
         _setNotice('Starts at ${fmt.clock(_config.workStart)}');
       case WorkPhase.during:
         await _readBattery();
@@ -252,14 +269,26 @@ class TrackingTaskHandler extends TaskHandler {
     if (_fixes != null) return;
     _fixes =
         Geolocator.getPositionStream(
-          locationSettings: AndroidSettings(
-            accuracy: LocationAccuracy.high,
-            distanceFilter: 0,
-            intervalDuration: Duration(seconds: _config.pingIntervalS),
-          ),
+          locationSettings: Platform.isIOS
+              ? AppleSettings(
+                  accuracy: LocationAccuracy.high,
+                  distanceFilter: 0,
+                  pauseLocationUpdatesAutomatically: false,
+                  allowBackgroundLocationUpdates: true,
+                  showBackgroundLocationIndicator: true,
+                )
+              : AndroidSettings(
+                  accuracy: LocationAccuracy.high,
+                  distanceFilter: 0,
+                  intervalDuration: Duration(seconds: _config.pingIntervalS),
+                ),
         ).listen(
           (p) => unawaited(_onFix(p)),
-          onError: (_) => unawaited(_stopFixes()), // next tick retries
+          // iOS: only location being off ends the stream, and the SO is
+          // told at once, before iOS puts the app to sleep.
+          // Android: the next tick retries.
+          onError: (_) =>
+              unawaited(Platform.isIOS ? _checkGps() : _stopFixes()),
         );
   }
 
@@ -272,7 +301,24 @@ class TrackingTaskHandler extends TaskHandler {
     final db = _db;
     if (db == null) return;
     final at = p.timestamp.toUtc();
+    if (Platform.isIOS) {
+      final now = DateTime.now();
+      if (workPhase(_config, now) != WorkPhase.during) return;
+      if (PingFilter.isStale(at, now)) return;
+    }
     _lastFixAt = at;
+    // Android already sends them at the interval.
+    final keep =
+        !Platform.isIOS ||
+        _pings.keep(at, Duration(seconds: _config.pingIntervalS));
+    if (keep) await _savePing(db, p, at);
+    final due = _detector.onFix(
+      Fix(p.latitude, p.longitude, at, accuracyM: p.accuracy),
+    );
+    if (due) await _raise(DateTime.now().toUtc());
+  }
+
+  Future<void> _savePing(AppDatabase db, Position p, DateTime at) async {
     await db
         .into(db.pingBuffer)
         .insert(
@@ -286,10 +332,6 @@ class TrackingTaskHandler extends TaskHandler {
             recordedAt: at,
           ),
         );
-    final due = _detector.onFix(
-      Fix(p.latitude, p.longitude, at, accuracyM: p.accuracy),
-    );
-    if (due) await _raise(DateTime.now().toUtc());
   }
 
   // ------------------------------------------------------------ messages
@@ -325,7 +367,9 @@ class TrackingTaskHandler extends TaskHandler {
     _detector
       ..radiusM = _config.radiusM.toDouble()
       ..limit = Duration(minutes: _config.inactivityMinutes);
-    unawaited(_stopFixes()); // restarts with the new interval next tick
+    // Restarts with the new interval next tick. Not on iOS: the interval is
+    // applied in _onFix there, and the stream must not stop.
+    if (!Platform.isIOS) unawaited(_stopFixes());
   }
 
   Future<void> _refreshConfig() async {
@@ -408,8 +452,13 @@ class TrackingTaskHandler extends TaskHandler {
     final id = _alertId;
     if (id == null) return;
     final ring = _ring.ringingAt(now.difference(_alertRaisedAt ?? now));
-    if (ring && !_sounding) {
+    final again =
+        Platform.isIOS &&
+        _shownAt != null &&
+        now.difference(_shownAt!) >= RingSchedule.iosRepeat;
+    if (ring && (!_sounding || again)) {
       _sounding = true;
+      _shownAt = now;
       final minutes = _config.inactivityMinutes;
       await TrackingNotifications.showAlarm(
         alertId: id,
@@ -419,7 +468,9 @@ class TrackingTaskHandler extends TaskHandler {
       );
     } else if (!ring && _sounding) {
       _sounding = false;
-      await TrackingNotifications.cancelAlarm();
+      // On an iPhone it has gone quiet by itself: leave it on the lock
+      // screen to answer.
+      if (!Platform.isIOS) await TrackingNotifications.cancelAlarm();
     }
   }
 

@@ -55,6 +55,17 @@ abstract final class TrackingNotifications {
     interruptionLevel: InterruptionLevel.timeSensitive,
   );
 
+  /// The field alarm's two answers as buttons (the buzzer has none, as on
+  /// Android). They answer without opening the app.
+  static const _iosAlarmCategory = 'field_alarm';
+  static const _iosFieldAlarm = DarwinNotificationDetails(
+    presentSound: true,
+    presentAlert: true,
+    sound: '$_soundName.caf',
+    interruptionLevel: InterruptionLevel.timeSensitive,
+    categoryIdentifier: _iosAlarmCategory,
+  );
+
   /// Rings on silent or vibrate too; stops by itself once neither the
   /// alarm nor the buzzer is showing.
   static Future<void> _ringThroughSilent() => VeloraAlarmSound.start(
@@ -70,12 +81,29 @@ abstract final class TrackingNotifications {
   }) async {
     if (_ready && onOpen == null) return;
     await plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@drawable/ic_stat_velora'),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings(
+          '@drawable/ic_stat_velora',
+        ),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory(
+              _iosAlarmCategory,
+              actions: [
+                DarwinNotificationAction.plain(
+                  AlarmAnswer.working,
+                  "I'm working",
+                ),
+                DarwinNotificationAction.plain(
+                  AlarmAnswer.acknowledged,
+                  'Acknowledge',
+                ),
+              ],
+            ),
+          ],
         ),
       ),
       onDidReceiveNotificationResponse: (r) {
@@ -168,7 +196,7 @@ abstract final class TrackingNotifications {
           ),
         ],
       ),
-      iOS: iosAlarm,
+      iOS: _iosFieldAlarm,
     ),
   );
 
@@ -313,6 +341,11 @@ abstract final class TrackingNotifications {
         ongoing: true,
         autoCancel: false,
         onlyAlertOnce: true,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+        interruptionLevel: InterruptionLevel.timeSensitive,
       ),
     ),
   );

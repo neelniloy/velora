@@ -1,5 +1,7 @@
 import Flutter
 import UIKit
+import UserNotifications
+import flutter_local_notifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -12,9 +14,39 @@ import UIKit
     SwiftFlutterForegroundTaskPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
-    if #available(iOS 10.0, *) {
-      UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    // The alarm's buttons (I'm working, Acknowledge) run in their own engine.
+    FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
+      GeneratedPluginRegistrant.register(with: registry)
     }
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: [AppDelegate.closedId])
+    center.removeDeliveredNotifications(withIdentifiers: [AppDelegate.closedId])
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  private static let closedId = "velora.tracking.closed"
+
+  /// TrackingJob.key (tracking_service.dart) as flutter_foreground_task keeps
+  /// it: there from check-in until tracking ends.
+  private static let jobKey =
+    "flutter.com.pravera.flutter_foreground_task.prefs.velora.tracking.job"
+
+  /// Closed from the app switcher while tracking: iOS stops it, so ask the SO
+  /// to open Velora again. Before super, where the tracking plugin waits.
+  override func applicationWillTerminate(_ application: UIApplication) {
+    if UserDefaults.standard.string(forKey: AppDelegate.jobKey) != nil {
+      let content = UNMutableNotificationContent()
+      content.title = "Field tracking has stopped"
+      content.body = "Open Velora to go on. Keep it open in the background until you check out."
+      content.sound = .default
+      content.interruptionLevel = .timeSensitive
+      // Once the app is gone (the plugin holds it for 5 s): iOS shows no
+      // banner for an app it still counts as open.
+      let later = UNTimeIntervalNotificationTrigger(timeInterval: 8, repeats: false)
+      UNUserNotificationCenter.current().add(
+        UNNotificationRequest(identifier: AppDelegate.closedId, content: content, trigger: later))
+    }
+    super.applicationWillTerminate(application)
   }
 }

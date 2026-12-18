@@ -92,4 +92,32 @@ void main() {
     expect(r.ringingAt(const Duration(minutes: 2, seconds: 59)), isFalse);
     expect(r.ringingAt(const Duration(minutes: 3, seconds: 1)), isTrue);
   });
+
+  test('an iPhone sends a fix a second: one ping is kept per interval', () {
+    final f = PingFilter();
+    final t = DateTime.utc(2026, 12, 19, 4);
+    const every = Duration(seconds: 60);
+    final kept = [
+      for (var s = 0; s <= 180; s++)
+        if (f.keep(t.add(Duration(seconds: s)), every)) s,
+    ];
+    expect(kept, [0, 59, 118, 177]);
+    // A shorter interval from the server counts at once.
+    expect(
+      f.keep(t.add(const Duration(seconds: 187)), const Duration(seconds: 10)),
+      isTrue,
+    );
+  });
+
+  test('a remembered, old fix is not where the SO is now', () {
+    final now = DateTime.utc(2026, 12, 19, 4);
+    expect(
+      PingFilter.isStale(now.subtract(const Duration(minutes: 5)), now),
+      isTrue,
+    );
+    expect(
+      PingFilter.isStale(now.subtract(const Duration(seconds: 20)), now),
+      isFalse,
+    );
+  });
 }

@@ -347,6 +347,7 @@ class TrackingReadiness {
   const TrackingReadiness({
     required this.gpsOn,
     required this.location,
+    this.precise = true,
     required this.locationAlways,
     required this.notifications,
     required this.battery,
@@ -355,12 +356,16 @@ class TrackingReadiness {
 
   final bool gpsOn;
   final bool location; // while in use at least
+
+  /// iPhones can give an app only a rough area (kilometres): no use for
+  /// tracking. Always true on Android, which tells by each fix's accuracy.
+  final bool precise;
   final bool locationAlways;
   final bool notifications;
   final bool battery; // not optimised (Android)
   final bool fullScreen; // full-screen alarm allowed (Android 14+)
 
-  bool get essentialsOk => gpsOn && location && notifications;
+  bool get essentialsOk => gpsOn && location && precise && notifications;
   bool get allOk => essentialsOk && locationAlways && battery && fullScreen;
 
   static Future<TrackingReadiness> check() async {
@@ -369,7 +374,12 @@ class TrackingReadiness {
     final notif =
         await FlutterForegroundTask.checkNotificationPermission() ==
         NotificationPermission.granted;
-    var battery = true, fullScreen = true;
+    var battery = true, fullScreen = true, precise = true;
+    if (Platform.isIOS && perm.$1) {
+      precise =
+          await Geolocator.getLocationAccuracy() !=
+          LocationAccuracyStatus.reduced;
+    }
     if (Platform.isAndroid) {
       battery = await FlutterForegroundTask.isIgnoringBatteryOptimizations;
       fullScreen = await canUseFullScreenAlarm();
@@ -377,6 +387,7 @@ class TrackingReadiness {
     return TrackingReadiness(
       gpsOn: gps,
       location: perm.$1,
+      precise: precise,
       locationAlways: perm.$2,
       notifications: notif,
       battery: battery,

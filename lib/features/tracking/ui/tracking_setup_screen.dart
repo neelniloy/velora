@@ -166,6 +166,17 @@ class _TrackingSetupScreenState extends ConsumerState<TrackingSetupScreen>
                           action: 'Allow',
                           onFix: _askLocation,
                         ),
+                        if (!r.precise)
+                          _Check(
+                            title: 'Precise Location',
+                            body:
+                                'Velora only gets a rough area now. Tap Location, then turn on Precise Location.',
+                            ok: false,
+                            action: 'Open settings',
+                            onFix: () async {
+                              await Geolocator.openAppSettings();
+                            },
+                          ),
                         _Check(
                           title: 'Notifications',
                           body: 'For the tracking notice and the alarm.',

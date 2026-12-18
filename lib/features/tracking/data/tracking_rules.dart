@@ -27,6 +27,29 @@ class Fix {
   final double? accuracyM;
 }
 
+/// Which fixes to keep as pings. An iPhone sends one about every second
+/// while tracking (that stream is what keeps the app awake in the
+/// background), and can open with an old, remembered one.
+class PingFilter {
+  DateTime? _last;
+
+  static const maxAge = Duration(minutes: 1);
+
+  /// Too old to say where the SO is now.
+  static bool isStale(DateTime at, DateTime now) => now.difference(at) > maxAge;
+
+  /// True once per [every]; a second early still counts, as fixes don't
+  /// land exactly on the interval.
+  bool keep(DateTime at, Duration every) {
+    final l = _last;
+    if (l != null && at.difference(l) < every - const Duration(seconds: 1)) {
+      return false;
+    }
+    _last = at;
+    return true;
+  }
+}
+
 /// BR-7.2: the SO stays within [radiusM] of an anchor for [limit] → alert.
 /// Moving beyond the radius, or any activity (invoice, outlet, using the
 /// app), starts the timer again. Fixes worse than 100 m don't move anything.
@@ -103,6 +126,11 @@ class RingSchedule {
     this.ringFor = const Duration(seconds: 60),
     this.pause = const Duration(minutes: 2),
   });
+
+  /// iPhones play a notification's sound once (27 s, velora_buzzer.caf), so
+  /// the alarm is shown again this often while it rings. Under 30 s, so the
+  /// second 15-second tick is never just too early.
+  static const iosRepeat = Duration(seconds: 28);
 
   final Duration ringFor;
   final Duration pause;
