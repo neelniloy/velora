@@ -11,9 +11,12 @@ import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../data/settings.dart';
+import 'pricing_settings_screen.dart';
+import 'tracking_settings_screen.dart';
 
 /// The company settings this user may read, one card per group
-/// (settings-audit.md), read-only.
+/// (settings-audit.md). Pricing and field tracking have Edit for those
+/// who hold the permission (D-075); the rest are read-only.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -55,7 +58,14 @@ class SettingsScreen extends ConsumerWidget {
                       const RetryMessage(
                         message: 'There are no settings you can see.',
                       ),
-                    for (final g in groups) _GroupCard(g: g),
+                    for (final g in groups)
+                      _GroupCard(
+                        g: g,
+                        canEdit:
+                            session is SignedIn &&
+                            g.editPermission != null &&
+                            session.me.can(g.editPermission!),
+                      ),
                   ],
                 ),
               ),
@@ -68,8 +78,20 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 class _GroupCard extends ConsumerWidget {
-  const _GroupCard({required this.g});
+  const _GroupCard({required this.g, required this.canEdit});
   final SettingsGroup g;
+  final bool canEdit;
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => g.key == 'pricing'
+            ? const PricingSettingsScreen()
+            : const TrackingSettingsScreen(),
+      ),
+    );
+    ref.invalidate(settingsGroupProvider(g.key));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -78,7 +100,11 @@ class _GroupCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: g.title),
+        SectionHeader(
+          title: g.title,
+          action: canEdit ? 'Edit' : null,
+          onAction: canEdit ? () => _edit(context, ref) : null,
+        ),
         SoftCard(
           child: switch (v) {
             final v? => Column(

@@ -44,3 +44,13 @@ String amountForField(String apiAmount) {
   if (n == null) return '';
   return n.endsWith('.00') ? n.substring(0, n.length - 3) : n;
 }
+
+/// A percentage 0 to 100 with up to 2 decimals, as the API takes it
+/// (`"7.50"`); null when it isn't one.
+String? normalizePct(String input) {
+  final n = normalizeAmount(input);
+  if (n == null) return null;
+  final whole = int.parse(n.split('.').first);
+  if (whole > 100 || (whole == 100 && n != '100.00')) return null;
+  return n;
+}

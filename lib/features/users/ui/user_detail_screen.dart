@@ -13,6 +13,7 @@ import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
+import '../../settings/ui/tracking_settings_screen.dart';
 import '../data/user_detail.dart';
 
 /// The web's wording and colours (design-guide.md, section 12).
@@ -166,6 +167,34 @@ class _Body extends ConsumerWidget {
             ),
           ),
           _Team(user: u),
+          if (u.tracked && (me?.can('tracking.settings') ?? false)) ...[
+            const SectionHeader(title: 'Field tracking'),
+            SoftCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(
+                  AppIcons.settings,
+                  color: AppColors.primary,
+                ),
+                title: Text('Tracking settings', style: AppText.body),
+                subtitle: Text(
+                  'Work hours and alarm, just for them',
+                  style: AppText.caption,
+                ),
+                trailing: const Icon(
+                  AppIcons.chevronRight,
+                  size: Sizes.iconSm,
+                  color: AppColors.textTertiary,
+                ),
+                onTap: () => Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TrackingSettingsScreen(userId: u.id, userName: u.name),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SectionHeader(title: 'Account'),
           SoftCard(
             child: Column(

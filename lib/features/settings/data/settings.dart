@@ -10,8 +10,9 @@ import '../../auth/models/me.dart';
 /// One label and its value, as shown.
 typedef SettingRow = (String label, String value);
 
-/// A settings group the app can show, read-only: where it lives on the
-/// server, who may read it, and how its fields read.
+/// A settings group the app can show: where it lives on the server, who
+/// may read it, who may edit it in the app (D-075: pricing and tracking),
+/// and how its fields read.
 class SettingsGroup {
   const SettingsGroup({
     required this.key,
@@ -19,6 +20,7 @@ class SettingsGroup {
     required this.path,
     required this.readPermission,
     required this.rows,
+    this.editPermission,
     this.query,
   });
 
@@ -26,6 +28,9 @@ class SettingsGroup {
   final String title;
   final String path;
   final String readPermission;
+
+  /// Null: read-only in the app.
+  final String? editPermission;
   final List<SettingRow> Function(Map<String, dynamic> json) rows;
   final Map<String, Object> Function()? query;
 }
@@ -142,13 +147,17 @@ final settingsGroups = <SettingsGroup>[
     title: 'Field tracking',
     path: '/settings/tracking',
     readPermission: 'tracking.settings',
+    editPermission: 'tracking.settings',
     rows: trackingRows,
   ),
   const SettingsGroup(
     key: 'pricing',
     title: 'Pricing',
     path: '/settings/pricing',
-    readPermission: 'products.view',
+    // Only those who manage it see it (D-075); the order screen reads the
+    // price type on its own.
+    readPermission: 'pricing.manage',
+    editPermission: 'pricing.manage',
     rows: pricingRows,
   ),
   const SettingsGroup(

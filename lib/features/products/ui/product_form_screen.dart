@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/format/money_math.dart'
-    show amountForField, normalizeAmount;
+    show amountForField, normalizeAmount, normalizePct, toPaisa;
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
 import '../../../core/providers.dart';
@@ -24,14 +24,6 @@ import '../data/product_admin.dart';
 
 /// A percentage as the API takes it (`"15.00"`), 0 to 100 with up to 2
 /// decimals; null when it isn't one. Empty is null too.
-String? normalizePct(String input) {
-  final n = normalizeAmount(input);
-  if (n == null) return null;
-  final whole = int.parse(n.split('.').first);
-  if (whole > 100 || (whole == 100 && n != '100.00')) return null;
-  return n;
-}
-
 /// Create a product, or edit one ([id]) (`products.manage`,
 /// docs/api/products.md): category, name, brand, SKU, unit, MRP and the
 /// TP / DP overrides; Active when editing. The server works out the
@@ -193,8 +185,26 @@ class _FormState extends ConsumerState<_Form> {
     'unit': _text(_unit) == null ? 'Enter the unit, like pcs or box.' : null,
     'mrp': _mrpError,
     'tpPctOverride': _pctError(_tp),
-    'dpPctOverride': _pctError(_dp),
+    'dpPctOverride': _pctError(_dp) ?? _dpBelowTp,
   };
+
+  /// DP is never above TP (BR-3.9): the effective DP % (this product's, or
+  /// the global one) must be at least the effective TP %. Checked, as on
+  /// the server, only when an override changes.
+  String? get _dpBelowTp {
+    final pricing = ref.read(pricingSettingsProvider).value;
+    final body = _body;
+    if (pricing == null ||
+        !(body.containsKey('tpPctOverride') ||
+            body.containsKey('dpPctOverride'))) {
+      return null;
+    }
+    final tp = _tp.text.isEmpty ? pricing.tpPct : normalizePct(_tp.text);
+    final dp = _dp.text.isEmpty ? pricing.dpPct : normalizePct(_dp.text);
+    if (tp == null || dp == null || toPaisa(dp) >= toPaisa(tp)) return null;
+    return 'DP % must be at least the TP % (${amountForField(tp)} %), '
+        'so DP is never above TP.';
+  }
 
   String? _err(String f) => _server[f] ?? (_submitted ? _local[f] : null);
 

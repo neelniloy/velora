@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/core/db/app_database.dart';
 import 'package:velora/core/format/format.dart' as fmt;
+import 'package:velora/core/format/money_math.dart' show normalizePct;
 import 'package:velora/core/network/api_client.dart';
 import 'package:velora/core/network/device_headers.dart';
 import 'package:velora/core/providers.dart';
@@ -350,6 +351,56 @@ void main() {
     );
     expect(find.text('Another product has this SKU.'), findsOneWidget);
     expect(find.byType(ProductFormScreen), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('DP below TP: stopped here; the server\'s refusal shown', (
+    tester,
+  ) async {
+    final world = _World()
+      ..answer = (
+        400,
+        {
+          'error': {
+            'code': 'VALIDATION_ERROR',
+            'message': 'Invalid',
+            'details': [
+              {
+                'field': 'dpPctOverride',
+                'message': 'DP % must be at least TP % (12.00).',
+              },
+            ],
+          },
+        },
+      );
+    await pump(tester, world);
+    await tester.tap(find.text('Choco Cream 100g'));
+    await settle(tester);
+    // TP 12 % with this product's DP 15 %: fine. DP 8 % under the global
+    // TP 10 %: stopped on the phone.
+    await type(tester, 'DP % below MRP (optional)', '8');
+    await save(tester, 'Save product');
+    await tester.scrollUntilVisible(
+      find.textContaining('DP % must be at least the TP % (10 %)'),
+      120,
+      scrollable: scrollable(),
+    );
+    expect(world.writes, isEmpty);
+
+    // Something the phone can't know: the server says no, under DP.
+    await type(tester, 'DP % below MRP (optional)', '15');
+    await type(tester, 'TP % below MRP (optional)', '12');
+    await save(tester, 'Save product');
+    if (find.widgetWithText(FilledButton, 'Save').evaluate().isNotEmpty) {
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settle(tester);
+    }
+    await tester.scrollUntilVisible(
+      find.text('DP % must be at least TP % (12.00).'),
+      120,
+      scrollable: scrollable(),
+    );
+    expect(world.writes.single.data, {'tpPctOverride': '12.00'});
     await unmount(tester);
   });
 
