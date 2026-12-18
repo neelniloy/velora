@@ -43,6 +43,18 @@ abstract final class TrackingNotifications {
   static const _soundName = 'velora_buzzer';
   static const _alarmSound = RawResourceAndroidNotificationSound(_soundName);
 
+  /// The field alarm and the buzzer on iOS. The same beep repeated for 27 s
+  /// (ios/Runner/velora_buzzer.caf): iOS plays a notification's sound once
+  /// and replaces one of 30 s or more with the default. Muted on silent
+  /// without Apple's Critical Alerts entitlement.
+  @visibleForTesting
+  static const iosAlarm = DarwinNotificationDetails(
+    presentSound: true,
+    presentAlert: true,
+    sound: '$_soundName.caf',
+    interruptionLevel: InterruptionLevel.timeSensitive,
+  );
+
   /// Rings on silent or vibrate too; stops by itself once neither the
   /// alarm nor the buzzer is showing.
   static Future<void> _ringThroughSilent() => VeloraAlarmSound.start(
@@ -156,11 +168,7 @@ abstract final class TrackingNotifications {
           ),
         ],
       ),
-      iOS: const DarwinNotificationDetails(
-        presentSound: true,
-        presentAlert: true,
-        interruptionLevel: InterruptionLevel.timeSensitive,
-      ),
+      iOS: iosAlarm,
     ),
   );
 
@@ -211,11 +219,7 @@ abstract final class TrackingNotifications {
         autoCancel: false,
         visibility: NotificationVisibility.public,
       ),
-      iOS: const DarwinNotificationDetails(
-        presentSound: true,
-        presentAlert: true,
-        interruptionLevel: InterruptionLevel.timeSensitive,
-      ),
+      iOS: iosAlarm,
     ),
   );
 

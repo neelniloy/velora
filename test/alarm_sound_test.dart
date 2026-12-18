@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:velora/features/tracking/service/tracking_notifications.dart';
 import 'package:velora_alarm_sound/velora_alarm_sound.dart';
 
 void main() {
@@ -45,6 +48,16 @@ void main() {
     );
     await VeloraAlarmSound.sync();
     expect(calls, isEmpty);
+  });
+
+  // iOS falls back to its default sound, silently, when the file is missing.
+  test('the iOS alarm sound is in the Runner bundle', () {
+    final name = TrackingNotifications.iosAlarm.sound!;
+    expect(File('ios/Runner/$name').existsSync(), isTrue);
+    expect(
+      File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+      contains('$name in Resources */,'),
+    );
   });
 
   test('a missing native side never breaks the alarm', () async {
