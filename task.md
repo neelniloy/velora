@@ -5,9 +5,16 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ## Start here (next session)
 
-**State at the end of 18/12 (Windows PC):** 379 tests pass, analyzer clean, everything committed and **pushed** (`origin/master`). Android is feature-complete for launch (25/12); what's left needs the client (Play Console, privacy policy URL, Transistor licence) or is iOS. The live API changelog matched `docs/api/changelog.md` on 18/12 (no new backend work). Rules for working here: [CLAUDE.md](CLAUDE.md).
+**State at the end of 18/12 (Mac, late evening):** 383 tests pass, analyzer clean, everything committed and **pushed** (`origin/master`). Android is feature-complete for launch (25/12); what's left needs the client (Play Console, privacy policy URL) or is iOS. iPhone background tracking is built and passed on the simulator. The live API docs matched the repo's copies on 18/12. Rules for working here: [CLAUDE.md](CLAUDE.md).
 
-### iOS on the Mac (next, from 19/12)
+**Next, 19/12, on the Mac:**
+1. **Missed check-out fix (Android too; proposed, the user hasn't said yes or no yet):** a check-out made elsewhere isn't noticed on return to Velora or on Home's refresh, so tracking runs on. Re-read `todayAttendanceProvider` in both places, with a test.
+2. **Real iPhone**, if the user has one (asked, not answered): free Apple ID, then "Work, in order" step 2 and the background tracking list under "Not checked".
+3. Still open on the simulator: the wait before work hours, the location-off notice, the Precise Location check, a check-in with the camera screen, saving an invoice.
+4. **On the Windows PC:** a new Android build for the client (the 16/12 APK can show the last user's invoices, fixed in `df3e67c`); on it, try a check-in and the test alarm.
+5. **To pass on:** the iOS buzzer sound to the backend team ("Waiting on the backend team"); the client's list under "Ask the client".
+
+### iOS on the Mac
 
 The user arranged a Mac and will clone the repo there. Launch on 25/12 is Android; iOS follows when the Apple account allows.
 
