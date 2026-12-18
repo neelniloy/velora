@@ -182,9 +182,13 @@ class _TrackingSetupScreenState extends ConsumerState<TrackingSetupScreen>
                           child: Text('Recommended', style: AppText.cardTitle),
                         ),
                         _Check(
-                          title: 'Location: Allow all the time',
-                          body:
-                              'Keeps tracking going if the phone restarts. In Permissions → Location, pick "Allow all the time".',
+                          // Named as each system's settings name it.
+                          title: Platform.isIOS
+                              ? 'Location: Always'
+                              : 'Location: Allow all the time',
+                          body: Platform.isIOS
+                              ? 'Lets tracking go on with the phone locked. Tap Location, then pick "Always".'
+                              : 'Keeps tracking going if the phone restarts. In Permissions → Location, pick "Allow all the time".',
                           ok: r.locationAlways,
                           action: 'Open settings',
                           onFix: () async {
