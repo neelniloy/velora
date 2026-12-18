@@ -172,18 +172,19 @@ void main() {
     fmt.initFormats(); // the dates below are worked out before any test
     final today = fmt.apiDate(DateTime.now());
     final month = fmt.apiMonth(DateTime.now());
-    // A past working day this month (or last), so "No check-in" applies.
-    var past = shiftDate(today, -1);
-    while (DateTime.parse(past).weekday == DateTime.friday) {
-      past = shiftDate(past, -1);
-    }
+    // The weekly day off is never today or yesterday, so the test reads the
+    // same on any day of the week (with a fixed Friday off, it failed on
+    // Fridays: today showed "Day off" instead of "Not checked in").
+    final offDay = DateTime.parse(shiftDate(today, 2)).weekday;
+    // A past working day, so "No check-in" applies.
+    final past = shiftDate(today, -1);
 
     (int, Object?) handler(RequestOptions o) => switch (o.path) {
       '/settings/calendar' => (
         200,
         {
           'data': {
-            'weeklyOffDays': [5],
+            'weeklyOffDays': [offDay],
             'holidays': [],
           },
         },
