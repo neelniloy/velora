@@ -14,11 +14,11 @@ import '../../firebase_options.dart';
 import '../auth/session_controller.dart';
 import '../dashboard/data/management_dashboard.dart';
 import '../field/data/field_alerts.dart';
+import '../field/data/own_alerts.dart';
 import '../home/so_dashboard.dart';
 import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
 import '../tracking/service/tracking_notifications.dart';
-import 'own_alert.dart';
 import 'push_message.dart';
 
 /// Firebase is set up (main); false in tests and when it failed, and then
@@ -45,7 +45,6 @@ Future<void> onBackgroundPush(RemoteMessage msg) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TrackingNotifications.init();
   final m = PushMessage.from(msg.data);
-  await OwnAlert.instance.onPush(m);
   switch (actionFor(m)) {
     case PushAction.buzzManager || PushAction.buzzSo:
       await TrackingNotifications.showBuzzer(
@@ -170,7 +169,6 @@ class PushController extends Notifier<PushMessage?> {
 
   /// Sign-out: this phone stops getting the user's pushes (auth.md).
   Future<void> unregister() async {
-    await OwnAlert.instance.clear();
     if (!pushReady) return;
     try {
       final token =
@@ -198,9 +196,9 @@ class PushController extends Notifier<PushMessage?> {
     if (m.type.startsWith('field_alert')) {
       // An alert opened or closed: Home's "still open" cards are stale.
       ref.invalidate(soDashboardProvider);
+      ref.invalidate(myOpenAlertsProvider);
       ref.invalidate(managementDashboardProvider);
     }
-    unawaited(OwnAlert.instance.onPush(m));
     switch (actionFor(m)) {
       case PushAction.buzzManager || PushAction.buzzSo:
         _ring(m);
@@ -291,17 +289,6 @@ class PushController extends Notifier<PushMessage?> {
     }
   }
 
-  /// The SO's own open alert back on screen to answer (the Home card), when
-  /// the phone still has it. False when it has none.
-  Future<bool> reopenOwnAlert() async {
-    final session = ref.read(sessionProvider);
-    if (session is! SignedIn) return false;
-    final m = await OwnAlert.instance.read(session.me.id);
-    if (m == null) return false;
-    _ring(m);
-    return true;
-  }
-
   Future<void> stop() async {
     await _quiet();
     await TrackingNotifications.cancelBuzzer();
@@ -319,30 +306,44 @@ class PushController extends Notifier<PushMessage?> {
   }
 
   /// The answer: a manager acknowledges (stops the escalation); the SO
-  /// answers their own zone-exit alert. Throws when it couldn't be sent,
-  /// and the alarm stays.
+  /// answers their own alert. Throws when it couldn't be sent, and the
+  /// alarm stays.
   Future<void> answer(String response) async {
     final m = state;
     final id = m?.alertId;
     if (m == null || id == null) return;
     if (actionFor(m) == PushAction.buzzSo) {
-      await ref
-          .read(apiClientProvider)
-          .post<void>(
-            '/tracking/alerts/$id/so-response',
-            body: {
-              'response': response,
-              'respondedAt': DateTime.now().toUtc().toIso8601String(),
-            },
-          );
-      await OwnAlert.instance.clear();
-    } else {
-      await ref.read(fieldRepositoryProvider).acknowledge(id, null);
+      await answerOwn(id, response);
+      return;
     }
-    // The server sends no "resolved" push to whoever resolved it: Home's
-    // open-alert count is re-read here.
-    ref.invalidate(soDashboardProvider);
-    ref.invalidate(managementDashboardProvider);
+    await ref.read(fieldRepositoryProvider).acknowledge(id, null);
+    _afterAnswer();
     await stop();
+  }
+
+  /// The SO answers one of their own alerts (`so-response`): from the
+  /// buzzer, or from Home's list of open alerts once the buzzer is gone.
+  /// A buzzer still ringing for it goes quiet. Throws when it couldn't be
+  /// sent.
+  Future<void> answerOwn(String alertId, String response) async {
+    await ref
+        .read(apiClientProvider)
+        .post<void>(
+          '/tracking/alerts/${Uri.encodeComponent(alertId)}/so-response',
+          body: {
+            'response': response,
+            'respondedAt': DateTime.now().toUtc().toIso8601String(),
+          },
+        );
+    _afterAnswer();
+    if (state?.alertId == alertId) await stop();
+  }
+
+  /// The server sends no "resolved" push to whoever resolved it: Home's
+  /// open alerts are re-read here.
+  void _afterAnswer() {
+    ref.invalidate(soDashboardProvider);
+    ref.invalidate(myOpenAlertsProvider);
+    ref.invalidate(managementDashboardProvider);
   }
 }

@@ -17,6 +17,8 @@ import '../auth/session_controller.dart';
 import '../invoices/data/invoice_models.dart';
 import '../invoices/data/invoice_repository.dart';
 import 'home_tab.dart';
+import 'own_alerts_card.dart';
+import '../field/data/own_alerts.dart';
 import 'so_dashboard.dart';
 import '../attendance/data/attendance_models.dart' show NextMark;
 import '../attendance/data/attendance_repository.dart'
@@ -24,7 +26,6 @@ import '../attendance/data/attendance_repository.dart'
 import '../tracking/data/tracking_rules.dart';
 import '../tracking/tracking_controller.dart';
 import '../notifications/ui/notifications_screen.dart';
-import '../push/push_controller.dart';
 import '../../core/widgets/clock_warning.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
@@ -78,7 +79,10 @@ class SoHomeScreen extends ConsumerWidget {
   ) {
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () => ref.refresh(soDashboardProvider.future),
+      onRefresh: () {
+        ref.invalidate(myOpenAlertsProvider);
+        return ref.refresh(soDashboardProvider.future);
+      },
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           Space.x5,
@@ -141,10 +145,7 @@ class SoHomeScreen extends ConsumerWidget {
 
     return [
       _DistributorCard(me: me, result: r),
-      if (d.openAlerts > 0) ...[
-        const SizedBox(height: Space.x4),
-        _AlertsCard(count: d.openAlerts),
-      ],
+      OwnAlertsCard(count: d.openAlerts),
       SectionHeader(
         title: "Today's overview",
         action: me.can('invoices.view') ? 'See all' : null,
@@ -494,90 +495,6 @@ class _DistributorCard extends StatelessWidget {
                 ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Open field alerts. The server gives the SO only the count, so a tap
-/// brings back the SO's own zone-exit alert to answer when the phone still
-/// has it, and otherwise says what happens with an open alert.
-class _AlertsCard extends ConsumerWidget {
-  const _AlertsCard({required this.count});
-  final int count;
-
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final shown = await ref.read(pushProvider.notifier).reopenOwnAlert();
-    if (shown || !context.mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.bg,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Space.x6, 0, Space.x6, Space.x6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                count == 1 ? 'Open field alert' : 'Open field alerts',
-                style: AppText.headline,
-              ),
-              const SizedBox(height: Space.x3),
-              Text(
-                'Your manager has been told. An alert closes by itself when '
-                "you're back in your area or your location reaches the "
-                'server again, or when your manager answers it.',
-                style: AppText.body,
-              ),
-              const SizedBox(height: Space.x3),
-              Text(
-                'If the alarm rings, answer it with I\'m working or '
-                'Acknowledge. To explain, call your manager.',
-                style: AppText.body,
-              ),
-              const SizedBox(height: Space.x6),
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(c).pop();
-                  ref.invalidate(soDashboardProvider);
-                },
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return SoftCard(
-      color: AppColors.dangerTint,
-      padding: const EdgeInsets.all(Space.x4),
-      onTap: () => _open(context, ref),
-      child: Row(
-        children: [
-          const IconCircle(
-            icon: AppIcons.alarm,
-            color: AppColors.danger,
-            background: AppColors.surface,
-          ),
-          const SizedBox(width: Space.x3),
-          Expanded(
-            child: Text(
-              count == 1
-                  ? '1 field alert is still open'
-                  : '$count field alerts are still open',
-              style: AppText.bodyStrong.copyWith(color: AppColors.danger),
-            ),
-          ),
-          const SizedBox(width: Space.x2),
-          const Icon(AppIcons.chevronRight, color: AppColors.danger),
         ],
       ),
     );

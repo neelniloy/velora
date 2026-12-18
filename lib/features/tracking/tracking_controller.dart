@@ -16,6 +16,7 @@ import '../attendance/data/attendance_repository.dart'
     show todayAttendanceProvider;
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
+import '../field/data/own_alerts.dart';
 import '../home/so_dashboard.dart' show soDashboardProvider;
 import 'data/tracking_rules.dart';
 import 'service/tracking_bus.dart';
@@ -180,6 +181,7 @@ class TrackingController extends Notifier<TrackingStatus> {
       case 'alertsSent':
         // An alert or an answer reached the server: Home's count is stale.
         ref.invalidate(soDashboardProvider);
+        ref.invalidate(myOpenAlertsProvider);
       case 'stopped':
         state = state.copyWith(
           running: false,

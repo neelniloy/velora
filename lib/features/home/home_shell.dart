@@ -19,6 +19,7 @@ import 'home_tab.dart';
 import 'more_screen.dart';
 import 'placeholder_tab.dart';
 import 'so_dashboard.dart';
+import '../field/data/own_alerts.dart';
 import 'so_home_screen.dart';
 
 /// A bottom tab, shown only when the user has its permission.
@@ -142,6 +143,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // Field alerts open and close while the app is away (pushes to a
       // closed app reach only the system): Home's counts are re-read.
       ref.invalidate(soDashboardProvider);
+      ref.invalidate(myOpenAlertsProvider);
       ref.invalidate(managementDashboardProvider);
       _startSync();
     }
