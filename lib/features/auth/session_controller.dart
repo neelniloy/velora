@@ -51,6 +51,14 @@ final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
 
+/// The signed-in user's id. State that outlives its screen (a list, a
+/// filter, a count) watches this, so the next user on the same phone never
+/// sees the last one's.
+final currentUserIdProvider = Provider<String?>(
+  (ref) =>
+      ref.watch(sessionProvider.select((s) => s is SignedIn ? s.me.id : null)),
+);
+
 class SessionController extends Notifier<SessionState> {
   AuthRepository get _auth => ref.read(authRepositoryProvider);
 

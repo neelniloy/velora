@@ -7,6 +7,7 @@ import 'package:velora/core/network/api_client.dart';
 import 'package:velora/core/network/device_headers.dart';
 import 'package:velora/core/providers.dart';
 import 'package:velora/core/storage/secure_store.dart';
+import 'package:velora/features/auth/session_controller.dart';
 import 'package:velora/features/invoices/data/invoice_repository.dart';
 
 import 'support/fake_server.dart';
@@ -51,6 +52,7 @@ void main() {
     c = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
+        currentUserIdProvider.overrideWithValue('u1'),
         apiClientProvider.overrideWithValue(
           ApiClient(
             store: store,

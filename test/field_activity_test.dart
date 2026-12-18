@@ -173,7 +173,10 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWithValue(client(server))],
+        overrides: [
+          sessionProvider.overrideWith(_Manager.new),
+          apiClientProvider.overrideWithValue(client(server)),
+        ],
         child: const MaterialApp(home: Scaffold(body: FieldActivityScreen())),
       ),
     );

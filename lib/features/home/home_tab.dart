@@ -12,7 +12,7 @@ class HomeTabController extends Notifier<String> {
   @override
   String build() {
     // A new sign-in starts on Home, not on the tab the last user left open.
-    ref.watch(sessionProvider.select((s) => s is SignedIn ? s.me.id : null));
+    ref.watch(currentUserIdProvider);
     return 'home';
   }
 

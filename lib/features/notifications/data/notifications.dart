@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
+import '../../auth/session_controller.dart';
 
 /// One inbox item (`GET /notifications`, docs/api/notifications.md).
 class AppNotification {
@@ -174,6 +175,7 @@ final notificationsRepositoryProvider = Provider(
 
 /// The bell's count: read on start and on resume, and set again after
 /// reading (never guessed).
-final unreadCountProvider = FutureProvider<int>(
-  (ref) => ref.read(notificationsRepositoryProvider).unreadCount(),
-);
+final unreadCountProvider = FutureProvider<int>((ref) {
+  ref.watch(currentUserIdProvider);
+  return ref.read(notificationsRepositoryProvider).unreadCount();
+});

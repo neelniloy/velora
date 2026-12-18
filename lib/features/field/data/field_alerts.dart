@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
+import '../../auth/session_controller.dart';
 
 /// Field alert types (docs/api/tracking.md).
 enum AlertType {
@@ -317,6 +318,10 @@ final alertFilterProvider =
 
 class AlertFilterController extends Notifier<AlertFilter> {
   @override
-  AlertFilter build() => const AlertFilter();
+  AlertFilter build() {
+    ref.watch(currentUserIdProvider);
+    return const AlertFilter();
+  }
+
   void set(AlertFilter f) => state = f;
 }

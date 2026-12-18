@@ -7,6 +7,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../auth/session_controller.dart';
 import 'invoice_models.dart';
 
 /// Server side of invoice history (docs/api/outlets-invoices.md):
@@ -92,7 +93,10 @@ final invoiceFilterProvider =
 
 class InvoiceFilterController extends Notifier<InvoiceFilter> {
   @override
-  InvoiceFilter build() => const InvoiceFilter();
+  InvoiceFilter build() {
+    ref.watch(currentUserIdProvider);
+    return const InvoiceFilter();
+  }
 
   void set(InvoiceFilter f) => state = f;
 }
@@ -105,7 +109,10 @@ final invoiceSearchProvider = NotifierProvider<InvoiceSearchController, String>(
 
 class InvoiceSearchController extends Notifier<String> {
   @override
-  String build() => '';
+  String build() {
+    ref.watch(currentUserIdProvider);
+    return '';
+  }
 
   void set(String q) {
     final n = normalizeInvoiceSearch(q);
@@ -158,6 +165,7 @@ class InvoiceListController extends Notifier<InvoiceListState> {
 
   @override
   InvoiceListState build() {
+    ref.watch(currentUserIdProvider);
     ref.watch(invoiceFilterProvider);
     // A new search keeps the rows shown until the server answers.
     ref.listen(invoiceSearchProvider, (_, _) => reload());
