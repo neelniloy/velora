@@ -9,21 +9,27 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 ### iOS on the Mac (next, from 19/12)
 
-The user arranged a Mac and will clone the repo there. Nothing has been built or run on iOS yet: the iOS folder is Flutter's, plus Info.plist texts and the Firebase file. Launch on 25/12 is Android; iOS follows when the Apple account allows.
+The user arranged a Mac and will clone the repo there. Launch on 25/12 is Android; iOS follows when the Apple account allows.
 
-**Set up the Mac**
+**Done 18/12 on the Mac (evening)**
+- Mac set up: Xcode 26.4, CocoaPods 1.16.2, both Firebase files in place. The Mac's own Flutter is 3.50.2, so 3.38.2 sits beside it: use `~/Development/flutter-3.38.2/bin/flutter` (and `dart`) for Velora, not plain `flutter`. Packages match the lockfile; analyzer clean, 379 tests pass.
+- **First iOS build** (simulator, debug): deployment target 13.0 → **15.0** (project + new `Podfile`; Firebase 12 needs it), `Podfile.lock` committed. Opens to the sign-in screen on the iPhone 17 simulator (iOS 26.4). **Not checked yet:** signing in and every screen after it (needs the demo password), a real iPhone, a release build.
+- Seen in the log: push registration fails without the `aps-environment` entitlement (expected, step 4); iOS warns that apps must move to the `UIScene` lifecycle in future (to do before a later iOS SDK, not blocking now); Firebase says `GoogleService-Info.plist` isn't in the bundle (the app starts Firebase from `firebase_options.dart`; recheck with push).
+- Live API changelog not compared on the Mac yet (needs the password).
+
+**Set up the Mac** (done, kept for another Mac)
 1. Xcode (App Store, latest; open it once, accept the licence, install the iOS platform), Flutter **3.38** (same as the PC: 3.38.2 stable), CocoaPods (`brew install cocoapods` or `sudo gem install cocoapods`).
 2. `git clone https://github.com/neelniloy/velora.git`, then copy from the PC (USB / AirDrop, not chat): `ios/Runner/GoogleService-Info.plist` and `lib/firebase_options.dart` (kept out of git; without the second the app won't compile). Not the Android signing files.
 3. `flutter pub get`, `dart run build_runner build --delete-conflicting-outputs`, `flutter doctor` (iOS part green), then `flutter test` and `flutter analyze` to see the clone is good.
 
 **What the iOS side has today**
-- Bundle id `com.velora.app`, deployment target iOS 13.0 (likely too low for the Firebase pods: raise to what `pod install` asks, probably 15.0, in the project and a `Podfile`; there is no `Podfile` yet, Flutter makes one on the first iOS build).
+- Bundle id `com.velora.app`, deployment target iOS 15.0 (project and `Podfile`).
 - `Info.plist`: camera (selfie, profile photo), photo library (profile photo), location when in use and always (texts written for the client's staff), `UIBackgroundModes` `location` (+ entries for `flutter_foreground_task`), `BGTaskSchedulerPermittedIdentifiers`.
 - Firebase registered for iOS (project `velora-elegance`, 12/12, `flutterfire configure`).
-- Plugins with iOS parts: `geolocator`, `flutter_foreground_task`, `firebase_messaging`, `flutter_local_notifications`, `google_maps_flutter`, `image_picker`, `camera`, `flutter_secure_storage`, `battery_plus`, `connectivity_plus`, `sentry_flutter`. `packages/velora_alarm_sound` (our plugin that rings the alarm on silent) is **Android only**: on iOS calls must be skipped or answered (check it doesn't throw `MissingPluginException`).
+- Plugins with iOS parts: `geolocator`, `flutter_foreground_task`, `firebase_messaging`, `flutter_local_notifications`, `google_maps_flutter`, `image_picker`, `camera`, `flutter_secure_storage`, `battery_plus`, `connectivity_plus`, `sentry_flutter`. `packages/velora_alarm_sound` (our plugin that rings the alarm on silent) is **Android only**: on iOS calls must be skipped or answered (checked in the code 18/12: the plugin returns early off Android).
 
 **Work, in order**
-1. **First build in the simulator:** `flutter run` on an iOS simulator; fix pods / deployment target / build errors. Sign in as each role and go through the main screens; note anything that looks wrong on iOS (safe areas, keyboard, back swipe, date and time pickers, share sheet, file opening of the payslip PDF).
+1. **First build in the simulator:** built and opens (18/12). Left: sign in as each role and go through the main screens; note anything that looks wrong on iOS (safe areas, keyboard, back swipe, date and time pickers, share sheet, file opening of the payslip PDF).
 2. **Real iPhone with a free Apple ID** (Xcode → Signing & Capabilities → Personal Team): camera selfie, check-in with location, photo pick. Free signing lasts 7 days and has **no push**.
 3. **Google Maps iOS key:** created already (client's Google Cloud): ask the user for it; set it in `AppDelegate.swift` (`GMSServices.provideAPIKey`) from a build setting, not hard-coded in git if it can be avoided.
 4. **Push (needs the paid Apple Developer account, the client's):** Push Notifications + Background Modes (remote notifications) capabilities, an APNs key (.p8) uploaded to Firebase (project `velora-elegance`), then test a buzzer and a field alert push on the iPhone. Pushes the app handles: see `docs/mobile/push-notifications.md` and `lib/features/push/`.
