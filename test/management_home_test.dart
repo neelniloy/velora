@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/core/db/saved.dart';
@@ -210,10 +211,24 @@ void main() {
     expect(find.text('2 users waiting for approval'), findsOneWidget);
     expect(find.text('All zones'), findsOneWidget);
 
+    // Light status bar icons over the emerald hero; nothing painted over it.
+    final strip = find.byKey(const Key('status-strip'));
+    final style = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.ancestor(
+        of: strip,
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    );
+    expect(style.value.statusBarBrightness, Brightness.dark); // iOS
+    expect(style.value.statusBarIconBrightness, Brightness.light); // Android
+    expect(tester.widget<ColoredBox>(strip).color, Colors.transparent);
+
     // Scroll through everything so every section is laid out.
     await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.text('Products'), findsOneWidget);
+    // Scrolled: content is hidden behind the clock.
+    expect(tester.widget<ColoredBox>(strip).color.a, 1);
     await tester.tap(find.text('Slow movers'));
     await tester.pumpAndSettle();
     expect(

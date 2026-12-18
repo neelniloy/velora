@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -39,6 +40,13 @@ class _State extends ConsumerState<ManagementHomeScreen> {
   late final String _thisMonth = fmt.apiMonth(DateTime.now());
   late String _month = _thisMonth;
   String? _zoneId;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   DashQuery get _q => (month: _month, zoneId: _zoneId);
 
@@ -65,77 +73,82 @@ class _State extends ConsumerState<ManagementHomeScreen> {
 
     return ColoredBox(
       color: AppColors.bg,
-      child: RefreshIndicator(
-        color: AppColors.primary,
-        edgeOffset: pad.top,
-        onRefresh: _refresh,
-        child: ListView(
-          padding: EdgeInsets.only(bottom: pad.bottom + Space.x6),
-          children: [
-            _Hero(me: me, month: _month, d: data?.data),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.x5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _MonthNav(
-                    month: _month,
-                    canForward: _month != _thisMonth,
-                    onShift: (n) =>
-                        setState(() => _month = shiftMonth(_month, n)),
-                  ),
-                  if (me.zones.length > 1) ...[
-                    const SizedBox(height: Space.x3),
-                    _ZoneChips(
-                      zones: me.zones,
-                      selected: _zoneId,
-                      onSelect: (id) => setState(() => _zoneId = id),
+      child: _UnderStatusBar(
+        scroll: _scroll,
+        height: pad.top,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          edgeOffset: pad.top,
+          onRefresh: _refresh,
+          child: ListView(
+            controller: _scroll,
+            padding: EdgeInsets.only(bottom: pad.bottom + Space.x6),
+            children: [
+              _Hero(me: me, month: _month, d: data?.data),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.x5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MonthNav(
+                      month: _month,
+                      canForward: _month != _thisMonth,
+                      onShift: (n) =>
+                          setState(() => _month = shiftMonth(_month, n)),
                     ),
-                  ],
-                  // Managers check in too (overview.md §5.9). Below the
-                  // month bar, which is pulled up over the hero.
-                  // The cards below are pulled up by Space.x6; so is this.
-                  if (me.can('attendance.self'))
-                    Transform.translate(
-                      offset: const Offset(0, -Space.x6),
-                      child: const Padding(
-                        padding: EdgeInsets.only(
-                          top: Space.x2,
-                          bottom: Space.x4,
-                        ),
-                        child: AttendanceBanner(),
-                      ),
-                    ),
-                  _Saved(saved: data, loading: dash.isLoading),
-                  ...switch (dash) {
-                    AsyncValue(:final value?) => _body(
-                      context,
-                      me,
-                      value,
-                      trend,
-                    ),
-                    AsyncError(:final error) => [
-                      _ErrorCard(
-                        message: friendlyError(error),
-                        onRetry: () =>
-                            ref.invalidate(managementDashboardProvider(_q)),
+                    if (me.zones.length > 1) ...[
+                      const SizedBox(height: Space.x3),
+                      _ZoneChips(
+                        zones: me.zones,
+                        selected: _zoneId,
+                        onSelect: (id) => setState(() => _zoneId = id),
                       ),
                     ],
-                    _ => const [
-                      Padding(
-                        padding: EdgeInsets.all(Space.x12),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
+                    // Managers check in too (overview.md §5.9). Below the
+                    // month bar, which is pulled up over the hero.
+                    // The cards below are pulled up by Space.x6; so is this.
+                    if (me.can('attendance.self'))
+                      Transform.translate(
+                        offset: const Offset(0, -Space.x6),
+                        child: const Padding(
+                          padding: EdgeInsets.only(
+                            top: Space.x2,
+                            bottom: Space.x4,
+                          ),
+                          child: AttendanceBanner(),
+                        ),
+                      ),
+                    _Saved(saved: data, loading: dash.isLoading),
+                    ...switch (dash) {
+                      AsyncValue(:final value?) => _body(
+                        context,
+                        me,
+                        value,
+                        trend,
+                      ),
+                      AsyncError(:final error) => [
+                        _ErrorCard(
+                          message: friendlyError(error),
+                          onRetry: () =>
+                              ref.invalidate(managementDashboardProvider(_q)),
+                        ),
+                      ],
+                      _ => const [
+                        Padding(
+                          padding: EdgeInsets.all(Space.x12),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  },
-                ],
+                      ],
+                    },
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -293,6 +306,51 @@ const _heroGradient = [
   Color(0xFFDDE8DF),
   Color(0xFFFCFBF8),
 ];
+
+/// Light status bar icons over the emerald hero, and once scrolled an
+/// emerald strip behind them, so content never runs under the clock.
+class _UnderStatusBar extends StatelessWidget {
+  const _UnderStatusBar({
+    required this.scroll,
+    required this.height,
+    required this.child,
+  });
+  final ScrollController scroll;
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: height,
+          child: IgnorePointer(
+            // Only this strip: the navigation bar below keeps its dark icons.
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+              ),
+              child: ListenableBuilder(
+                listenable: scroll,
+                builder: (_, _) => ColoredBox(
+                  key: const Key('status-strip'),
+                  color: scroll.hasClients && scroll.offset != 0
+                      ? _heroGradient.first
+                      : Colors.transparent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _Hero extends StatelessWidget {
   const _Hero({required this.me, required this.month, required this.d});
