@@ -18,6 +18,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/device_headers.dart';
 import '../../../core/storage/secure_store.dart';
 import '../../auth/models/me.dart' show TrackingConfig;
+import '../data/attendance_check.dart';
 import '../data/tracking_rules.dart';
 import '../data/tracking_upload.dart';
 import 'tracking_bus.dart';
@@ -92,6 +93,7 @@ class TrackingTaskHandler extends TaskHandler {
   AppDatabase? _db;
   ApiClient? _api;
   TrackingUploader? _uploader;
+  AttendanceCheck? _attendance;
   final _battery = Battery();
 
   /// Last battery reading (0–100), taken each tick and sent with every fix.
@@ -151,6 +153,7 @@ class TrackingTaskHandler extends TaskHandler {
     api.onSessionEnded = () => unawaited(_finish('Signed out'));
     await api.adoptStoredAccessToken();
     _api = api;
+    _attendance = AttendanceCheck(api, day: job.day, startedAt: DateTime.now());
     _uploader = TrackingUploader(_db!, api)
       ..onAlertsSent = () =>
           FlutterForegroundTask.sendDataToMain({'type': 'alertsSent'});
@@ -206,6 +209,7 @@ class TrackingTaskHandler extends TaskHandler {
           await _stopFixes();
         }
         _setNotice('Starts at ${fmt.clock(_config.workStart)}');
+        if (await _checkedOutElsewhere(now)) return;
       case WorkPhase.during:
         await _readBattery();
         await _checkGps();
@@ -220,6 +224,7 @@ class TrackingTaskHandler extends TaskHandler {
             now.difference(_lastConfig!) >= _configEvery) {
           await _refreshConfig();
         }
+        if (await _checkedOutElsewhere(now)) return;
         _setNotice(
           _gpsOn
               ? (_lastFixAt == null
@@ -229,6 +234,13 @@ class TrackingTaskHandler extends TaskHandler {
         );
     }
     await _report();
+  }
+
+  /// Ends tracking when the server has a check-out this phone didn't make.
+  Future<bool> _checkedOutElsewhere(DateTime now) async {
+    if (!(await _attendance?.ended(now) ?? false)) return false;
+    await _finish(TrackingBus.checkedOutElsewhere);
+    return true;
   }
 
   void _setNotice(String text) {

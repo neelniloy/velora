@@ -4,6 +4,10 @@ import 'dart:ui' show IsolateNameServer;
 /// the app, or the notification-action isolate. All values are plain
 /// (String, num, bool, Map, List) so they cross isolates as-is.
 abstract final class TrackingBus {
+  /// Why the service stopped: the server has a check-out made by a manager or
+  /// on another phone. The app re-reads today's attendance on it.
+  static const checkedOutElsewhere = 'Checked out elsewhere';
+
   static const servicePort = 'velora.tracking.service';
 
   /// False when the service isn't running.

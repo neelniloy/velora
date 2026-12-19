@@ -13,7 +13,7 @@ import '../../core/format/format.dart' as fmt;
 import '../../core/providers.dart';
 import '../attendance/data/attendance_models.dart' show NextMark;
 import '../attendance/data/attendance_repository.dart'
-    show todayAttendanceProvider;
+    show attendanceMonthProvider, todayAttendanceProvider;
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../field/data/own_alerts.dart';
@@ -80,6 +80,9 @@ class TrackingController extends Notifier<TrackingStatus> {
   static const _device = MethodChannel('velora/device');
   static bool _initialised = false;
   DateTime? _lastTouch;
+
+  /// The day the service found checked out by someone else.
+  String? _endedDay;
 
   @override
   TrackingStatus build() {
@@ -188,6 +191,13 @@ class TrackingController extends Notifier<TrackingStatus> {
           ringingAlertId: () => null,
           stoppedWhy: () => data['why'] as String?,
         );
+        if (data['why'] == TrackingBus.checkedOutElsewhere) {
+          // Home still has the old day: read it again.
+          final now = DateTime.now();
+          _endedDay = fmt.apiDate(now);
+          ref.invalidate(attendanceMonthProvider(fmt.apiMonth(now)));
+          ref.invalidate(todayAttendanceProvider);
+        }
     }
   }
 
@@ -212,6 +222,15 @@ class TrackingController extends Notifier<TrackingStatus> {
         today.next == NextMark.checkOut &&
         (phase == WorkPhase.before || phase == WorkPhase.during);
     if (should && !running) {
+      // The service just stopped for a check-out made elsewhere and today is
+      // still being re-read: don't start again from the old copy. The fresh
+      // one calls this again (AlarmLayer).
+      final now = DateTime.now();
+      if (_endedDay == fmt.apiDate(now) &&
+          ref.read(attendanceMonthProvider(fmt.apiMonth(now))).isLoading) {
+        state = state.copyWith(running: false);
+        return;
+      }
       if (await essentialsMissing()) {
         state = state.copyWith(running: false);
         return;
