@@ -8,7 +8,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 **State at the end of 18/12 (Mac, late evening):** 383 tests pass, analyzer clean, everything committed and **pushed** (`origin/master`). Android is feature-complete for launch (25/12); what's left needs the client (Play Console, privacy policy URL) or is iOS. iPhone background tracking is built and passed on the simulator. The live API docs matched the repo's copies on 18/12. Rules for working here: [CLAUDE.md](CLAUDE.md).
 
 **Next, 19/12, on the Mac:**
-1. **Missed check-out fix (Android too; proposed, the user hasn't said yes or no yet):** a check-out made elsewhere isn't noticed on return to Velora or on Home's refresh, so tracking runs on. Re-read `todayAttendanceProvider` in both places, with a test.
+1. **Missed check-out fix: done 19/12 (`2cd86ef`, Android too).** Return to Velora and pull to refresh on Home (SO and managers) read today's attendance again, so a check-out made elsewhere shows and tracking stops; an app left open overnight also moves to the new day. 2 new tests (they fail without the fix), 385 pass, analyzer clean. **Not seen live yet:** check Arif in, check him out from another session, return to Velora: Home says done and tracking ends.
 2. **Real iPhone**, if the user has one (asked, not answered): free Apple ID, then "Work, in order" step 2 and the background tracking list under "Not checked".
 3. Still open on the simulator: the wait before work hours, the location-off notice, the Precise Location check, a check-in with the camera screen, saving an invoice.
 4. **On the Windows PC:** a new Android build for the client (the 16/12 APK can show the last user's invoices, fixed in `df3e67c`); on it, try a check-in and the test alarm.
@@ -33,7 +33,7 @@ The user arranged a Mac and will clone the repo there. Launch on 25/12 is Androi
   - **Closing Velora from the app switcher stops tracking** (iOS rule). The SO gets "Field tracking has stopped. Open Velora to go on." (seen on the simulator). Tell the client's staff: leave Velora open in the background until check-out.
   - **Not checked:** a real iPhone (2 h locked, battery use, silent mode); the wait before work hours; the location-off notice; the Precise Location check; Android after this change (its paths are meant to be the same: try a check-in and the test alarm on the next PC build).
   - **Test data undone:** Arif checked out 11:45 pm, his own tracking settings removed (back to the global ones). His 18/12 check-in and check-out, route and 2 answered alerts stay on the demo server.
-- **Small gap found, Android too (not fixed):** a check-out made elsewhere (by a manager, or another phone) isn't noticed when the SO returns to Velora or pulls Home to refresh, so Home still says Check Out and tracking runs on. Likely fix: re-read `todayAttendanceProvider` on both.
+- **Small gap found, Android too (fixed 19/12, `2cd86ef`):** a check-out made elsewhere (by a manager, or another phone) isn't noticed when the SO returns to Velora or pulls Home to refresh, so Home still says Check Out and tracking runs on. Likely fix: re-read `todayAttendanceProvider` on both.
 
 **Set up the Mac** (done, kept for another Mac)
 1. Xcode (App Store, latest; open it once, accept the licence, install the iOS platform), Flutter **3.38** (same as the PC: 3.38.2 stable), CocoaPods (`brew install cocoapods` or `sudo gem install cocoapods`).
