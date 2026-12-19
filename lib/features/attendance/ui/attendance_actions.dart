@@ -9,12 +9,15 @@ import '../../../core/theme/app_text.dart';
 import '../data/attendance_models.dart';
 import '../data/attendance_repository.dart';
 
-/// Reloads this month's days, which today's state is built from.
+/// Reloads this month's days, which today's state is built from. Without
+/// [date], today is worked out again too: the app may have been open since
+/// yesterday, or last month.
 void refreshAttendance(WidgetRef ref, [String? date]) {
   final month = date == null
       ? fmt.apiMonth(DateTime.now())
       : date.substring(0, 7);
   ref.invalidate(attendanceMonthProvider(month));
+  if (date == null) ref.invalidate(todayAttendanceProvider);
 }
 
 void attendanceToast(BuildContext context, String text) {

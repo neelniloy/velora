@@ -12,6 +12,7 @@ import '../dashboard/ui/management_home_screen.dart';
 import '../reports/ui/drill_down_screen.dart';
 import '../field/ui/field_activity_screen.dart';
 import '../attendance/data/attendance_repository.dart';
+import '../attendance/ui/attendance_actions.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
@@ -140,6 +141,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
       // A day left open shows its missed check-out popup only once the
       // server closes it at night: an app left open since then asks again.
       ref.invalidate(blockingDayProvider);
+      // Checked out elsewhere (a manager, another phone): Home shows it and
+      // field tracking stops (AlarmLayer listens to today's state).
+      refreshAttendance(ref);
       // Field alerts open and close while the app is away (pushes to a
       // closed app reach only the system): Home's counts are re-read.
       ref.invalidate(soDashboardProvider);

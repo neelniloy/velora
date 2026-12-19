@@ -11,6 +11,7 @@ import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/soft.dart';
+import '../attendance/ui/attendance_actions.dart';
 import '../attendance/ui/attendance_banner.dart';
 import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
@@ -80,6 +81,7 @@ class SoHomeScreen extends ConsumerWidget {
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () {
+        refreshAttendance(ref);
         ref.invalidate(myOpenAlertsProvider);
         return ref.refresh(soDashboardProvider.future);
       },

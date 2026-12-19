@@ -13,6 +13,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/soft.dart';
 import '../../attendance/data/attendance_models.dart' show shiftMonth;
+import '../../attendance/ui/attendance_actions.dart';
 import '../../attendance/ui/attendance_banner.dart';
 import '../../reports/data/drill_down.dart' show monthPeriod;
 import '../../field/data/field_alerts.dart'
@@ -51,6 +52,7 @@ class _State extends ConsumerState<ManagementHomeScreen> {
   DashQuery get _q => (month: _month, zoneId: _zoneId);
 
   Future<void> _refresh() async {
+    refreshAttendance(ref);
     ref.invalidate(managementTrendProvider(_q));
     ref.invalidate(managementDashboardProvider(_q));
     try {
