@@ -16,6 +16,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.pravera.flutter_foreground_task.refresh</string>
+		<string>velora.outbox</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Velora records where outlets are added, where orders are taken and your attendance check-ins.</string>

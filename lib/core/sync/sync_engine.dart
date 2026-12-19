@@ -71,6 +71,9 @@ class SyncEngine {
   String? _userId;
   bool _running = false;
   bool _again = false;
+
+  /// The row being sent now.
+  String? _claimed;
   Timer? _retry;
   Timer? _refTimer;
   StreamSubscription<List<ConnectivityResult>>? _conn;
@@ -172,15 +175,33 @@ class SyncEngine {
   /// The background job (app closed): one pass over what is due for
   /// [userId], with no listeners or timers. Rows are claimed one by one,
   /// so the app sending at the same moment can't send a row twice.
-  Future<void> drainOnce(String userId) async {
+  ///
+  /// With a [limit] (iOS gives the job about 30 s) the pass stops there: no
+  /// new row is started, and the one being sent goes back in the queue. Its
+  /// UUID makes the resend safe if the server already has it.
+  Future<void> drainOnce(String userId, {Duration? limit}) async {
     _userId = userId;
+    final pass = _pass(userId);
     try {
-      await _drain();
-      await _sendTracking(userId);
+      await (limit == null ? pass : pass.timeout(limit));
+    } on TimeoutException {
+      _userId = null;
+      final id = _claimed;
+      if (id != null) await _unclaim(id);
     } finally {
       _userId = null;
     }
   }
+
+  Future<void> _pass(String userId) async {
+    await _drain();
+    if (_userId == userId) await _sendTracking(userId);
+  }
+
+  Future<void> _unclaim(String id) =>
+      (_db.update(_db.outbox)
+            ..where((o) => o.id.equals(id) & o.status.equals('sending')))
+          .write(const OutboxCompanion(status: Value('pending')));
 
   /// Whether [userId] has anything this engine sends that is due now:
   /// outbox rows, or field-tracking data still on the phone.
@@ -272,12 +293,17 @@ class SyncEngine {
       if (row.kind == 'check_out' && checkInWaiting) continue;
 
       // Claim it atomically: if the SO deleted it meanwhile, skip.
+      _claimed = row.id;
       final claimed =
           await (_db.update(
                 _db.outbox,
               )..where((o) => o.id.equals(row.id) & o.status.equals('pending')))
               .write(const OutboxCompanion(status: Value('sending')));
-      if (claimed == 0) continue;
+      if (claimed == 0) {
+        _claimed = null;
+        continue;
+      }
+      if (_userId != uid) return _unclaim(row.id); // stopped meanwhile
       try {
         final res = await _api.post<Map<String, dynamic>>(
           path,
@@ -299,6 +325,8 @@ class SyncEngine {
         // Not an API error (bad payload, bug): park it where the SO sees it.
         await _fail(row, 'APP_ERROR', "This record couldn't be sent.");
         debugPrint('sync: ${row.kind} ${row.id}: $e');
+      } finally {
+        _claimed = null;
       }
     }
   }

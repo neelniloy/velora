@@ -10,6 +10,9 @@ class FakeServer implements HttpClientAdapter {
   final (int, Object?) Function(RequestOptions o) handler;
   final calls = <RequestOptions>[];
 
+  /// How long each answer takes.
+  Duration delay = const Duration(milliseconds: 5);
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions o,
@@ -20,7 +23,7 @@ class FakeServer implements HttpClientAdapter {
     // Read the body as a real connection does, so a multipart file is
     // closed (on Windows an open file can't be deleted).
     if (requestStream != null) await requestStream.drain<void>();
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await Future<void>.delayed(delay);
     final (status, body) = handler(o);
     return ResponseBody.fromString(
       body == null ? '' : jsonEncode(body),

@@ -14,24 +14,33 @@ import 'sync_engine.dart';
 /// Sends the outbox while the app is closed (docs/mobile/offline-sync.md:
 /// "a periodic background task, every ~15 minutes, best effort"). Android
 /// WorkManager runs it when the phone has a network; Android decides the
-/// exact time and may delay it on low battery.
+/// exact time and may delay it on low battery. On iOS it is a
+/// `BGAppRefreshTask`: iOS picks the time from how often Velora is used, and
+/// never runs it after Velora is closed from the app switcher (until it's
+/// opened again).
 ///
 /// It shares the session with the app and the tracking service: tokens
 /// come from secure storage, and a refresh goes through the same
 /// cross-isolate lock, so a rotated refresh token is never sent twice.
 abstract final class BackgroundSync {
+  /// On iOS also in `Info.plist` (BGTaskSchedulerPermittedIdentifiers) and
+  /// `AppDelegate.swift`.
   static const task = 'velora.outbox';
 
-  /// Called once at app start. iOS isn't set up (BGTaskScheduler needs
-  /// native config and a Mac to test); there the app syncs when opened.
+  /// iOS stops the job after about 30 s; end before that.
+  static const _iosLimit = Duration(seconds: 20);
+
+  /// Called once at app start.
   static Future<void> register() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
     try {
       await Workmanager().initialize(backgroundSyncDispatcher);
       await Workmanager().registerPeriodicTask(
         task,
         task,
         frequency: const Duration(minutes: 15),
+        // iOS has no frequency: this is the least time between two runs.
+        initialDelay: Platform.isIOS ? const Duration(minutes: 15) : null,
         constraints: Constraints(networkType: NetworkType.connected),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );
@@ -59,14 +68,14 @@ abstract final class BackgroundSync {
       if (!await engine.hasDue(userId)) return;
       await headers.init();
       await api.adoptStoredAccessToken();
-      await engine.drainOnce(userId);
+      await engine.drainOnce(userId, limit: Platform.isIOS ? _iosLimit : null);
     } finally {
       await db.close();
     }
   }
 }
 
-/// WorkManager's entry point, in its own isolate.
+/// The job's entry point, in its own isolate.
 @pragma('vm:entry-point')
 void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, input) async {

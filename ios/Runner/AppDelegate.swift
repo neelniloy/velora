@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import UserNotifications
 import flutter_local_notifications
+import workmanager_apple
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -18,6 +19,13 @@ import flutter_local_notifications
     FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
+    // Background sync (background_sync.dart): iOS wants the handler set
+    // before launch ends, also on the first start.
+    WorkmanagerPlugin.setPluginRegistrantCallback { registry in
+      GeneratedPluginRegistrant.register(with: registry)
+    }
+    WorkmanagerPlugin.registerPeriodicTask(
+      withIdentifier: "velora.outbox", earliestBeginInSeconds: NSNumber(value: 15 * 60))
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     let center = UNUserNotificationCenter.current()
     center.removePendingNotificationRequests(withIdentifiers: [AppDelegate.closedId])

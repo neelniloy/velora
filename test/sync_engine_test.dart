@@ -401,6 +401,22 @@ void main() {
       expect(await db.select(db.outbox).get(), isEmpty);
     });
 
+    test('drainOnce with a limit puts the row being sent back', () async {
+      final server = FakeServer((_) => (201, _outletJson('o1')))
+        ..delay = const Duration(milliseconds: 400);
+      final e = engine(server);
+      await queueOutlet('o1');
+      await queueOutlet('o2');
+      await e.drainOnce(_me, limit: const Duration(milliseconds: 150));
+      var rows = await db.select(db.outbox).get();
+      expect(rows.map((r) => r.status), ['pending', 'pending']);
+      // The late answer still counts, and no other row is started.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(server.calls, hasLength(1));
+      rows = await db.select(db.outbox).get();
+      expect(rows.map((r) => (r.id, r.status)), [('o2', 'pending')]);
+    });
+
     test('a row another connection is already sending is left alone', () async {
       final server = FakeServer((_) => (201, _outletJson('o1')));
       final e = engine(server);
