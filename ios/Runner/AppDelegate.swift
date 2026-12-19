@@ -1,4 +1,5 @@
 import Flutter
+import BackgroundTasks
 import UIKit
 import UserNotifications
 import flutter_local_notifications
@@ -24,6 +25,11 @@ import workmanager_apple
     WorkmanagerPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
+    // iOS keeps one refresh job per app. The tracking plugin's own (it only
+    // waits 25 s) took that place, so it's left out of Info.plist, and one an
+    // older version left waiting is dropped here.
+    BGTaskScheduler.shared.cancel(
+      taskRequestWithIdentifier: SwiftFlutterForegroundTaskPlugin.refreshIdentifier)
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "velora.outbox", earliestBeginInSeconds: NSNumber(value: 15 * 60))
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate

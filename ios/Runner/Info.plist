@@ -15,7 +15,6 @@
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.pravera.flutter_foreground_task.refresh</string>
 		<string>velora.outbox</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
