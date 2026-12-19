@@ -7,9 +7,12 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
 
 **State at the end of 18/12 (Mac, late evening):** 383 tests pass, analyzer clean, everything committed and **pushed** (`origin/master`). Android is feature-complete for launch (25/12); what's left needs the client (Play Console, privacy policy URL) or is iOS. iPhone background tracking is built and passed on the simulator. The live API docs matched the repo's copies on 18/12. Rules for working here: [CLAUDE.md](CLAUDE.md).
 
+**19/12:** the live API docs match the repo's copies (23 of 23).
+
 **Next, 19/12, on the Mac:**
 1. **Missed check-out fix: done 19/12 (`2cd86ef`, Android too).** Return to Velora and pull to refresh on Home (SO and managers) read today's attendance again, so a check-out made elsewhere shows and tracking stops; an app left open overnight also moves to the new day. 2 new tests (they fail without the fix), 385 pass, analyzer clean. **Not seen live yet:** check Arif in, check him out from another session, return to Velora: Home says done and tracking ends.
-2. **Real iPhone**, if the user has one (asked, not answered): free Apple ID, then "Work, in order" step 2 and the background tracking list under "Not checked".
+2. **Real iPhone: installed 19/12** on the user's iPhone 12 mini (iOS 27.2.1), release build of `2cd86ef`, over Wi-Fi. Signed with the user's free Personal Team under a test id, `com.niloysarker.veloraDev`, so `com.velora.app` stays free for the client's account; the project files are unchanged. **The signing ends 26/12 (8:20 am): install again after that.** No push on it. The first opening needs Settings → General → VPN & Device Management → trust the developer. Nothing checked on it yet: then "Work, in order" step 2 and the background tracking list under "Not checked".
+   - How: build with `flutter build ios --release --no-codesign`; get a profile from a throwaway `flutter create` app with the test id (`xcodebuild -allowProvisioningUpdates`, the Personal Team); in a copy of `Runner.app` set that id, embed the profile, `codesign` the frameworks, then the app; `xcrun devicectl device install app`.
 3. Still open on the simulator: the wait before work hours, the location-off notice, the Precise Location check, a check-in with the camera screen, saving an invoice.
 4. **On the Windows PC:** a new Android build for the client (the 16/12 APK can show the last user's invoices, fixed in `df3e67c`); on it, try a check-in and the test alarm.
 5. **To pass on:** the iOS buzzer sound to the backend team ("Waiting on the backend team"); the client's list under "Ask the client".
