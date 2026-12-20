@@ -41,6 +41,15 @@ import workmanager_apple
 
   private static let closedId = "velora.tracking.closed"
 
+  /// TrackingNotifications.gpsId: the notice tracking leaves with iOS ahead
+  /// of time (armStopped).
+  private static let stoppedId = "7002"
+
+  private func dropStopped() {
+    UNUserNotificationCenter.current().removePendingNotificationRequests(
+      withIdentifiers: [AppDelegate.stoppedId])
+  }
+
   /// TrackingJob.key (tracking_service.dart) as flutter_foreground_task keeps
   /// it: there from check-in until tracking ends.
   private static let jobKey =
@@ -61,6 +70,10 @@ import workmanager_apple
       UNUserNotificationCenter.current().add(
         UNNotificationRequest(identifier: AppDelegate.closedId, content: content, trigger: later))
     }
+    // One notice is enough. Again after super: tracking may still tick while
+    // the plugin waits there.
+    dropStopped()
     super.applicationWillTerminate(application)
+    dropStopped()
   }
 }
