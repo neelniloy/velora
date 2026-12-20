@@ -205,6 +205,7 @@ class TrackingTaskHandler extends TaskHandler {
           // before then (_onFix).
           await _checkGps();
           if (_gpsOn) await _startFixes();
+          await _armStopped();
         } else {
           await _stopFixes();
         }
@@ -214,6 +215,7 @@ class TrackingTaskHandler extends TaskHandler {
         await _readBattery();
         await _checkGps();
         if (_gpsOn) await _startFixes();
+        await _armStopped();
         if (_detector.check(now.toUtc())) await _raise(now.toUtc());
         await _updateRing(now);
         if (_lastUpload == null ||
@@ -274,6 +276,17 @@ class TrackingTaskHandler extends TaskHandler {
     } else {
       await _stopFixes();
       await TrackingNotifications.showGpsOff();
+    }
+  }
+
+  /// iOS only: see [TrackingNotifications.armStopped]. With location off the
+  /// SO has been told already.
+  Future<void> _armStopped() async {
+    if (!Platform.isIOS || !_gpsOn || _finishing) return;
+    try {
+      await TrackingNotifications.armStopped();
+    } catch (e) {
+      debugPrint('Tracking notice not scheduled: $e');
     }
   }
 

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 import 'package:velora_alarm_sound/velora_alarm_sound.dart';
 
 import '../../../core/db/app_database.dart';
@@ -351,6 +352,32 @@ abstract final class TrackingNotifications {
   );
 
   static Future<void> cancelGpsOff() => plugin.cancel(id: gpsId);
+
+  /// How long after tracking's last sign of life iOS shows [armStopped].
+  static const stoppedAfter = Duration(minutes: 2);
+
+  /// iOS pauses Velora the moment location is turned off, before any of our
+  /// code runs, so [showGpsOff] comes too late when Velora is in the
+  /// background. This leaves a notice with iOS ahead of time; each tick moves
+  /// it on, and it shows once the ticks stop. Same id as [showGpsOff]: one
+  /// replaces the other, and [cancelGpsOff] clears both.
+  static Future<void> armStopped() async {
+    await cancelGpsOff();
+    await plugin.zonedSchedule(
+      id: gpsId,
+      title: 'Field tracking has stopped',
+      body: 'Check that location is on, then open Velora to go on.',
+      scheduledDate: tz.TZDateTime.now(tz.UTC).add(stoppedAfter),
+      androidScheduleMode: AndroidScheduleMode.inexact, // not used on Android
+      notificationDetails: const NotificationDetails(
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentSound: true,
+          interruptionLevel: InterruptionLevel.timeSensitive,
+        ),
+      ),
+    );
+  }
 }
 
 /// An alarm button was pressed. Runs in whichever isolate the plugin uses:

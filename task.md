@@ -34,8 +34,10 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
      - Test the alarm: passed with Velora open and from the background (notification after 10 s, alarm screen on return, I'm working closes it). iOS started `velora_buzzer.caf` but its log says it only vibrated (`mShouldPlayAudio 0`), so the phone was most likely on silent: hearing it is still to do by ear.
      - Precise Location off: passed, Field tracking shows the warning with Open settings; gone when it's back on.
      - Location off: the screens in Velora are right, but **the "Turn on location" notice only came when Velora was opened** (tried twice). iOS suspends Velora within the same second, before any of its code runs.
+     - **Fixed the same day (iOS only):** while tracking runs, each 15 s tick leaves a notice with iOS two minutes ahead ("Field tracking has stopped. Check that location is on, then open Velora to go on.", `TrackingNotifications.armStopped`). When Velora is suspended or closed by iOS the ticks stop and it shows. 1 new test, 392 pass, analyzer clean. **Passed on the iPhone 12 mini:** location off and Velora suspended 12:11:11, notice delivered with sound 12:13:03 (iOS's log; nobody looked at the banner); none in 2.5 min of normal background tracking; Velora tracks again once location is on and it's opened. Not tried: closing Velora from the app switcher (it has its own notice after 8 s; a second one must not follow), the end of work hours.
+     - The phone has this build since 11:58 am (same test id, sign-in kept). The UI driver app is back on it under `com.niloysarker.veloraDrv`, in place of the second Velora copy.
      - The server raised "You left your area" at 11:29 (the phone is in Dhaka, Imran's area is Chattogram): expected, left open.
-4. Still open (simulator or iPhone): the location-off notice from the background (fix being tried, 20/12), how the camera screen and its photo look, the alarm by ear.
+4. Still open (simulator or iPhone): how the camera screen and its photo look, the alarm by ear.
 5. **On the Windows PC:** a new Android build for the client (the 16/12 APK can show the last user's invoices, fixed in `df3e67c`); on it, try a check-in and the test alarm.
 6. **To pass on:** the iOS buzzer sound to the backend team ("Waiting on the backend team"); the client's list under "Ask the client".
 
