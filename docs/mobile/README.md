@@ -2,7 +2,7 @@
 
 > For the mobile developer. **The app is the complete system**: every role uses it, and everything a role may do is available on the phone.
 > Read in this order: [overview.md](overview.md) (what the project is) → this file → [../api/README.md](../api/README.md) (conventions) → [offline-sync.md](offline-sync.md) → [field-tracking.md](field-tracking.md) → [push-notifications.md](push-notifications.md) → [design-guide.md](design-guide.md) (look and feel) → each module doc in [../api/](../api/README.md) as you build it.
-> API changes are announced in [../api/changelog.md](../api/changelog.md).
+> API changes are announced in [../api/changelog.md](../api/changelog.md). **Your work list is [todo.md](todo.md)**: build a row once it says `Ready`.
 
 ## Key dates
 
@@ -73,6 +73,7 @@ Drawer / tabs (each item shown only if the permission exists):
 | Products, categories, pricing | [products.md](../api/products.md) | Offline catalog |
 | Outlets, invoices | [outlets-invoices.md](../api/outlets-invoices.md) | Offline-first |
 | Primary sales, collections | [primary-sales-collections.md](../api/primary-sales-collections.md) | |
+| Stock | [stock.md](../api/stock.md) | Available quantity on the order screen |
 | Targets | [targets.md](../api/targets.md) | SO read-only |
 | Dashboards, drill-down | [dashboard-reports.md](../api/dashboard-reports.md) | One reusable drill-down screen |
 | Field tracking, alerts | [tracking.md](../api/tracking.md) + [field-tracking.md](field-tracking.md) | Hardest part |

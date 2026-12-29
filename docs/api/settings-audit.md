@@ -1,6 +1,6 @@
 # Settings and Audit Log
 
-> **Status:** implemented (local, not deployed) · Features: F-10, F-33, F-40, F-48
+> **Status:** implemented (live in production) · Features: F-10, F-33, F-40, F-48, F-54, F-55
 
 ## Settings
 
@@ -13,8 +13,10 @@ Typed groups (preferred):
 | GET / PUT | `/settings/attendance` | `attendance.self` / `settings.manage` | [Attendance rules](#attendance-rules-br-117) below |
 | GET / PUT | `/settings/calendar` | `attendance.view` / `settings.manage` | [Work calendar](#work-calendar-f-48-br-115) below |
 | POST / DELETE | `/settings/holidays`, `/settings/holidays/:id` | `settings.manage` | [Work calendar](#work-calendar-f-48-br-115) below |
-| GET / PUT | `/settings/payroll` | `payroll.view` / `payroll.manage` | [Payroll settings](#payroll-settings-br-94-br-97-d-054) below |
+| GET / PUT | `/settings/payroll` | `payroll.view` / `payroll.manage` | [Payroll settings](#payroll-settings-br-94-br-97-br-98-d-054) below |
 | GET / PUT | `/settings/security` | `security.manage` (Super Admin only) | [Security settings](#security-settings-d-064) below |
+| GET / POST / PATCH / DELETE | `/shifts`, `/shifts/:id` | any logged-in user / `settings.manage` | [Shifts](#shifts-f-55-br-1115) below |
+| GET / POST / PATCH / DELETE | `/companies`, `/companies/:id`, `/companies/:id/logo` | any logged-in user / `settings.manage` | [Companies](#companies-f-54-d-082) below |
 
 All settings changes are audited (`settings.update`, entity `setting`, `entityId` = the group).
 
@@ -34,7 +36,7 @@ All settings changes are audited (`settings.update`, entity `setting`, `entityId
 Numbers must be JSON numbers, not strings. Per-SO overrides are `/users/:id/tracking-settings` ([tracking.md](tracking.md)). A change sends every active tracked user a silent `tracking_config_changed` push.
 
 ### Attendance rules (BR-11.7)
-`GET` → `{ "officeStart": "10:00", "lateThreshold": "10:20", "earlyCheckOutThreshold": "18:00", "officeClose": "18:00", "lateRuleDays": 3, "timeZone": "Asia/Dhaka" }` (the defaults). `PUT` takes any subset except `timeZone` (fixed) and returns all. Times are `HH:mm`; the result must keep office start < late threshold < closing and office start < early check-out ≤ closing (`400 VALIDATION_ERROR` naming the field). `lateRuleDays` is an integer 1–31. Changes apply to flags set from then on; days already flagged keep their flags.
+`GET` → `{ "officeStart": "10:00", "lateThreshold": "10:20", "earlyCheckOutThreshold": "18:00", "officeClose": "18:00", "lateRuleDays": 3, "absentPenaltyDays": 1, "lateDeductDays": 1, "timeZone": "Asia/Dhaka" }` (the defaults). `PUT` takes any subset except `timeZone` (fixed) and returns all. Times are `HH:mm`; the result must keep office start < late threshold < closing and office start < early check-out ≤ closing (`400 VALIDATION_ERROR` naming the field). `lateRuleDays` is an integer 1–31. `absentPenaltyDays` (days of pay cut per absent day, 1–31) and `lateDeductDays` (days cut per `lateRuleDays` late days, 0.5–31) are numbers in steps of 0.5 (BR-11.13). Changes to the times apply to flags set from then on; days already flagged keep their flags. These are the **office hours**: someone on a [shift](#shifts-f-55-br-1115) follows its times instead. The deduction numbers reach unlocked payslips when they're recalculated; locked ones keep theirs.
 
 ### Work calendar (F-48, BR-11.5)
 Working days are every day except the weekly off days and the holidays. Absences are counted only on working days, and the `working_days` day rate divides by their number in the month (BR-9.4).
@@ -44,10 +46,31 @@ Working days are every day except the weekly off days and the holidays. Absences
 - `POST /settings/holidays` `{ "date": "2026-12-16", "name": "Victory Day" }` → 201 with the holiday. One per date: a second one is `409 CONFLICT`. `name` 1–100 characters.
 - `DELETE /settings/holidays/:id` → 204. Audited as `holiday.create` / `holiday.delete` (entity `holiday`).
 
-### Payroll settings (BR-9.4, BR-9.7, D-054)
-`GET` → `{ "dayRateBasis": "calendar_30", "dayRateBase": "gross", "basicPercent": 100, "allowanceSplit": [] }` (the defaults). `PUT` takes any of them except `basicPercent` and returns all. `dayRateBasis`: `calendar_30` (divide by 30) or `working_days` (divide by the month's working days). `dayRateBase`: `gross` or `basic`.
+### Shifts (F-55, BR-11.15)
+A shift is a named set of the same four times as the office hours. Someone on a shift (`users.shift_id`, set on the user) gets their late and early flags from it; everyone else from the office hours above. The day rules, the late rule and the deductions are the same for all.
+
+- `GET /shifts` (any logged-in user) → `[{ "id": "uuid", "name": "Evening", "officeStart": "14:00", "lateThreshold": "14:15", "earlyCheckOutThreshold": "22:00", "officeClose": "22:00", "userCount": 4 }]`, earliest start first. `userCount`: people on it, any status.
+- `POST /shifts` (`settings.manage`) with `name` (1–60, unique) and the four times → `201` with the shift. Same order rules as the office hours, all on one day: **a shift can't run past midnight** (`400 VALIDATION_ERROR` naming the field). A taken name → `409 CONFLICT` (field `name`).
+- `PATCH /shifts/:id` takes any subset → `200`. New times apply to days worked out from then on (check-in, check-out, corrections); days already flagged keep their check-in flags.
+- `DELETE /shifts/:id` → `204`; `409 CONFLICT` while anyone is on it (move them first).
+- Audited as `shift.create` / `shift.update` / `shift.delete` (entity `shift`).
+
+### Companies (F-54, D-082)
+The companies of the group. Everyone belongs to one (`users.company_id`); the same admins, roles and settings serve them all. A person's company heads their salary slip and gives the app its name and logo (`/auth/me` → `company`).
+
+- `GET /companies` (any logged-in user) → `[{ "id": "uuid", "name": "Velora", "logoUrl": "/logos/<uuid>.webp", "userCount": 1980 }]`, oldest first. The first one, **Velora**, was made by the migration for everyone who existed before.
+- `POST /companies` `{ "name": "Velora Home" }` (1–100, unique) → `201`. `PATCH /companies/:id` `{ "name": "…" }` → `200`; a rename shows everywhere at once, past payslips included. A taken name → `409 CONFLICT` (field `name`).
+- `DELETE /companies/:id` → `204`; `409 CONFLICT` while it has people or payslips.
+- `PUT /companies/:id/logo`, multipart with one file field **`logo`**: JPEG, PNG or WebP up to 10 MB → `200` with the company. Stored as a WebP **within 512 px, its shape kept** (a wide logo stays wide), transparency kept, metadata removed. Not an image → `400 VALIDATION_ERROR` (field `logo`). `DELETE /companies/:id/logo` → `204`.
+- `logoUrl` is relative to the API base, public by its unguessable name like `avatarUrl`: `GET {API_BASE}/logos/<uuid>.webp`, cached for a year; a new logo gets a new URL. `null`: no logo, show the name.
+- Audited as `company.create` / `company.update` / `company.delete` / `company.logo_set` / `company.logo_remove` (entity `company`).
+
+### Payroll settings (BR-9.4, BR-9.7, BR-9.8, D-054)
+`GET` → `{ "dayRateBasis": "calendar_30", "dayRateBase": "gross", "basicPercent": 100, "allowanceSplit": [], "overtimeRate": "0.00", "overtimeAfterMinutes": 480, "overtimeOffDays": "none", "overtimeUnit": "minute" }` (the defaults). `PUT` takes any of them except `basicPercent` and returns all. `dayRateBasis`: `calendar_30` (divide by 30) or `working_days` (divide by the month's working days). `dayRateBase`: `gross` or `basic`.
 
 Salary structure (BR-9.7): `allowanceSplit` is up to 4 `{ "name": "Medical", "percent": 20 }` (name 1–50 characters, percent 0.01–100, at most 2 decimals each); together under 100%, names distinct ignoring case and not `Basic`, otherwise `400 VALIDATION_ERROR` with the field. `basicPercent` is read-only: 100 minus the allowances, so the structure always makes 100%. A `PUT` with `allowanceSplit` also re-splits every salary profile by it, keeping each gross (BR-9.7; audited per profile as `salary_profile.restructure`). The web uses it to split a gross salary into `basic` and allowance parts; the payroll API is unchanged.
+
+Overtime (BR-9.8): `overtimeRate` is taka per overtime hour, a string with at most 2 decimals and 8 digits (`"100"` is returned as `"100.00"`); `"0"` leaves overtime unpaid. `overtimeAfterMinutes` (60–1440): overtime starts after this much work in a day. `overtimeOffDays`: weekends and holidays earn `none`, overtime `past_threshold` like a working day, or `all` minutes worked. `overtimeUnit`: `minute` (every minute paid) or `hour` (each day's whole hours only). Months not yet locked take new values when recalculated; a locked payslip keeps what it was worked out with.
 
 ### Security settings (D-065)
 `GET` → `{ "require2fa": true }` (the default). `PUT { "require2fa": false }` returns the same shape; a JSON boolean, else `400`. When on, every user whose `twoFactorPolicy` is `inherit` must use two-factor login; per-user `required` / `exempt` is `PUT /users/:id/two-factor-policy` ([users-roles.md](users-roles.md)). Turning it on applies at once: users without 2FA keep their sessions but get `403 TWO_FACTOR_SETUP_REQUIRED` everywhere except the setup ([auth.md](auth.md#setup-first-login-of-a-required-user)).

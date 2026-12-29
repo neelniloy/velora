@@ -1,12 +1,12 @@
 # Users, Roles and Permissions
 
-> **Status:** Users and roles implemented (local, not deployed) · Features: F-02, F-03, F-04, F-43
+> **Status:** Users and roles implemented (live in production) · Features: F-02, F-03, F-04, F-43
 
 ## Users
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | `/users` | `users.view` | List yourself and your subtree (everyone for Admin and Super Admin), sorted by name. Filters: `status`, `roleId`, `twoFactorPolicy` (`inherit`, `required` or `exempt`), `reportsTo` (direct reports), `search` (name, phone or employee code), `page`, `limit`. A `zoneId` filter comes with the territory module |
+| GET | `/users` | `users.view` | List yourself and your subtree (everyone for Admin and Super Admin), sorted by name. Filters: `status`, `roleId`, `companyId` (D-082), `twoFactorPolicy` (`inherit`, `required` or `exempt`), `reportsTo` (direct reports), `search` (name, phone or employee code), `page`, `limit`. A `zoneId` filter comes with the territory module |
 | GET | `/users/stats` | `users.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): the list's filters; `{ count, active, pending, inactive, rejected }` |
 | GET | `/users/:id` | `users.view` | Detail |
 | POST | `/users` | `users.create` | Create a user for a lower role |
@@ -17,7 +17,7 @@
 | PUT | `/users/:id/avatar` | `users.update` | Someone else's photo, same rights as editing them → the user |
 | DELETE | `/users/:id/avatar` | `users.update` | Removes their photo → `204` |
 | GET | `/avatars/:file` | public | The photo file (`image/webp`), by the name in `avatarUrl` |
-| PATCH | `/users/:id` | `users.update` | Edit name, email, employee code, `reportsTo`, `roleId` (still below your level); `phone` too, Super Admin only. See [PATCH /users/:id](#patch-usersid) |
+| PATCH | `/users/:id` | `users.update` | Edit name, email, employee code, `reportsTo`, `roleId` (still below your level), `companyId`, `shiftId`; `phone` too, Super Admin only. See [PATCH /users/:id](#patch-usersid) |
 | POST | `/users/:id/approve` | `users.approve` | pending → active. The creator gets a `user_approved` notification |
 | POST | `/users/:id/reject` | `users.approve` | pending → rejected. Body `{ "reason": "..." }` |
 | POST | `/users/:id/deactivate` | `users.deactivate` | active → inactive. Ends all their sessions at once |
@@ -35,17 +35,20 @@
   "password": "Temp@1234",
   "roleId": "uuid",
   "reportsTo": "uuid",
-  "employeeCode": "SO-0042"
+  "employeeCode": "SO-0042",
+  "companyId": "uuid",
+  "shiftId": null
 }
 ```
-- `phone`: 11-digit Bangladesh mobile number (`01[3-9]` + 8 digits). It's the login; only a Super Admin can change it later ([PATCH](#patch-usersid)).
+- `phone`: 11-digit Bangladesh mobile number (`01[3-9]` + 8 digits). Spaces, dashes and a leading `+88` / `88` are dropped first (BR-1.13), so `+880 17 1100 0000` is stored as `01711000000`. It's the login; only a Super Admin can change it later ([PATCH](#patch-usersid)).
 - `password`: 8 to 128 characters. It's a **temporary** password: the user must change it at first login (`mustChangePassword`).
 - `reportsTo` is required. `email` and `employeeCode` are optional.
+- `companyId` (D-082): the company they work for, from `GET /companies`. Optional: **defaults to their manager's company**. `shiftId` (BR-11.15): from `GET /shifts`; optional, default `null` (the office hours). An unknown id → `400 VALIDATION_ERROR` with `details[0].field`.
 
 → `201` with the user. `status` is `active` if the creator is Admin or Super Admin, otherwise `pending`, and everyone with `users.approve` gets a `user_pending_approval` notification.
 
 ### POST /users/super-admins
-The one way to create a user at your own level (D-072). Same fields as `POST /users` without `roleId` and `reportsTo` (the role is Super Admin, with no manager), plus the caller's consent:
+The one way to create a user at your own level (D-072). Same fields as `POST /users` without `roleId` and `reportsTo` (the role is Super Admin, with no manager; `companyId` defaults to the caller's company), plus the caller's consent:
 ```json
 {
   "name": "Karim Ahmed",
@@ -75,10 +78,13 @@ Send only the fields that change; every field is optional.
   "email": "rahim@example.com",
   "employeeCode": "SO-0042",
   "roleId": "uuid",
-  "reportsTo": "uuid"
+  "reportsTo": "uuid",
+  "companyId": "uuid",
+  "shiftId": "uuid"
 }
 ```
-- `email` and `employeeCode` take `null` to clear them. `name`, `phone`, `roleId` and `reportsTo` can't be `null` (`400`).
+- `email`, `employeeCode` and `shiftId` take `null` to clear them (`shiftId: null` = back on the office hours). `name`, `phone`, `roleId`, `reportsTo` and `companyId` can't be `null` (`400`).
+- `companyId` (D-082): moves them to another company. Payslips not yet locked follow at their next recalculation; locked ones keep theirs. `shiftId` (BR-11.15): applies to days worked out from then on.
 - `roleId`: still below your level and above the roles of everyone who reports to the user (`422 HIERARCHY_CONFLICT`).
 - `phone` (the login): **Super Admin only** (`security.manage`). Same format as at create. Anyone else sending a *different* number gets `403 FORBIDDEN` with `details[0].field = "phone"`; sending the current number unchanged is fine. A number another user has → `409 PHONE_TAKEN`. A change **ends all the user's sessions**: every device must log in again with the new number. The password and two-factor login are kept.
 - To set a new password use `POST /users/:id/reset-password`; status changes use approve, reject, deactivate and activate (above).
@@ -90,7 +96,7 @@ A Super Admin's own details (BR-1.11): nobody can edit a Super Admin through `PA
 ```json
 { "name": "Karim Ahmed", "phone": "01811000001", "email": null, "employeeCode": null, "currentPassword": "<your password>" }
 ```
-- Same rules as `PATCH /users/:id` for `name`, `phone`, `email`, `employeeCode`. The role and manager don't change here.
+- Same rules as `PATCH /users/:id` for `name`, `phone`, `email`, `employeeCode`, `companyId`, `shiftId`. The role and manager don't change here.
 - **A new phone needs `currentPassword`**: missing → `400 VALIDATION_ERROR` (field `currentPassword`); wrong → `401 INVALID_CREDENTIALS` (field `currentPassword`, counts toward the login lockout, audited `user.update_self_failed`). The change **signs out every other device**; this session stays.
 - → `200` with the user. Audited as `user.update_self`. Re-fetch `/auth/me` afterwards.
 
@@ -107,6 +113,8 @@ User object:
   "id": "uuid", "name": "Rahim Uddin", "phone": "01711000000", "email": null,
   "employeeCode": "SO-0042",
   "role": { "id": "uuid", "name": "Sales Officer", "level": 10 },
+  "company": { "id": "uuid", "name": "Velora" },
+  "shift": null,
   "tracked": true,
   "twoFactorEnabled": false,
   "twoFactorPolicy": "inherit",
@@ -118,11 +126,13 @@ User object:
   "createdAt": "2026-12-05T04:00:00.000Z"
 }
 ```
+`company`: who employs them (D-082). `shift`: their shift `{ id, name }`, or `null` for the office hours (BR-11.15).
+
 `twoFactorEnabled`: the user has two-factor login on (D-027). `twoFactorPolicy`: `inherit`, `required` or `exempt` (D-065).
 
 `tracked`: the role has `tracking.ping` and is below Admin level (field staff; Admins hold every permission but aren't tracked), so the user is tracked in the field and can have per-SO tracking settings ([tracking.md](tracking.md)).
 
-Errors: `ROLE_LEVEL_NOT_ALLOWED` (403), `FORBIDDEN` (403: phone change by a non-Super Admin, `details[0].field` is `phone`), `PHONE_TAKEN` (409, `details[0].field` is `phone`), `CONFLICT` (409: email or employee code already used, `details[0].field` says which; or wrong status), `INVALID_MANAGER` (422: `reportsTo` must be an active user in your scope with a higher level), `HIERARCHY_CONFLICT` (422: a role change would put the user at or below someone who reports to them).
+Errors: `VALIDATION_ERROR` (400: also an unknown `companyId` or `shiftId`, `details[0].field` says which), `ROLE_LEVEL_NOT_ALLOWED` (403), `FORBIDDEN` (403: phone change by a non-Super Admin, `details[0].field` is `phone`), `PHONE_TAKEN` (409, `details[0].field` is `phone`), `CONFLICT` (409: email or employee code already used, `details[0].field` says which; or wrong status), `INVALID_MANAGER` (422: `reportsTo` must be an active user in your scope with a higher level), `HIERARCHY_CONFLICT` (422: a role change would put the user at or below someone who reports to them).
 
 ## Roles and permissions
 
@@ -158,7 +168,7 @@ The detail (`GET /roles/:id` and every write) adds `"permissions": ["invoices.vi
 - Deleting a role someone still has → `409 CONFLICT`.
 - Permission changes apply on the users' **next request**; no new login is needed. Refresh `/auth/me` to update the app's menus.
 
-Errors: `ROLE_LEVEL_NOT_ALLOWED` (403), `PERMISSION_NOT_GRANTABLE` (403), `CONFLICT` (409: name taken with `details[0].field = "name"`, system role change, role in use), `HIERARCHY_CONFLICT` (422), `VALIDATION_ERROR` (400: unknown permission code, bad level).
+Errors: `VALIDATION_ERROR` (400: also an unknown `companyId` or `shiftId`, `details[0].field` says which), `ROLE_LEVEL_NOT_ALLOWED` (403), `PERMISSION_NOT_GRANTABLE` (403), `CONFLICT` (409: name taken with `details[0].field = "name"`, system role change, role in use), `HIERARCHY_CONFLICT` (422), `VALIDATION_ERROR` (400: unknown permission code, bad level).
 
 ## App implementation
 

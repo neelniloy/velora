@@ -8,8 +8,8 @@ Money is a 2-decimal string everywhere (`"25000.00"`), in requests too: never a 
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | `/payroll/profiles?search=&profile=with\|without&page=&limit=` | `payroll.view` | Active users in scope with their salary profile (or `null`) |
-| GET | `/payroll/profiles/stats?search=&profile=` | `payroll.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): `{ people, withProfile, withoutProfile, monthlyGross }`, `monthlyGross` summing the profiles' `gross` |
+| GET | `/payroll/profiles?search=&profile=with\|without&companyId=&page=&limit=` | `payroll.view` | Active users in scope with their salary profile (or `null`); `companyId` keeps one company (D-082) |
+| GET | `/payroll/profiles/stats?search=&profile=&companyId=` | `payroll.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): `{ people, withProfile, withoutProfile, monthlyGross }`, `monthlyGross` summing the profiles' `gross` |
 | GET | `/payroll/profiles/:userId` | `payroll.view` | One user's profile |
 | PUT | `/payroll/profiles/:userId` | `payroll.manage` | Set or replace a user's pay |
 | GET | `/payroll/runs` | `payroll.view` | Every month, newest first, with totals |
@@ -58,13 +58,15 @@ A month already run keeps its own copy: changing a profile never changes a past 
 
 Each payslip ([BR-9.1, BR-9.4](../business-rules.md)):
 
-- `gross = basic + allowances + bonuses + incentives`; `deductions` is the sum of the deduction parts.
+- `company` `{ id, name }` (D-082): who employs them on this payslip, their company when it was last worked out. An unlocked payslip follows a move at the next recalculation; a locked one keeps its company. It heads the salary slip PDF.
+- `gross = basic + allowances + bonuses + incentives + overtimePay`; `deductions` is the sum of the deduction parts.
+- Overtime (BR-9.8): `overtimeMinutes` is the paid overtime on checked-out days up to `attendanceThrough`, counted by the overtime settings (threshold, weekends and holidays, minutes or whole hours; see [settings-audit.md](settings-audit.md#payroll-settings-br-94-br-97-br-98-d-054)). `overtimePay = round2(overtimeRate × overtimeMinutes ÷ 60)`, with `overtimeRate` (taka per hour) from the payroll settings, unless an admin set it by hand (`overtimeAdjusted: true`).
 - `absentDates`: working days (BR-11.5) from the day the account was created, up to `attendanceThrough`, with no check-in and not marked as leave. `attendanceThrough` is the month's last day, or yesterday for the current month: only days that are over count, so nobody is absent today before the day ends. On a month's first day it falls before the month, and nothing is counted yet.
-- `dayRate = round2(base ÷ divisor)`, from the day-rate settings at the time (`dayRateBasis`, `dayRateBase` are stored on the payslip); `absenceDeduction = dayRate × absent days`.
+- `dayRate = round2(base ÷ divisor)`, from the day-rate settings at the time (`dayRateBasis`, `dayRateBase` are stored on the payslip); a `gross` base leaves overtime out. `absenceDeduction = dayRate × absent days`.
 - `net = gross − deductions − absenceDeduction`, never below 0. `due = net − paidAmount`, never below 0.
 - `paymentStatus`: `paid` once paid ≥ net, `partial` while something is paid, else `unpaid`.
 
-**Recalculate** brings every unlocked payslip up to date: it re-counts absences with the current attendance, leave, calendar and day-rate settings, and rereads `basic` and `components` from the salary profile, except on a payslip edited by hand (`edited: true`), which keeps its pay. Use it after setting or correcting salaries, after leave is marked late, or at month end. While the month has never been locked (or after it's fully unlocked), it also adds anyone newly eligible. Every payslip whose figures change is audited.
+**Recalculate** brings every unlocked payslip up to date: it re-counts absences and overtime with the current attendance, leave, calendar, day-rate settings and overtime rate and rules (keeping an overtime amount set by hand), and rereads `basic` and `components` from the salary profile, except on a payslip edited by hand (`edited: true`), which keeps its pay. Use it after setting or correcting salaries, after leave is marked late, or at month end. While the month has never been locked (or after it's fully unlocked), it also adds anyone newly eligible. Every payslip whose figures change is audited.
 
 **Delete** (`DELETE /payroll/runs/:id`, `204`) removes a month run by mistake with its payslips, audited (`payroll_run.delete`). Only while it was never locked and has no payment recorded, voided ones included: otherwise `423 PAYROLL_MONTH_LOCKED` or `409 CONFLICT`. **Lock** on a month with no payslips is `409 CONFLICT`.
 
@@ -74,7 +76,7 @@ A run (`GET /payroll/runs/:id`):
 {
   "id": "…", "month": "2026-12", "status": "open",
   "lockedAt": null, "lockedBy": null, "createdBy": { "id": "…", "name": "…" }, "createdAt": "…",
-  "totals": { "people": 42, "gross": "…", "absenceDeduction": "…", "net": "…", "paid": "…", "due": "…",
+  "totals": { "people": 42, "gross": "…", "absenceDeduction": "…", "overtimePay": "…", "net": "…", "paid": "…", "due": "…",
               "unpaid": 40, "partial": 1, "paidCount": 1 },
   "items": [ /* payslips, sorted by name */ ],
   "withoutProfile": [ { "id": "…", "name": "…", "role": "SO" } ]
@@ -85,11 +87,11 @@ A run (`GET /payroll/runs/:id`):
 
 ## Payslips and payments (F-38)
 
-A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, lateDates, lateRule, lateDeductionDays, lateDaysUntilNext, deductionDays, dayRateBasis, dayRateBase, dayRate, absenceDeduction, net, paidAmount, due, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
+A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, lateDates, lateRule, absentPenaltyDays, lateDeductDays, lateDeductionDays, lateDaysUntilNext, deductionDays, dayRateBasis, dayRateBase, dayRate, absenceDeduction, overtimeMinutes, overtimeRate, overtimePay, overtimeAdjusted, net, paidAmount, due, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
 
-`deductionDays = absentDates.length + lateDeductionDays` and `absenceDeduction = deductionDays × dayRate` (BR-11.13). `lateRule` is the current setting while the payslip is unlocked and the one it was worked out with once locked.
+`lateDeductionDays = floor(lateDates.length ÷ lateRule) × lateDeductDays`, `deductionDays = absentDates.length × absentPenaltyDays + lateDeductionDays` and `absenceDeduction = round(deductionDays × dayRate)` to the paisa (BR-11.13). Day counts may be halves (`1.5`). `lateRule`, `absentPenaltyDays` and `lateDeductDays` are the current attendance settings while the payslip is unlocked (once recalculated) and the ones it was worked out with once locked.
 
-`PATCH /payroll/payslips/:id` takes any of `basic`, `components` (replaces the month's parts, e.g. to add a festival bonus) and `note` (shown on the payslip; `""` clears it). Absences stay as counted; the figures are worked out again. Changing `basic` or `components` sets `edited: true`: from then on recalculating keeps this month's pay (a `note` alone doesn't). Audited with before and after.
+`PATCH /payroll/payslips/:id` takes any of `basic`, `components` (replaces the month's parts, e.g. to add a festival bonus), `overtimePay` and `note` (shown on the payslip; `""` clears it). `overtimePay` (an amount, `0` allowed) sets this month's overtime by hand (`overtimeAdjusted: true`), kept through recalculation; `null` hands it back to `overtimeRate × overtimeMinutes`. It doesn't set `edited`. Absences stay as counted; the figures are worked out again. Changing `basic` or `components` sets `edited: true`: from then on recalculating keeps this month's pay (a `note` alone doesn't). Audited with before and after.
 
 `POST /payroll/payslips/:id/payments`:
 
@@ -105,11 +107,11 @@ A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, component
 
 ## Own payslips (app)
 
-`GET /payroll/me/payslips` (paged, newest month first) and `GET /payroll/me/payslips/:id` return the caller's own payslips in the shapes above, read-only, locked or not. Someone else's id is a 404. Suggested screen: a list of months with `net` and `paymentStatus`; the detail shows earnings (`basic` and the allowance, bonus and incentive parts), deductions (the deduction parts and `absenceDeduction` with the number of `absentDates`), `net`, `paidAmount`, `due` and the payments that aren't void.
+`GET /payroll/me/payslips` (paged, newest month first) and `GET /payroll/me/payslips/:id` return the caller's own payslips in the shapes above, read-only, locked or not. Someone else's id is a 404. Suggested screen: a list of months with `net` and `paymentStatus`; the detail shows earnings (`basic`, the allowance, bonus and incentive parts, and `overtimePay` with `overtimeMinutes` as hours), deductions (the deduction parts and `absenceDeduction` with its days: `absentDates.length` absent × `absentPenaltyDays` plus `lateDeductionDays` for the late days, e.g. *2 absent × 3 + 1 for 3 late = 7 days*), `net`, `paidAmount`, `due` and the payments that aren't void.
 
 ## Payslip PDF (F-38)
 
-`GET /payroll/payslips/:id/pdf` and `GET /payroll/me/payslips/:id/pdf` answer `200` with `Content-Type: application/pdf` and `Content-Disposition: inline; filename="payslip-<month>.pdf"`, under the same rule as the JSON payslip (out of scope or someone else's own: 404). The layout is the client's salary slip: employee details (name, employee code, role as designation, month, last payment date and methods, account status, working days), earnings (basic, then the allowance, bonus and incentive parts) beside deductions (absence and late deduction with its days, then the deduction parts), gross and total deductions, net in figures and in words, notes (still due, month not locked yet, the payslip's note) and three signature lines. Built from the stored figures, so it always matches the JSON. Department and joining date are on the client's template but not held in the system, so they're left out.
+`GET /payroll/payslips/:id/pdf` and `GET /payroll/me/payslips/:id/pdf` answer `200` with `Content-Type: application/pdf` and `Content-Disposition: inline; filename="payslip-<month>.pdf"`, under the same rule as the JSON payslip (out of scope or someone else's own: 404). The layout is the client's salary slip, headed by the payslip's `company` name: employee details (name, employee code, role as designation, month, last payment date and methods, account status, working days), earnings (basic, then the allowance, bonus and incentive parts) beside deductions (absence and late deduction with its days, then the deduction parts), gross and total deductions, net in figures and in words, notes (still due, month not locked yet, the payslip's note) and three signature lines. Built from the stored figures, so it always matches the JSON. Department and joining date are on the client's template but not held in the system, so they're left out.
 
 **Mobile:** offer "Download PDF" on the payslip detail: fetch `/payroll/me/payslips/:id/pdf` with the usual bearer token and open it with the system viewer (which also prints and shares).
 

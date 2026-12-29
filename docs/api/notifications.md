@@ -35,6 +35,9 @@
 | `checkout_request_submitted` | `{ requestId, userId, date }` | Missed check-out requests (Admins and Super Admins) |
 | `checkout_request_approved` | `{ requestId, date }` | Attendance history |
 | `checkout_request_rejected` | `{ requestId, date, priority: "high" }` | Attendance history (an admin set the final time) |
+| `leave_submitted` | `{ applicationId, userId }` | The leave request (leave managers who can see the employee) |
+| `leave_approved` | `{ applicationId, comment }` | The leave request |
+| `leave_rejected` | `{ applicationId, comment, priority: "high" }` | The leave request |
 
 Push messages carry `data` with all values as **strings** (FCM requirement), including `type`, `notificationId`, `title` and `body`. Numbers become strings (`level: "2"`).
 

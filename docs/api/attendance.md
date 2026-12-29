@@ -14,10 +14,10 @@
 | GET | `/attendance/me/blocking` | `attendance.self` | `{ "day": <day> \| null }`: the missed check-out that blocks check-in (BR-11.9). **Call at app start**: when `day` isn't null, show the blocking popup |
 | GET | `/attendance/me/month` | `attendance.self` | The caller's month: every day judged, with totals. Filter `month` (`YYYY-MM`, default this month). One [month object](#monthly-response) |
 | GET | `/attendance/me` | `attendance.self` | Own days. Filters: `from`, `to`, `status`, `page`, `limit` |
-| GET | `/attendance` | `attendance.view` | Days for users in scope (own plus subtree; Admins all). Filters: `userId`, `from`, `to`, `status`, `page`, `limit` |
+| GET | `/attendance` | `attendance.view` | Days for users in scope (own plus subtree; Admins all). Filters: `userId`, `companyId` (people now in that company, D-082), `from`, `to`, `status`, `page`, `limit` |
 | GET | `/attendance/stats` · `/attendance/me/stats` | `attendance.view` · `attendance.self` | Stat cards for the two lists above, same filters: `{ days, checkedOut, open, missed, people, previous }` (`days`: days with a check-in; `open`: checked in today, not out; `missed`: missed check-outs not fixed) |
-| GET | `/attendance/daily` | `attendance.view` | Everyone in scope on one day: their record or `null`, and the day's [status](#day-statuses). Filter: `date` (default today). A plain array sorted by name |
-| GET | `/attendance/monthly` | `attendance.view` | Everyone in scope over one month: recorded days, every day judged, totals. Filter: `month`. A plain array sorted by name |
+| GET | `/attendance/daily` | `attendance.view` | Everyone in scope on one day: their record or `null`, and the day's [status](#day-statuses). Filters: `date` (default today), `companyId` (D-082). A plain array sorted by name |
+| GET | `/attendance/monthly` | `attendance.view` | Everyone in scope over one month: recorded days, every day judged, totals. Filters: `month`, `companyId` (D-082). A plain array sorted by name |
 | GET | `/attendance/:id/selfie/in` · `/out` | `attendance.self` | The selfie (`image/jpeg`, `Cache-Control: private, no-store`). Your own, or a subtree member's if you also hold `attendance.view`; otherwise 404 |
 | PUT | `/attendance/days/:userId/:date` | `attendance.edit` | [Admin correction](#admin-correction): set or clear check-in and check-out, notes |
 | PUT | `/attendance/leave/:userId/:date` | `attendance.manage` | Marks a day as leave, or changes its reason. Body `{ "reason" }` (1–500 characters). Returns the [leave](#leave) |
@@ -86,7 +86,7 @@ The same fields as check-in (`lat`, `lng`, `accuracyM`, `isMocked` **required**;
 - `id` is the check-in's id. `checkIn` is `null` only on a day an admin cleared (`not_checked_in`); `checkOut` is `null` until checked out.
 - `source` is `app` or `web`, or `null` when an admin set the time or it came from a missed check-out fix. `lat`/`lng`/`accuracyM`/`isMocked` are `null` when not sent.
 - `workedMinutes`: finished days `(check-out − check-in) − breaks`, never below 0. Today's open session: live minutes so far (minus breaks), capped at 16 h. A **missed check-out counts 0** until fixed. `breakMinutes` counts finished breaks.
-- Flags (BR-11.8, BR-11.11): `late` after the late threshold, `earlyCheckIn` before office start, `earlyCheckOut` before the early check-out threshold, `lateCheckOut` after closing, `overtime` over 8 h worked (flag only, no pay). **Never set on weekends and holidays.** The thresholds are [`GET /settings/attendance`](settings-audit.md#attendance-rules-br-117).
+- Flags (BR-11.8, BR-11.11): `late` after the late threshold, `earlyCheckIn` before office start, `earlyCheckOut` before the early check-out threshold, `lateCheckOut` after closing, `overtime` over 8 h worked (flag only, no pay). **Never set on weekends and holidays.** The thresholds are the person's own hours: their [shift](settings-audit.md#shifts-f-55-br-1115) if they have one, else the office hours in [`GET /settings/attendance`](settings-audit.md#attendance-rules-br-117). `/auth/me` → `workHours` gives the ones that apply (BR-11.15).
 
 ### Day statuses
 

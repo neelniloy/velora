@@ -22,14 +22,16 @@
 | [products.md](products.md) | Categories, products, pricing, Excel import | implemented (local); import draft |
 | [outlets-invoices.md](outlets-invoices.md) | Outlets, invoices (secondary sales), offline sync | implemented (local); invoice PDF draft |
 | [primary-sales-collections.md](primary-sales-collections.md) | Primary sales, collections | implemented |
+| [stock.md](stock.md) | Company and distributor stock, movements, adjustments | implemented |
+| [leave.md](leave.md) | Leave types, balances, applications, approve and reject (feeds attendance and payroll) | implemented |
 | [targets.md](targets.md) | Monthly targets and achievement | implemented |
 | [dashboard-reports.md](dashboard-reports.md) | Dashboards, drill-down, reports | dashboards and `/reports/sales` implemented; other reports draft |
-| [tracking.md](tracking.md) | Location pings, field alerts, escalation, tracking settings | draft |
+| [tracking.md](tracking.md) | Location pings, field alerts, escalation, tracking settings | implemented |
 | [notifications.md](notifications.md) | Notifications, announcements | implemented |
-| [settings-audit.md](settings-audit.md) | System settings, audit log | draft |
-| [attendance.md](attendance.md) | Check-in, check-out (selfie + GPS), attendance history, leave | implemented (leave not built yet) |
-| [payroll.md](payroll.md) | Payroll | built, not deployed |
-| [dev-docs.md](dev-docs.md) | These guides served to the web, with shared "done" marks | implemented (local) |
+| [settings-audit.md](settings-audit.md) | System settings, shifts, companies, audit log | implemented |
+| [attendance.md](attendance.md) | Check-in, check-out (selfie + GPS), attendance history, leave | implemented |
+| [payroll.md](payroll.md) | Payroll | implemented |
+| [dev-docs.md](dev-docs.md) | These guides served to the web, with shared "done" marks | implemented |
 
 ## Conventions
 
@@ -114,7 +116,8 @@ Lists:
 | `INVOICE_ID_CONFLICT` | Invoice UUID already used by another user |
 | `OUTLET_ID_CONFLICT` | Outlet UUID already used by another user |
 | `ALERT_ID_CONFLICT` | Field alert UUID already used by another user (409) |
-| `PRODUCT_INACTIVE` | A product in the invoice is inactive |
+| `PRODUCT_INACTIVE` | A product in the invoice or primary sale is inactive |
+| `STOCK_INSUFFICIENT` | A stock decrease would go below 0: an order taken now, a primary sale, a void or an adjustment (422; `details.items`) |
 | `DISTRIBUTOR_NOT_ASSIGNED` | SO isn't assigned to that distributor |
 | `CLIENT_TIME_OUT_OF_RANGE` | `clientCreatedAt` too old (> 7 days) or more than 10 minutes in the future |
 | `ORDER_TAKING_NOT_ALLOWED` | Admin or Super Admin creating an invoice (403) |
@@ -136,7 +139,17 @@ Lists:
 | `NOT_CHECKED_IN` | Check-out with no check-in that day (409) |
 | `SELFIE_REQUIRED` / `INVALID_SELFIE` | App check-in or check-out by SO, ASM or RMM without a selfie, or a selfie that isn't a JPEG (422) |
 | `WEB_ATTENDANCE_NOT_ALLOWED` | Own attendance (marks, breaks, reasons, missed check-out) from the web by SO, ASM or RMM (403) |
-| `PAYROLL_MONTH_LOCKED` | Editing, paying or voiding on a locked payroll month; a Super Admin must unlock it first (423) |
+| `PAYROLL_MONTH_LOCKED` | Editing, paying or voiding on a locked payroll month, or approving or cancelling leave that falls in one; a Super Admin must unlock it first (423) |
+| `LEAVE_TYPE_INACTIVE` | Applying for, or moving a request to, a missing or inactive leave type (400) |
+| `LEAVE_TYPE_IN_USE` | Deleting a leave type an application uses; deactivate it instead (409) |
+| `LEAVE_PAST_DATE` | A leave starting before today on a type that doesn't allow past dates (400) |
+| `LEAVE_OVERLAP` | A leave sharing a day with your pending or approved one (409) |
+| `LEAVE_INSUFFICIENT_BALANCE` | Applying for, or approving, more days than the balance has left (400) |
+| `LEAVE_DOCUMENTS_REQUIRED` | The leave type needs documents for a leave this long and none came (400) |
+| `LEAVE_NOT_PENDING` | Editing or deciding a request that's no longer pending (409) |
+| `LEAVE_NOT_CANCELLABLE` | Cancelling a rejected or cancelled request, or an approved one already started (409) |
+| `LEAVE_SELF_DECISION` | Approving or rejecting your own leave (403) |
+| `INVALID_ATTACHMENT` | A leave document that isn't PDF, Word, JPEG, PNG or WebP (400) |
 | `PAYROLL_SELF_CHANGE` | Changing your own salary profile, payslip or payment (403) |
 | `BAD_REQUEST` | Any other 4xx without a more specific code |
 | `CONFLICT` | Generic 409 without a more specific code |

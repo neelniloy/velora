@@ -1,6 +1,6 @@
 # Field Activity Tracking
 
-> **Status:** implemented (2026-12-04, not deployed); zone exit added 2026-12-05. All tracking pushes are sent, `tracking_config_changed` included (2026-12-04) · Features: F-28 → F-35
+> **Status:** implemented (2026-12-04, live in production); zone exit added 2026-12-05. All tracking pushes are sent, `tracking_config_changed` included (2026-12-04) · Features: F-28 → F-35
 > **Read [../mobile/field-tracking.md](../mobile/field-tracking.md) first.** It explains the on-phone logic. This file is the API.
 
 ## Who does what
@@ -27,6 +27,8 @@
 | GET | `/tracking/alerts/stats` | `tracking.view` | Stat cards ([Stats](README.md#stats-headline-figures-for-a-list)): the list's filters; `{ count, open, resolved, escalated, salesOfficers, previous }`. `escalated`: reached a manager (level 1+) |
 | GET | `/tracking/alerts/:id` | `tracking.view` | Detail including the escalation timeline |
 | GET | `/tracking/live` | `tracking.view` | Live map: every SO in scope with their last location (web) |
+| GET | `/tracking/route` | `tracking.view` | One SO's route for a day, check-in to check-out (web). Query: `soId`, `date` |
+| GET | `/tracking/routes` | `tracking.view` | Every SO in scope on a day, each with their route (web). Query: `date` |
 | GET / PUT | `/settings/tracking` | `tracking.settings` | Global defaults |
 | GET / PUT / DELETE | `/users/:id/tracking-settings` | `tracking.settings` | Per-SO override (DELETE = back to global) |
 
@@ -103,6 +105,26 @@ Every active SO in scope (managers: their subtree; Admins: all), by name. Field 
 `location` is the newest stored ping (`null` if none, ever). `attendance` is today's (Asia/Dhaka): `checked_in` · `checked_out` · `absent`. `openAlert` is the newest open alert, or `null`. `zone` as in the alert object. Not a page: one row per SO.
 
 **Live:** after a change the server sends the SO's row, same shape, as the Socket.IO event `tracking:live` to everyone who may see them (the SO's managers up the chain and Admins, with `tracking.view`). Sent when a ping moves the last location, an alert opens or is resolved, and the SO checks in or out. Replace the row by `so.id`; after a reconnect, re-read the list (events aren't replayed). See [notifications.md](notifications.md#live-updates-websocket-d-058).
+
+### GET /tracking/route (web, F-51)
+Where one SO went on one business day: `?soId=<uuid>&date=YYYY-MM-DD` (Asia/Dhaka), both required. Any SO in scope, active or not; anyone else (out of scope, not field staff, unknown) is `404 NOT_FOUND`.
+```json
+{ "data": {
+  "so": { "id": "uuid", "name": "Rahim Uddin", "phone": "01711000000" },
+  "date": "2026-12-10",
+  "checkIn": { "at": "2026-12-10T03:02:00.000Z", "lat": 23.76561, "lng": 90.35892 },
+  "checkOut": null,
+  "points": [ { "at": "2026-12-10T03:03:00.000Z", "lat": 23.7657, "lng": 90.3590 } ],
+  "alerts": [ { "id": "uuid", "type": "inactivity", "status": "resolved",
+                "startedAt": "2026-12-10T05:20:00.000Z", "lat": 23.77, "lng": 90.36 } ],
+  "stays": [ { "from": "2026-12-10T04:10:00.000Z", "to": "2026-12-10T05:23:00.000Z", "minutes": 73,
+               "lat": 23.80712, "lng": 90.36850, "outlet": { "id": "uuid", "name": "Rabbani Store" } } ]
+} }
+```
+`points` are the stored pings from check-in to check-out (to the end of the day while still checked in), oldest first, leaving out fixes worse than 100 m and mocked ones. `alerts` are those that started in the same window, oldest first; `status` as in the alert object. `stays` are the places they stayed (BR-7.11): runs of those points each within 75 m of the run's centre spanning 20 minutes or more, oldest first; `lat`/`lng` is the centre, `to` the last fix there (the latest one while they're still there), `minutes` = `to − from` rounded down. `outlet` is the nearest active outlet within 75 m of the centre among those the caller may see (as `GET /outlets`), else `null`. No check-in that day: `checkIn` is `null` and every list is empty. Not a page: one SO-day is about 500–600 points.
+
+### GET /tracking/routes (web, F-51)
+Every SO in scope on one day, for the live map's past-day view: `?date=YYYY-MM-DD`, required. `{ "data": [ …route objects… ] }` by name, each shaped as `GET /tracking/route`. Lists the active SOs in scope plus anyone since deactivated who checked in that day; an SO without a check-in has `checkIn: null` and empty lists. `points` are thinned to at most 300 per SO, evenly spaced, first and last kept; `GET /tracking/route` has them all. `stays` come from every point, before thinning.
 
 ### Settings shape (`/settings/tracking`, `/users/:id/tracking-settings`)
 ```json

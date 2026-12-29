@@ -22,6 +22,7 @@
 // request
 { "phone": "01711000000", "password": "secret123" }
 ```
+`phone`: spaces, dashes and a leading `+88` / `88` are ignored (BR-1.13), so `+8801711000000` logs in as `01711000000`.
 ```json
 // 200
 {
@@ -107,6 +108,14 @@ No body. → `204`. Ends the session of the access token used: its access token 
     "role": { "id": "uuid", "name": "Sales Officer", "level": 10 },
     "permissions": ["dashboard.so", "invoices.create", "invoices.view", "outlets.create", "targets.view", "tracking.ping"],
     "reportsTo": { "id": "uuid", "name": "ASM Karim" },
+    "company": { "id": "uuid", "name": "Velora", "logoUrl": "/logos/9c1d…-….webp" },
+    "workHours": {
+      "shift": { "id": "uuid", "name": "Evening" },
+      "officeStart": "14:00",
+      "lateThreshold": "14:15",
+      "earlyCheckOutThreshold": "22:00",
+      "officeClose": "22:00"
+    },
     "scope": {
       "zones": [{ "id": "uuid", "name": "Mohammadpur Belt" }],
       "areas": [{ "id": "uuid", "name": "Mohammadpur" }]
@@ -130,6 +139,8 @@ No body. → `204`. Ends the session of the access token used: its access token 
   }
 }
 ```
+- `company` (D-082): who employs the user. **Show its name and logo** in the app (splash after login, header, drawer). `logoUrl` is relative to the API base like `avatarUrl`; `null` means no logo: show the name. Two companies share one app and one login.
+- `workHours` (BR-11.15): the hours their late and early flags follow, `HH:mm` Asia/Dhaka. `shift` is `null` when they work the office hours. Show them on the Attendance screen ("Your hours 14:00–22:00, late after 14:15").
 - `distributors` holds the SO's current assignments (empty for non-SOs). An SO may have several (D-039); if so, show a picker. An ended assignment drops out at once.
 - `tracking.enabled` is true only for users who are tracked (SOs: `tracking.ping` below Admin level). Admins hold `tracking.ping` too but get `false`: don't track them.
 - `scope` lists the zones and areas of the current distributor assignments of the user and everyone under them. Admin and Super Admin get every active zone and area.

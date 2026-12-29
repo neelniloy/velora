@@ -68,6 +68,7 @@ Upsert each item; delete locally if `isActive: false`. Save `meta.serverTime` as
 |---|---|
 | Phone clock wrong | The server rejects `clientCreatedAt` more than 10 minutes in the future → `failed` with `CLIENT_TIME_OUT_OF_RANGE`. Compare the phone clock with `/auth/me → serverTime` at login and warn if it's off by more than 5 minutes |
 | Product deactivated while offline | `PRODUCT_INACTIVE` → the SO edits the order |
+| Distributor ran out while offline | Accepted with `stockShort: true` once it syncs more than 5 minutes after it was taken (BR-12.4); sent sooner, `STOCK_INSUFFICIENT` → the SO lowers the quantities |
 | SO reassigned to another distributor while offline | `DISTRIBUTOR_NOT_ASSIGNED` → show it; admin resolves |
 | App uninstalled with unsynced data | Data lost. Warn on logout if the outbox isn't empty, and **block logout** until it's synced (or the user explicitly confirms the loss) |
 | Order older than 7 days | Rejected. Sync often |
