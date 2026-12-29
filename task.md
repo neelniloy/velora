@@ -12,10 +12,20 @@
 1. **Every order sent straight away is refused** (`422 STOCK_INSUFFICIENT`) while distributors hold no stock, and today all five our test SOs serve hold 0 units. No app change fixes this: an Admin has to enter opening stock (see "For the backend team").
 2. **Recording a primary sale fails** (`400`, `amount` is no longer accepted). It works again only with M-01 part D. Collections are unchanged.
 
-**Next:**
-1. Pass on "For the backend team": opening stock first.
-2. Build in this order: M-02, M-03 + M-05, **M-01**, M-06, M-04. (The handover puts M-06 before M-01; M-01 comes first here because it repairs what's broken.)
-3. A client build once M-01 is in (`pubspec.yaml` is already at 1.0.0+4), then tell the backend team which M-numbers are in it: they move them to `Done`, test, and mark them `Verified`.
+**Tomorrow morning (30/12), in this order:**
+1. `git pull` (the Mac may have pushed), then compare the live changelog with `docs/api/changelog.md` (newest entry here: 2026-12-28).
+2. See whether opening stock and leave types are in yet (`GET /stock/distributors`, `GET /leave/types`; none on 29/12).
+3. **M-02:** the typing test.
+4. **M-03 + M-05** together: payslips. Can be built and tested in code without the backend team.
+5. **M-01**, starting with part D (primary sales, broken now), then A, B, C.
+
+After that: M-06, then M-04. (The handover puts M-06 before M-01; M-01 comes first here because it repairs what's broken.) A client build once M-01 is in (`pubspec.yaml` is already at 1.0.0+4), then tell the backend team which M-numbers are in it: they move them to `Done`, test, and mark them `Verified`.
+
+**From the user:**
+- [ ] Send the backend team the list in "For the backend team", opening stock first
+- [ ] Decide: may Claude enter test stock and leave types with Farhana's account, or wait for the backend team? (Not answered yet: don't enter any before that)
+- [ ] Phone unlocked and plugged in when it's time for the phone checks
+- [ ] OK to push: the 29/12 commits (docs, task.md) are only on this PC
 
 ## Round 2: M-01 to M-06 (handover 28/12)
 
