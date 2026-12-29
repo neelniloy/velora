@@ -1,9 +1,159 @@
 # Velora mobile app: task tracker
 
-Launch target: **25/12/2026**. `[x]` done · `[~]` in progress · `[ ]` to do.
-Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endpoints.
+`[x]` done · `[~]` in progress · `[ ]` to do. Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endpoints. Rules for working here: [CLAUDE.md](CLAUDE.md).
 
-## Start here (next session)
+**In this file:** [Start here](#start-here) · [Round 2: M-01 to M-06](#round-2-m-01-to-m-06-handover-2812) · [For the backend team](#for-the-backend-team) · [Still open from round 1](#still-open-from-round-1) · [Log 14–20/12](#log-1420-december) (with "iOS on the Mac" and "Android") · Round 1 by area: sections 0 to 7
+
+## Start here
+
+**State on 29/12 (Windows PC):** the backend team handed over six app tasks (M-01 to M-06), all live in production. None of the new work is built yet. Docs copied from the live guides on 29/12 (17 files, three of them new: `docs/api/stock.md`, `docs/api/leave.md`, `docs/mobile/todo.md`). Code is at the Mac's last commit (`4f22cd2`): 392 tests pass, analyzer clean. The launch target was 25/12; whether it went ahead isn't recorded here.
+
+**Two things in the app people have now are broken by the new API** (tried live 29/12, nothing was saved):
+1. **Every order sent straight away is refused** (`422 STOCK_INSUFFICIENT`) while distributors hold no stock, and today all five our test SOs serve hold 0 units. No app change fixes this: an Admin has to enter opening stock (see "For the backend team").
+2. **Recording a primary sale fails** (`400`, `amount` is no longer accepted). It works again only with M-01 part D. Collections are unchanged.
+
+**Next:**
+1. Pass on "For the backend team": opening stock first.
+2. Build in this order: M-02, M-03 + M-05, **M-01**, M-06, M-04. (The handover puts M-06 before M-01; M-01 comes first here because it repairs what's broken.)
+3. A client build once M-01 is in (`pubspec.yaml` is already at 1.0.0+4), then tell the backend team which M-numbers are in it: they move them to `Done`, test, and mark them `Verified`.
+
+## Round 2: M-01 to M-06 (handover 28/12)
+
+Their list: [docs/mobile/todo.md](docs/mobile/todo.md). The live docs win over the handover file.
+
+| ID | What | Size | State | Needs from others to test |
+|---|---|---|---|---|
+| M-02 | Phone fields clean themselves | Small | Built in round 1; one test and a phone look left | Nothing |
+| M-03 | Overtime on My payslips | Small | To do | An overtime rate and a recalculated month |
+| M-05 | Deduction days on My payslips | Small | To do (half days show wrong today) | *Days cut per absence* set to 3 |
+| M-01 | Stock: orders, short-stock errors, tag, primary sales by product | Large | To do, **repairs a broken screen** | Opening stock, company and distributors |
+| M-06 | Company name and logo, own work hours | Medium | To do | A logo, a shift, an in-house account |
+| M-04 | Leave | Large | To do | Leave types |
+
+### M-02: Phone fields
+
+Spec: [users-roles.md](docs/api/users-roles.md#post-users). Already covered by `BdMobileFormatter` (`lib/core/format/phone.dart`): sign-in, My details, Add a person, Edit person, Add outlet. The app has no distributor form. It drops a typed `+` at once (the spec says it *may* stay), with the same result.
+
+- [ ] Test: `+8801711000000` and `8801711000000` typed one key at a time end as `01711000000` (today's tests cover pasting only)
+- [ ] Phone: type and paste both on the sign-in screen
+
+### M-03 + M-05: My payslips
+
+Spec: [payroll.md](docs/api/payroll.md#own-payslips-app). Files: `lib/features/payslips/data/payslips.dart`, `ui/payslip_detail_screen.dart`. Both change the same two files: do them together.
+
+- [ ] Read `overtimeMinutes`, `overtimePay`, `absentPenaltyDays`, `lateDeductDays` (a copy saved offline by the old version has none of them: no overtime, 1 day, 1 day)
+- [ ] **Fix:** `lateDeductionDays` and `deductionDays` are cut to whole numbers (`toInt()`), so 1.5 shows as 1. Keep halves, show at most one decimal (`1.5`, `7`)
+- [ ] Earnings: *Overtime · 12h 30m* with `overtimePay`, above Gross; hidden at `"0.00"`
+- [ ] Deductions: *2 absent × 3 + 1 for 3 late = 7 days*; no "× N" when it's 1; the day rate stays visible
+- [ ] **Fix:** "every 3 late days cost a day's pay" must use `lateDeductDays`
+- [ ] Tests: overtime shown / hidden, penalty 1 / 3 / 2.5, half days, an old saved copy, 1.4× text on a 360 dp phone
+- [ ] Phone: against a payslip with real overtime and a penalty above 1
+
+### M-01: Stock
+
+Spec: [stock.md](docs/api/stock.md#app-implementation), [outlets-invoices.md](docs/api/outlets-invoices.md), [primary-sales-collections.md](docs/api/primary-sales-collections.md#app-implementation), BR-12 in [business-rules.md](docs/business-rules.md).
+
+**A. Stock kept on the phone**
+- [ ] New table for stock per distributor and product, with when it was read (`app_database.dart`, schema 3 → 4 with a migration; cleared in `clearReferenceData`)
+- [ ] `GET /stock/distributors/:id?limit=0` (`stock.view`) when a distributor is picked, after each sync, and on pull to refresh
+- [ ] Available = saved quantity − this phone's unsent orders for that distributor, never shown below 0. The order being edited doesn't count against itself
+- [ ] When an order syncs, take its quantities off the saved figure until the next refresh, so stock doesn't seem to come back
+
+**B. Order screen** (`new_invoice_screen.dart`, `review_order_sheet.dart`)
+- [ ] Available quantity on each product; + and typed numbers stop at it, online and offline; 0 can't be added
+- [ ] Stock never loaded for this distributor (first use, offline): say so and let the order through; the server decides
+- [ ] Check again on Review: stock may have changed meanwhile
+
+**C. Refused and short orders**
+- [ ] `ApiException` keeps `details` only when it's a list; here it's an object (`{holder, items: [{productId, productName, available, requested}]}`), so the products are lost today. Read it and keep it with the failed row
+- [ ] Sync status and invoice detail: list the short products (available / ordered), refresh the stock, offer **Edit** (reuses `resendEdited`)
+- [ ] Add `STOCK_INSUFFICIENT` to `_editOnly` (`outbox_screen.dart`). **Why it matters:** an edited order keeps its first `clientCreatedAt`, so a plain "Try again" more than 5 minutes later would be accepted beyond the stock, as short
+- [ ] "Short stock" tag on synced invoices with `stockShort: true`, in the list and the detail
+
+**D. Primary sales by product** (`ledger.dart`, `record_entry_screen.dart`, `ledger_screen.dart`)
+- [ ] Record form: product lines with quantities (1–200 lines) in place of the amount, estimated total at DP ("the server's amount is final"). DP comes from `GET /products`; the offline catalog doesn't hold it. Collections keep the amount
+- [ ] Company stock on each product from `GET /stock/company`: Admins only, so on `403` show the form without it
+- [ ] `STOCK_INSUFFICIENT` (company short) and `PRODUCT_INACTIVE` shown on their lines
+- [ ] Details: a sale's `items`; older ones have none and show just the amount
+- [ ] Void: explain `STOCK_INSUFFICIENT` (the distributor has already sold the goods)
+
+**Checks**
+- [ ] Tests: migration from schema 3, available with unsent orders, cap by button and by typing, refused → edit → resend, short tag, the primary sale form, 1.4× text
+- [ ] Phone (Arif + Farhana): cap online and in airplane mode; a refused order lowered and sent; an order kept offline more than 5 minutes comes back tagged; a primary sale recorded, then voided. Undo the test data
+
+Not planned (optional, on the web): stock screens and adjustments for Admins.
+
+### M-06: Company and work hours
+
+Spec: [auth.md](docs/api/auth.md#get-authme). Files: `lib/features/auth/models/me.dart`, `splash_screen.dart`, both Home headers, `more_screen.dart`, `attendance_screen.dart`.
+
+- [ ] `Me` reads `company` (`id`, `name`, `logoUrl`) and `workHours`; both optional, since a profile saved by the old version has neither
+- [ ] Logo and name on SO Home, Management Home and More (the app has no drawer), and on the splash once a profile is saved. No logo: the name only. Wide logos keep their shape (up to 512 px); kept for offline like the profile photos. Sign-in stays Velora
+- [ ] Attendance: "Your hours 2:00 pm – 10:00 pm · late after 2:15 pm" (12-hour time, as everywhere in the app)
+- [ ] Late hints: nothing to change. The app works none out; it shows the server's flags
+- [ ] **In-house staff would open on an unfinished page.** Someone with neither `dashboard.so` nor `dashboard.management` gets `PlaceholderTab`: "Home is coming next. This screen is being built." Build a simple Home: today's attendance with Check In / Check Out, their hours, Leave, Payslips, Announcements, a working bell
+- [ ] Check with `tracking.enabled: false`: no tracking service, no field-tracking setup or prompts, check-in still takes GPS
+- [ ] Tests: no logo, wide logo, old saved profile, shift / no shift, in-house Home; 1.4× text
+- [ ] Phone: a company with a logo, an account on a shift, an in-house account
+
+### M-04: Leave
+
+Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/features/leave/`. For everyone with `leave.apply`; needs the server (no offline sending). Deciding stays on the web.
+
+**A. Screen** (More → Leave; also on the in-house Home)
+- [ ] Balance cards (`/leave/balance`): used of total, available, Apply set to that type (off at 0). None: "HR hasn't set up any leave types."
+- [ ] Stat row (`/leave/applications/mine/stats` + balances): available, used, waiting, coming up
+- [ ] My requests (`/leave/applications/mine`): status tabs, year filter, paging, pull to refresh, last load kept for offline
+
+**B. Apply and edit**
+- [ ] Type with days left, first and last day (nothing before today unless `allowPastDates`), live "N days · X of Y left after this", red and blocked when over. Days are calendar days, weekends and holidays included; the first day's year counts
+- [ ] Warn when pending requests + this one exceed the balance
+- [ ] Reason 10–1000 characters; the typed form kept as a draft until it's sent
+- [ ] Documents: camera or files, 5 at most, 5 MB each, PDF / Word / JPEG / PNG / WebP; required when `requiresDocuments` and days ≥ `documentsFromDays`. Needs a file picker package (new): check it adds no storage or media permission to the merged manifest (Play restricts them)
+- [ ] Edit (pending only): same form, `keepAttachmentIds` for the documents kept
+
+**C. Detail**
+- [ ] Dates, days, reason, status, approver's comment, cancel reason, timeline, documents downloaded with the token and opened
+- [ ] Cancel with a confirmation and an optional reason: pending, or approved and not started
+
+**D. Notifications and errors**
+- [ ] `leave_approved`, `leave_rejected`, `leave_submitted` (inbox and push) open the request by `applicationId`; icons for them. Today they'd only show their text
+- [ ] The ten codes in the handover's table. `PAYLOAD_TOO_LARGE` → "Each file must be 5 MB or less". Also **`PAYROLL_MONTH_LOCKED` (423) when cancelling an approved leave**: in the live docs, not in the handover
+
+**Checks**
+- [ ] Tests: balance and over-balance, past dates, required documents, edit keeping some files, cancel rules, each notification, 1.4× text
+- [ ] Phone (Arif applies, Farhana decides through the API): apply with a photo and a PDF, edit, cancel, an approval and a rejection by push; the approved day shows L in Attendance
+
+## For the backend team
+
+To pass on (the user does this). Checked against the live API on 29/12.
+
+1. **Urgent: no stock is entered anywhere** (company: 0 of 16 products; the five distributors our test SOs serve: 0 units). Until opening stock is entered, every order sent within 5 minutes is refused with `STOCK_INSUFFICIENT`, in the app people have now too. Please enter it, company and distributors, or turn the check off until it's ready. (Farhana's account may enter stock and leave types too, so we can add test figures ourselves if the user prefers. A stock entry can only be reversed by another one; a leave type that was used can only be made inactive.)
+2. **Please confirm (M-01):** an order refused for stock, then lowered and resent, keeps its first `clientCreatedAt`. Resent more than 5 minutes later, the server treats it as an offline order and no longer checks stock. The app will cap the quantities itself. Is keeping the first time right?
+3. **Question (M-06):** which permissions will in-house staff's role have? Without `dashboard.so` or `dashboard.management` the app has no Home for them; we'll build a simple one with attendance, leave and payslips. Is anything else expected there?
+4. **Test data, please:**
+   - M-04: two or three leave types, one that needs documents from day 2 and one that allows past dates (none exist)
+   - M-06: a logo on a company, a test account on an Evening shift (no shifts exist), an in-house test account
+   - M-05: *Days cut per absence* = 3 and a half-day late cut; M-03: an overtime rate (0.00 now). Then recalculate a month with absences and overtime
+5. **iOS buzzer sound (since 18/12):** `field_alert_buzzer` pushes to iPhones use the default sound (`aps.sound`). Please send `"sound": "velora_buzzer.caf"` for that type, so Velora's buzzer plays when the app is closed or in the background.
+
+## Still open from round 1
+
+**Windows PC / Android**
+- [ ] New client build: the newest one (16/12, 1.0.0 (3)) can show the last user's invoices (fixed in `df3e67c`). Best made once M-01 is in
+- [ ] On that build: a check-in and the test alarm (tracking code changed for iOS since the last Android test)
+- [ ] SO's open-alert card on the phone (needs an open alert in work hours)
+
+**Mac / iPhone**
+- [ ] The test install's signing ended 26/12: install again before any iPhone check
+- [ ] Hear the alarm; only one notice when Velora is closed from the app switcher; the end of work hours; an unsent invoice sent by the background job (steps in the log)
+- [ ] With the paid Apple account: push, badge, Time Sensitive Notifications, TestFlight
+
+**Waiting on the client:** Play Console account and privacy policy URL (section 7), paid Apple Developer account, Critical Alerts approval, iOS Maps key.
+
+## Log, 14–20 December
+
+Kept as written at the time; "next" and "still open" in here are replaced by the lists above.
 
 **State at the end of 18/12 (Mac, late evening):** 383 tests pass, analyzer clean, everything committed and **pushed** (`origin/master`). Android is feature-complete for launch (25/12); what's left needs the client (Play Console, privacy policy URL) or is iOS. iPhone background tracking is built and passed on the simulator. The live API docs matched the repo's copies on 18/12. Rules for working here: [CLAUDE.md](CLAUDE.md).
 
@@ -41,7 +191,7 @@ Specs live in [docs/](docs/): `docs/mobile/*` for the app, `docs/api/*` for endp
      - The server raised "You left your area" at 11:29 (the phone is in Dhaka, Imran's area is Chattogram): expected, left open.
 4. Still open (simulator or iPhone): the alarm by ear, one notice only when Velora is closed from the app switcher.
 5. **On the Windows PC:** a new Android build for the client (the 16/12 APK can show the last user's invoices, fixed in `df3e67c`); on it, try a check-in and the test alarm.
-6. **To pass on:** the iOS buzzer sound to the backend team ("Waiting on the backend team"); the client's list under "Ask the client".
+6. **To pass on:** the iOS buzzer sound to the backend team ("For the backend team"); the client's list under "Ask the client".
 
 ### iOS on the Mac
 
@@ -135,7 +285,7 @@ The user arranged a Mac and will clone the repo there. Launch on 25/12 is Androi
 
 **Waiting on the backend team** (pass on; not app work):
 - Answered 17–18/12 (done on their side): SO accounts no longer two-factor exempt; test accounts and app-test leftovers removed; `GET /tracking/alerts/mine` live; settings editable in the app (D-075); DP ≥ TP enforced (they're replacing the demo pricing with the client's numbers).
-- **iOS buzzer sound (18/12, to ask):** `field_alert_buzzer` pushes to iPhones use the default sound (`aps.sound`). Please send `"sound": "velora_buzzer.caf"` for that type, so Velora's buzzer plays when the app is closed or in the background.
+- iOS buzzer sound (18/12): moved to "For the backend team" above.
 
 **Waiting on the client:** Play Console account, a Mac + Apple Developer account (iOS build, APNs key, iOS Maps key), Transistor licence.
 
@@ -241,7 +391,7 @@ The user arranged a Mac and will clone the repo there. Launch on 25/12 is Androi
 - [x] Targets (view only): own targets by month (More → Targets, or tap This month on Home), achieved of target, coloured progress, to go; managers also get team totals and each SO; works offline from the last load (checked on the phone)
 - [x] Targets: set targets (`targets.manage`; Farhana has it, Rakibul and Mahmudul don't): "Set targets for {month}" on Targets opens every SO in scope with Primary / Secondary / Collection (current figures filled in, `৳` lakh preview under each); only changed SOs are sent with `PUT /targets/bulk` (each gets a notification), a changed SO needs all three (0 for none), confirm before saving, refused SOs marked on their card (`items.N.*`), Back asks before discarding. Each SO's sheet: Change targets (that SO only) and the month's changes from `GET /targets/:soId/:month` (who, when, only the figures that moved), reports-to and distributors (8 tests incl. 1.4× on a 360 dp phone). Seen on the phone 14/12 (Farhana): Arif's Primary 33,50,000 → 34,00,000 from his sheet's Change targets, then back with the bulk screen ("Save 1 change", confirm, "Targets saved for December 2026"); his sheet lists both changes with only Primary shown. Arif got two notifications
 - [x] Primary sales, collections, outstanding (More → Primary Sales / Collections): month of entries, distributor chips (a picker beyond 4), month total, all-time outstanding or advance per distributor or summed, entry details, Void for `*.void` only; works offline from the last load (checked on the phone: Dec primary ৳ 6,45,000.00, collections ৳ 4,61,000.00, outstanding ৳ 12,72,000.00, matching Targets)
-- [x] Primary sales / collections: recording form (`*.create`; Farhana has it): Record on either list. Distributor (active ones, with their SOs; the list's distributor to start), date (today by default, never later), credit to (the SOs serving it on that date: the only one picked, a choice when several, none: the server credits whoever served), amount (more than 0, 12 digits, 2 decimals, lakh preview), Paid by for a collection, reference and note. Asks before saving ("Record ৳ 1,25,000.00?", whose target, can't be edited later), `DISTRIBUTOR_NOT_ASSIGNED` on the SO, `SO_REQUIRED` explained; after saving, the list shows that month (7 tests incl. 1.4×). Seen on the phone 14/12 (Farhana, Collections): Record → Lake View Traders, Arif picked by himself, ৳ 1,25,000.00 Cash, confirm shown, Check again, Back asked to discard. Then saved for real 14/12 10:18: ৳ 1.00 Cash for Lake View Traders, credited to Arif ("Collection of ৳ 1.00 recorded", Dec total ৳ 17,34,501.00, outstanding ৳ 25,07,999.00), then voided with "App test entry" ("Collection voided", totals back to ৳ 17,34,500.00 / ৳ 25,08,000.00; the entry stays, crossed out, "6 entries · 1 void"). The reference typed on the phone didn't land (a tap missed the field after the keyboard moved the layout), nothing wrong in the app
+- [x] Primary sales / collections: recording form (**primary sales broken by the API since 28/12, see M-01 D**) (`*.create`; Farhana has it): Record on either list. Distributor (active ones, with their SOs; the list's distributor to start), date (today by default, never later), credit to (the SOs serving it on that date: the only one picked, a choice when several, none: the server credits whoever served), amount (more than 0, 12 digits, 2 decimals, lakh preview), Paid by for a collection, reference and note. Asks before saving ("Record ৳ 1,25,000.00?", whose target, can't be edited later), `DISTRIBUTOR_NOT_ASSIGNED` on the SO, `SO_REQUIRED` explained; after saving, the list shows that month (7 tests incl. 1.4×). Seen on the phone 14/12 (Farhana, Collections): Record → Lake View Traders, Arif picked by himself, ৳ 1,25,000.00 Cash, confirm shown, Check again, Back asked to discard. Then saved for real 14/12 10:18: ৳ 1.00 Cash for Lake View Traders, credited to Arif ("Collection of ৳ 1.00 recorded", Dec total ৳ 17,34,501.00, outstanding ৳ 25,07,999.00), then voided with "App test entry" ("Collection voided", totals back to ৳ 17,34,500.00 / ৳ 25,08,000.00; the entry stays, crossed out, "6 entries · 1 void"). The reference typed on the phone didn't land (a tap missed the field after the keyboard moved the layout), nothing wrong in the app
 - [x] Primary sales / collections: the distributor list (filter and Record picker) loads every page of 100, not only the first (14/12, test with 150)
 - [x] Payslips (read only, More → Payslips): months with net pay and Paid / Partly paid / Unpaid; detail with net pay, paid and due, earnings and gross, deductions in red incl. absence (days × day rate), payments, office note; works offline from the last load (checked on the phone: Nov 2026 ৳ 28,000.00 − ৳ 700.00 − ৳ 1,076.92 = ৳ 26,223.08)
 - [x] Payslip "Download PDF" (`b0688d2`, docs/api/payroll.md#payslip-pdf-f-38): under the net pay card, fetches `GET /payroll/me/payslips/:id/pdf` as `payslip-<month>.pdf` and opens the share sheet (PDF viewer, print, save), like the invoice PDF. Opening straight in the system viewer needs a new package (`open_filex`): adding it was blocked 15/12, ask the user. On the phone 15/12 (Farhana, November 2026): share sheet with `payslip-2026-11.pdf`, a real 18.9 KB PDF in the app's cache (Print reached the office printer's dialog, offline; nothing printed or sent)
