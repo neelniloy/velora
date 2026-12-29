@@ -25,7 +25,6 @@ After that: M-06, then M-04. (The handover puts M-06 before M-01; M-01 comes fir
 - [ ] Send the backend team the list in "For the backend team", opening stock first
 - [ ] Decide: may Claude enter test stock and leave types with Farhana's account, or wait for the backend team? (Not answered yet: don't enter any before that)
 - [ ] Phone unlocked and plugged in when it's time for the phone checks
-- [ ] OK to push: the 29/12 commits (docs, task.md) are only on this PC
 
 ## Round 2: M-01 to M-06 (handover 28/12)
 
