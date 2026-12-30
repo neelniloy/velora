@@ -20,6 +20,8 @@ class Me {
     required this.raw,
     this.employeeCode,
     this.avatarUrl,
+    this.company,
+    this.workHours,
   });
 
   final String id;
@@ -31,6 +33,11 @@ class Me {
   /// The profile photo's path under the API base (users-roles.md
   /// "Profile photo"); null: show initials.
   final String? avatarUrl;
+
+  /// The group company that employs them, and the hours that apply to them.
+  /// Null on a profile saved before the server sent them.
+  final CompanyRef? company;
+  final WorkHours? workHours;
   final RoleRef role;
   final Set<String> permissions;
   final Ref? reportsTo;
@@ -65,6 +72,8 @@ class Me {
       email: j['email'] as String?,
       employeeCode: j['employeeCode'] as String?,
       avatarUrl: j['avatarUrl'] as String?,
+      company: CompanyRef.tryParse(j['company']),
+      workHours: WorkHours.tryParse(j['workHours']),
       role: RoleRef.fromJson((j['role'] as Map).cast()),
       permissions: {...(j['permissions'] as List? ?? const []).cast<String>()},
       reportsTo: j['reportsTo'] == null
@@ -97,6 +106,55 @@ class Ref {
   static List<Ref> list(Object? v) => [
     for (final r in (v as List? ?? const [])) Ref.fromJson((r as Map).cast()),
   ];
+}
+
+class CompanyRef {
+  const CompanyRef(this.id, this.name, this.logoUrl);
+  final String id;
+  final String name;
+
+  /// A path under the API base; null: show the name only.
+  final String? logoUrl;
+
+  static CompanyRef? tryParse(Object? j) => j is! Map || j['name'] is! String
+      ? null
+      : CompanyRef(
+          j['id'] as String? ?? '',
+          j['name'] as String,
+          j['logoUrl'] as String?,
+        );
+}
+
+/// The hours a person is judged by: their shift's, or the office's
+/// (BR-11.15). All `HH:mm`, Asia/Dhaka.
+class WorkHours {
+  const WorkHours({
+    required this.shiftName,
+    required this.officeStart,
+    required this.lateThreshold,
+    required this.officeClose,
+  });
+
+  /// Null: office hours.
+  final String? shiftName;
+  final String officeStart;
+  final String lateThreshold;
+  final String officeClose;
+
+  static WorkHours? tryParse(Object? j) {
+    if (j is! Map ||
+        j['officeStart'] is! String ||
+        j['lateThreshold'] is! String ||
+        j['officeClose'] is! String) {
+      return null;
+    }
+    return WorkHours(
+      shiftName: (j['shift'] as Map?)?['name'] as String?,
+      officeStart: j['officeStart'] as String,
+      lateThreshold: j['lateThreshold'] as String,
+      officeClose: j['officeClose'] as String,
+    );
+  }
 }
 
 class RoleRef {

@@ -17,6 +17,7 @@ import '../data/team_attendance.dart';
 import 'attendance_actions.dart';
 import 'attendance_banner.dart';
 import 'team_attendance_views.dart';
+import 'work_hours_line.dart';
 
 /// The Attendance tab (design guide §13.9): today's banner with Check In /
 /// Check Out, then a month of coloured squares and the list of days.
@@ -115,6 +116,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
                 const SizedBox(height: Space.x4),
                 const AttendanceBanner(),
+                if (mine) const WorkHoursLine(),
                 if (team) ...[
                   const SizedBox(height: Space.x4),
                   Wrap(

@@ -1,23 +1,39 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/company_brand.dart';
 import '../../../core/widgets/velora_wordmark.dart';
+import '../models/me.dart';
+
+/// The company of the profile saved on this phone, if someone is signed in.
+final _savedCompanyProvider = FutureProvider.autoDispose<CompanyRef?>((
+  ref,
+) async {
+  final json = await ref.watch(secureStoreProvider).readCachedMe();
+  return json == null
+      ? null
+      : CompanyRef.tryParse((jsonDecode(json) as Map)['company']);
+});
 
 /// Emerald, wordmark, a small spinner; text only after 3 s (design guide
-/// §13.1). Shown while the saved session is restored.
-class SplashScreen extends StatefulWidget {
+/// §13.1). Shown while the saved session is restored, with the user's
+/// company under the wordmark (unless it's Velora itself with no logo).
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   bool _slow = false;
   late final Timer _timer = Timer(
     const Duration(seconds: 3),
@@ -38,6 +54,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final company = ref.watch(_savedCompanyProvider).value;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -47,6 +64,19 @@ class _SplashScreenState extends State<SplashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const VeloraWordmark(height: 56, light: true),
+              if (company != null &&
+                  (company.logoUrl != null || company.name != 'Velora')) ...[
+                const SizedBox(height: Space.x4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.x6),
+                  child: CompanyBrand(
+                    name: company.name,
+                    logoUrl: company.logoUrl,
+                    light: true,
+                    centered: true,
+                  ),
+                ),
+              ],
               const SizedBox(height: Space.x8),
               const SizedBox.square(
                 dimension: 20,

@@ -17,6 +17,7 @@ import '../auth/models/me.dart';
 import '../auth/session_controller.dart';
 import '../invoices/data/invoice_models.dart';
 import '../invoices/data/invoice_repository.dart';
+import 'home_header.dart';
 import 'home_tab.dart';
 import 'own_alerts_card.dart';
 import '../field/data/own_alerts.dart';
@@ -26,7 +27,6 @@ import '../attendance/data/attendance_repository.dart'
     show todayAttendanceProvider;
 import '../tracking/data/tracking_rules.dart';
 import '../tracking/tracking_controller.dart';
-import '../notifications/ui/notifications_screen.dart';
 import '../../core/widgets/clock_warning.dart';
 
 /// SO Home (docs/mobile/README.md "SO Home"), in the soft reference style:
@@ -93,7 +93,7 @@ class SoHomeScreen extends ConsumerWidget {
           bottom + Space.x6,
         ),
         children: [
-          _Header(me: me),
+          HomeHeader(me: me),
           const ClockWarning(padding: EdgeInsets.only(top: Space.x4)),
           const SizedBox(height: Space.x6),
           const _Headline(),
@@ -184,85 +184,6 @@ class SoHomeScreen extends ConsumerWidget {
 }
 
 // ------------------------------------------------------------------ header
-
-class _Header extends StatelessWidget {
-  const _Header({required this.me});
-  final Me me;
-
-  (String, IconData) _greeting() {
-    final h = fmt.dhakaNow().hour;
-    if (h < 12) return ('Good morning', AppIcons.morning);
-    if (h < 17) return ('Good afternoon', AppIcons.morning);
-    if (h < 20) return ('Good evening', AppIcons.evening);
-    return ('Good night', AppIcons.night);
-  }
-
-  String get _initials {
-    final parts = me.name.trim().split(RegExp(r'\s+'));
-    final a = parts.first.isNotEmpty ? parts.first[0] : '';
-    final b = parts.length > 1 && parts.last.isNotEmpty ? parts.last[0] : '';
-    return (a + b).toUpperCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final (greeting, icon) = _greeting();
-    return Row(
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              _initials,
-              style: AppText.cardTitle.copyWith(
-                color: AppColors.onPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: Space.x3),
-        Expanded(
-          child: Semantics(
-            header: true,
-            label: '$greeting, ${me.firstName}',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(icon, size: 15, color: AppColors.textTertiary),
-                    const SizedBox(width: Space.x1),
-                    Text(
-                      greeting,
-                      style: AppText.caption.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  me.firstName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.title.copyWith(fontSize: 24, height: 1.25),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const NotificationBell(),
-      ],
-    );
-  }
-}
 
 class _Headline extends StatelessWidget {
   const _Headline();

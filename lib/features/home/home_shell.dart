@@ -17,8 +17,8 @@ import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
 import '../outlets/ui/outlets_screen.dart';
 import 'home_tab.dart';
+import 'in_house_home_screen.dart';
 import 'more_screen.dart';
-import 'placeholder_tab.dart';
 import 'so_dashboard.dart';
 import '../field/data/own_alerts.dart';
 import 'so_home_screen.dart';
@@ -46,7 +46,7 @@ List<_Tab> _tabsFor(Me me) {
         ? const ManagementHomeScreen()
         : me.can('dashboard.so')
         ? const SoHomeScreen()
-        : const PlaceholderTab(title: 'Home', isHome: true),
+        : const InHouseHomeScreen(),
   );
   final invoices = _Tab(
     'invoices',

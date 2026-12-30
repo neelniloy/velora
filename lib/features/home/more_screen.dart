@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/widgets/company_brand.dart';
 import '../auth/models/me.dart';
 import '../../core/providers.dart';
 import '../auth/session_controller.dart';
@@ -129,6 +130,11 @@ class MoreScreen extends ConsumerWidget {
           bottom: MediaQuery.paddingOf(context).bottom + Space.x8,
         ),
         children: [
+          if (me.company case final c?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.x5),
+              child: CompanyBrand(name: c.name, logoUrl: c.logoUrl),
+            ),
           _Group(items: work),
           if (admin.isNotEmpty) _Group(title: 'Admin', items: admin),
           _Group(

@@ -26,6 +26,7 @@ import '../../targets/data/targets.dart' show targetTone;
 import '../data/management_dashboard.dart';
 import '../../notifications/ui/notifications_screen.dart';
 import '../../../core/widgets/clock_warning.dart';
+import '../../../core/widgets/company_brand.dart';
 
 /// Management Home (design guide §13.12): hero with this month's sales and
 /// target, period and zone filters, KPIs, field, approvals, sales by day,
@@ -392,6 +393,10 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (me.company case final c?) ...[
+              CompanyBrand(name: c.name, logoUrl: c.logoUrl, light: true),
+              const SizedBox(height: Space.x3),
+            ],
             Row(
               children: [
                 Expanded(
