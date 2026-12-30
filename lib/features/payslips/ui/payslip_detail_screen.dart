@@ -86,7 +86,7 @@ class PayslipDetailScreen extends ConsumerWidget {
     final p = saved.data;
     final absent = p.absentDates.length;
     final late = p.lateDeductionDays;
-    final days = p.deductionDays ?? absent + late;
+    final days = p.deductionDays ?? absent * p.absentPenaltyDays + late;
     final hasAbsence =
         days > 0 || (double.tryParse(p.absenceDeduction) ?? 0) > 0;
     final payments = p.activePayments;
@@ -144,6 +144,13 @@ class PayslipDetailScreen extends ConsumerWidget {
               fmt.money(c.amount),
               hint: c.kind == 'allowance' ? null : _kindLabel(c.kind),
             ),
+          if (p.hasOvertime)
+            _Line(
+              p.overtimeMinutes > 0
+                  ? 'Overtime · ${fmt.duration(Duration(minutes: p.overtimeMinutes))}'
+                  : 'Overtime',
+              fmt.money(p.overtimePay),
+            ),
           const _Rule(),
           _Line('Gross', fmt.money(p.gross), strong: true),
         ],
@@ -159,13 +166,7 @@ class PayslipDetailScreen extends ConsumerWidget {
             _Line(
               late > 0 ? 'Absence and late days' : 'Absence',
               _minus(p.absenceDeduction),
-              hint: [
-                if (late > 0)
-                  '$absent absent + $late for late days'
-                else
-                  '$days day${days == 1 ? '' : 's'}',
-                fmt.money(p.dayRate),
-              ].join(' × '),
+              hint: _daysCut(p, days),
               red: true,
             ),
           if (p.deductionParts.isEmpty && !hasAbsence)
@@ -186,7 +187,7 @@ class PayslipDetailScreen extends ConsumerWidget {
                   '${p.lateDates.length} late day${p.lateDates.length == 1 ? '' : 's'}'
                       '${p.lateDates.length <= 6 ? ': ${p.lateDates.map(fmt.shortDate).join(', ')}' : ''}',
                   if (p.lateRule != null)
-                    'every ${p.lateRule} late days cost a day\'s pay',
+                    'every ${p.lateRule} late days cost ${_daysPay(p.lateDeductDays)}',
                   if (p.lateDaysUntilNext != null && !p.locked)
                     '${p.lateDaysUntilNext} more until the next',
                 ].join(' · '),
@@ -337,6 +338,44 @@ class _PayslipPdfButtonState extends ConsumerState<PayslipPdfButton> {
       label: Text(_busy ? 'Preparing PDF…' : 'Download PDF'),
     );
   }
+}
+
+/// A day count with at most one decimal: `7`, `1.5`.
+String _count(num days) {
+  final s = days.toStringAsFixed(1);
+  return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
+}
+
+String _days(num days) => '${_count(days)} day${days == 1 ? '' : 's'}';
+
+String _daysPay(num days) => switch (days) {
+  1 => "a day's pay",
+  0.5 => "half a day's pay",
+  _ => "${_count(days)} days' pay",
+};
+
+/// How the attendance deduction was counted (payroll.md "Own payslips"):
+/// `2 absent × 3 + 1 for 3 late = 7 days`, then the day rate. Only absences
+/// at a day's pay each need no sum: `2 days × ৳ 983.33`.
+String _daysCut(Payslip p, num days) {
+  final rate = fmt.money(p.dayRate);
+  final absent = p.absentDates.length;
+  final late = p.lateDeductionDays;
+  final penalty = p.absentPenaltyDays;
+  if (late <= 0 && (penalty == 1 || absent == 0)) {
+    return '${_days(days)} × $rate';
+  }
+  // Late days past the last full set haven't cost anything yet.
+  final rule = p.lateRule ?? 0;
+  final lateCounted = rule > 0
+      ? p.lateDates.length ~/ rule * rule
+      : p.lateDates.length;
+  final sum = [
+    if (absent > 0)
+      '$absent absent${penalty == 1 ? '' : ' × ${_count(penalty)}'}',
+    if (late > 0) '${_count(late)} for $lateCounted late',
+  ].join(' + ');
+  return '$sum = ${_days(days)}\n$rate a day';
 }
 
 String _minus(String amount) => '− ${fmt.money(amount)}';

@@ -91,7 +91,11 @@ class Payslip {
     this.lateRule,
     this.lateDeductionDays = 0,
     this.lateDaysUntilNext,
+    this.absentPenaltyDays = 1,
+    this.lateDeductDays = 1,
     this.deductionDays,
+    this.overtimeMinutes = 0,
+    this.overtimePay = '0.00',
     required this.dayRate,
     required this.absenceDeduction,
     required this.net,
@@ -117,15 +121,27 @@ class Payslip {
   final String? attendanceThrough;
   final List<String> absentDates;
 
-  /// Late days (BR-11.13): every [lateRule] of them cost one more day's pay
-  /// ([lateDeductionDays]); [lateDaysUntilNext] more until the next one.
+  /// Late days (BR-11.13): every [lateRule] of them cost [lateDeductDays]
+  /// days' pay, [lateDeductionDays] so far; [lateDaysUntilNext] more until
+  /// the next cut. Day counts may be halves (`1.5`).
   final List<String> lateDates;
   final int? lateRule;
-  final int lateDeductionDays;
+  final num lateDeductionDays;
   final int? lateDaysUntilNext;
 
-  /// Absent days plus late-rule days: what [absenceDeduction] is for.
-  final int? deductionDays;
+  /// Days of pay one absent day costs, and one full set of late days.
+  /// 1 in copies saved before the server sent them.
+  final num absentPenaltyDays;
+  final num lateDeductDays;
+
+  /// Absent days × [absentPenaltyDays] plus [lateDeductionDays]: what
+  /// [absenceDeduction] is for.
+  final num? deductionDays;
+
+  /// Overtime (BR-9.8), already part of [gross]. The minutes can be 0 with
+  /// pay set by hand.
+  final int overtimeMinutes;
+  final String overtimePay;
   final String dayRate;
   final String absenceDeduction;
   final String net;
@@ -137,6 +153,8 @@ class Payslip {
 
   /// Only on the detail; voided ones included, newest first.
   final List<PayslipPayment> payments;
+
+  bool get hasOvertime => (double.tryParse(overtimePay) ?? 0) > 0;
 
   List<PayslipComponent> get earnings => [
     for (final c in components)
@@ -174,9 +192,13 @@ class Payslip {
         for (final d in (j['lateDates'] as List? ?? const [])) d as String,
       ],
       lateRule: (j['lateRule'] as num?)?.toInt(),
-      lateDeductionDays: (j['lateDeductionDays'] as num?)?.toInt() ?? 0,
+      lateDeductionDays: j['lateDeductionDays'] as num? ?? 0,
       lateDaysUntilNext: (j['lateDaysUntilNext'] as num?)?.toInt(),
-      deductionDays: (j['deductionDays'] as num?)?.toInt(),
+      absentPenaltyDays: j['absentPenaltyDays'] as num? ?? 1,
+      lateDeductDays: j['lateDeductDays'] as num? ?? 1,
+      deductionDays: j['deductionDays'] as num?,
+      overtimeMinutes: (j['overtimeMinutes'] as num?)?.toInt() ?? 0,
+      overtimePay: j['overtimePay'] as String? ?? '0.00',
       dayRate: j['dayRate'] as String? ?? '0.00',
       absenceDeduction: j['absenceDeduction'] as String? ?? '0.00',
       net: j['net'] as String? ?? '0.00',
