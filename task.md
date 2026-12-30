@@ -6,20 +6,32 @@
 
 ## Start here
 
-**State on 29/12 (Windows PC):** the backend team handed over six app tasks (M-01 to M-06), all live in production. None of the new work is built yet. Docs copied from the live guides on 29/12 (17 files, three of them new: `docs/api/stock.md`, `docs/api/leave.md`, `docs/mobile/todo.md`). Code is at the Mac's last commit (`4f22cd2`): 392 tests pass, analyzer clean. The launch target was 25/12; whether it went ahead isn't recorded here.
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built and tested in code. 471 tests pass, analyzer clean. **None of it has been looked at on a phone yet.** The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). **Nothing from 29–30/12 is pushed yet.**
 
-**Two things in the app people have now are broken by the new API** (tried live 29/12, nothing was saved):
-1. **Every order sent straight away is refused** (`422 STOCK_INSUFFICIENT`) while distributors hold no stock, and today all five our test SOs serve hold 0 units. No app change fixes this: an Admin has to enter opening stock (see "For the backend team").
-2. **Recording a primary sale fails** (`400`, `amount` is no longer accepted). It works again only with M-01 part D. Collections are unchanged.
+| Commit | What |
+|---|---|
+| `c9ca5f7` | M-02: the typing test (no app change was needed) |
+| `683f814` | M-03, M-05: overtime and deduction days on My payslips |
+| `ed95a96` | M-01 part D: primary sales by product (repairs the broken screen) |
+| `1d5987c` | M-01 parts A to C: orders respect the distributor's stock |
+| `ef65558` | M-06: company, own work hours, Home for in-house staff |
+| `b20e790` | M-04: Leave |
 
-**Tomorrow morning (30/12), in this order:**
-1. `git pull` (the Mac may have pushed), then compare the live changelog with `docs/api/changelog.md` (newest entry here: 2026-12-28).
-2. See whether opening stock and leave types are in yet (`GET /stock/distributors`, `GET /leave/types`; none on 29/12).
-3. **M-02:** the typing test.
-4. **M-03 + M-05** together: payslips. Can be built and tested in code without the backend team.
-5. **M-01**, starting with part D (primary sales, broken now), then A, B, C.
+**Still true on the live server (30/12):** no opening stock anywhere (company and distributors at 0), no leave types, no shifts, no company logo, overtime rate 0.00. So **every product shows "None available" in this build and Sales Officers can't take orders until opening stock is entered.** In the app people have now, those same orders are refused by the server.
 
-After that: M-06, then M-04. (The handover puts M-06 before M-01; M-01 comes first here because it repairs what's broken.) A client build once M-01 is in (`pubspec.yaml` is already at 1.0.0+4), then tell the backend team which M-numbers are in it: they move them to `Done`, test, and mark them `Verified`.
+**Next:**
+1. Phone checks: the list below. Install a new debug build first (the phone still has the one from 18/12).
+2. Client build (`pubspec.yaml` is at 1.0.0+4), best made once opening stock is in; then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+3. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
+
+**Phone checks for M-01 to M-06** (none done yet; the phone locks by itself, so the user has to be near)
+- Can be done now: M-02 (type and paste `+880…` and `880…` at sign-in); M-06 (company name on both Homes and More, "Your hours 10:00 am – 6:00 pm · late after 10:20 am"); M-04 (the Leave page with no types, and "Choose files"); M-01 with no stock ("None available", the primary sale form)
+- Need opening stock: the cap online and in airplane mode, a refused order lowered and sent, a late order tagged *Short stock*, a primary sale recorded and voided
+- Need other test data: M-03 and M-05 (overtime rate, penalty above 1, a recalculated month), M-04 (leave types), M-06 (a logo, a shift, an in-house account)
+
+**Checked on the live API 30/12, nothing saved:** `STOCK_INSUFFICIENT` for an order (Arif) and a primary sale (Farhana), `PRODUCT_INACTIVE`, `LEAVE_TYPE_INACTIVE` and the leave form's field errors, every leave list and count (all empty). The app reads each of these shapes.
+
+**Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
 **From the user:**
 - [ ] Send the backend team the list in "For the backend team", opening stock first
@@ -32,30 +44,30 @@ Their list: [docs/mobile/todo.md](docs/mobile/todo.md). The live docs win over t
 
 | ID | What | Size | State | Needs from others to test |
 |---|---|---|---|---|
-| M-02 | Phone fields clean themselves | Small | Built in round 1; one test and a phone look left | Nothing |
-| M-03 | Overtime on My payslips | Small | To do | An overtime rate and a recalculated month |
-| M-05 | Deduction days on My payslips | Small | To do (half days show wrong today) | *Days cut per absence* set to 3 |
-| M-01 | Stock: orders, short-stock errors, tag, primary sales by product | Large | To do, **repairs a broken screen** | Opening stock, company and distributors |
-| M-06 | Company name and logo, own work hours | Medium | To do | A logo, a shift, an in-house account |
-| M-04 | Leave | Large | To do | Leave types |
+| M-02 | Phone fields clean themselves | Small | Built, tested in code | Nothing |
+| M-03 | Overtime on My payslips | Small | Built 30/12 | An overtime rate and a recalculated month |
+| M-05 | Deduction days on My payslips | Small | Built 30/12 | *Days cut per absence* set to 3 |
+| M-01 | Stock: orders, short-stock errors, tag, primary sales by product | Large | Built 30/12 | Opening stock, company and distributors |
+| M-06 | Company name and logo, own work hours | Medium | Built 30/12 | A logo, a shift, an in-house account |
+| M-04 | Leave | Large | Built 30/12 | Leave types |
 
 ### M-02: Phone fields
 
 Spec: [users-roles.md](docs/api/users-roles.md#post-users). Already covered by `BdMobileFormatter` (`lib/core/format/phone.dart`): sign-in, My details, Add a person, Edit person, Add outlet. The app has no distributor form. It drops a typed `+` at once (the spec says it *may* stay), with the same result.
 
-- [ ] Test: `+8801711000000` and `8801711000000` typed one key at a time end as `01711000000` (today's tests cover pasting only)
+- [x] Test: `+8801711000000` and `8801711000000` typed one key at a time end as `01711000000` (today's tests cover pasting only)
 - [ ] Phone: type and paste both on the sign-in screen
 
 ### M-03 + M-05: My payslips
 
 Spec: [payroll.md](docs/api/payroll.md#own-payslips-app). Files: `lib/features/payslips/data/payslips.dart`, `ui/payslip_detail_screen.dart`. Both change the same two files: do them together.
 
-- [ ] Read `overtimeMinutes`, `overtimePay`, `absentPenaltyDays`, `lateDeductDays` (a copy saved offline by the old version has none of them: no overtime, 1 day, 1 day)
-- [ ] **Fix:** `lateDeductionDays` and `deductionDays` are cut to whole numbers (`toInt()`), so 1.5 shows as 1. Keep halves, show at most one decimal (`1.5`, `7`)
-- [ ] Earnings: *Overtime · 12h 30m* with `overtimePay`, above Gross; hidden at `"0.00"`
-- [ ] Deductions: *2 absent × 3 + 1 for 3 late = 7 days*; no "× N" when it's 1; the day rate stays visible
-- [ ] **Fix:** "every 3 late days cost a day's pay" must use `lateDeductDays`
-- [ ] Tests: overtime shown / hidden, penalty 1 / 3 / 2.5, half days, an old saved copy, 1.4× text on a 360 dp phone
+- [x] Read `overtimeMinutes`, `overtimePay`, `absentPenaltyDays`, `lateDeductDays` (a copy saved offline by the old version has none of them: no overtime, 1 day, 1 day)
+- [x] **Fix:** `lateDeductionDays` and `deductionDays` are cut to whole numbers (`toInt()`), so 1.5 shows as 1. Keep halves, show at most one decimal (`1.5`, `7`)
+- [x] Earnings: *Overtime · 12h 30m* with `overtimePay`, above Gross; hidden at `"0.00"`
+- [x] Deductions: *2 absent × 3 + 1 for 3 late = 7 days*; no "× N" when it's 1; the day rate stays visible
+- [x] **Fix:** "every 3 late days cost a day's pay" must use `lateDeductDays`
+- [x] Tests: overtime shown / hidden, penalty 1 / 3 / 2.5, half days, an old saved copy, 1.4× text on a 360 dp phone
 - [ ] Phone: against a payslip with real overtime and a penalty above 1
 
 ### M-01: Stock
@@ -63,31 +75,31 @@ Spec: [payroll.md](docs/api/payroll.md#own-payslips-app). Files: `lib/features/p
 Spec: [stock.md](docs/api/stock.md#app-implementation), [outlets-invoices.md](docs/api/outlets-invoices.md), [primary-sales-collections.md](docs/api/primary-sales-collections.md#app-implementation), BR-12 in [business-rules.md](docs/business-rules.md).
 
 **A. Stock kept on the phone**
-- [ ] New table for stock per distributor and product, with when it was read (`app_database.dart`, schema 3 → 4 with a migration; cleared in `clearReferenceData`)
-- [ ] `GET /stock/distributors/:id?limit=0` (`stock.view`) when a distributor is picked, after each sync, and on pull to refresh
-- [ ] Available = saved quantity − this phone's unsent orders for that distributor, never shown below 0. The order being edited doesn't count against itself
-- [ ] When an order syncs, take its quantities off the saved figure until the next refresh, so stock doesn't seem to come back
+- [x] New table for stock per distributor and product, with when it was read (`app_database.dart`, schema 3 → 4 with a migration; cleared in `clearReferenceData`)
+- [x] `GET /stock/distributors/:id?limit=0` (`stock.view`) when a distributor is picked, after each sync, and on pull to refresh
+- [x] Available = saved quantity − this phone's unsent orders for that distributor, never shown below 0. The order being edited doesn't count against itself
+- [x] When an order syncs, take its quantities off the saved figure until the next refresh, so stock doesn't seem to come back
 
 **B. Order screen** (`new_invoice_screen.dart`, `review_order_sheet.dart`)
-- [ ] Available quantity on each product; + and typed numbers stop at it, online and offline; 0 can't be added
-- [ ] Stock never loaded for this distributor (first use, offline): say so and let the order through; the server decides
-- [ ] Check again on Review: stock may have changed meanwhile
+- [x] Available quantity on each product; + and typed numbers stop at it, online and offline; 0 can't be added
+- [x] Stock never loaded for this distributor (first use, offline): say so and let the order through; the server decides
+- [x] Check again on Review: stock may have changed meanwhile
 
 **C. Refused and short orders**
-- [ ] `ApiException` keeps `details` only when it's a list; here it's an object (`{holder, items: [{productId, productName, available, requested}]}`), so the products are lost today. Read it and keep it with the failed row
-- [ ] Sync status and invoice detail: list the short products (available / ordered), refresh the stock, offer **Edit** (reuses `resendEdited`)
-- [ ] Add `STOCK_INSUFFICIENT` to `_editOnly` (`outbox_screen.dart`). **Why it matters:** an edited order keeps its first `clientCreatedAt`, so a plain "Try again" more than 5 minutes later would be accepted beyond the stock, as short
-- [ ] "Short stock" tag on synced invoices with `stockShort: true`, in the list and the detail
+- [x] `ApiException` keeps `details` only when it's a list; here it's an object (`{holder, items: [{productId, productName, available, requested}]}`), so the products are lost today. Read it and keep it with the failed row
+- [x] Sync status and invoice detail: list the short products (available / ordered), refresh the stock, offer **Edit** (reuses `resendEdited`)
+- [x] Add `STOCK_INSUFFICIENT` to `_editOnly` (`outbox_screen.dart`). **Why it matters:** an edited order keeps its first `clientCreatedAt`, so a plain "Try again" more than 5 minutes later would be accepted beyond the stock, as short
+- [x] "Short stock" tag on synced invoices with `stockShort: true`, in the list and the detail
 
 **D. Primary sales by product** (`ledger.dart`, `record_entry_screen.dart`, `ledger_screen.dart`)
-- [ ] Record form: product lines with quantities (1–200 lines) in place of the amount, estimated total at DP ("the server's amount is final"). DP comes from `GET /products`; the offline catalog doesn't hold it. Collections keep the amount
-- [ ] Company stock on each product from `GET /stock/company`: Admins only, so on `403` show the form without it
-- [ ] `STOCK_INSUFFICIENT` (company short) and `PRODUCT_INACTIVE` shown on their lines
-- [ ] Details: a sale's `items`; older ones have none and show just the amount
-- [ ] Void: explain `STOCK_INSUFFICIENT` (the distributor has already sold the goods)
+- [x] Record form: product lines with quantities (1–200 lines) in place of the amount, estimated total at DP ("the server's amount is final"). DP comes from `GET /products`; the offline catalog doesn't hold it. Collections keep the amount
+- [x] Company stock on each product from `GET /stock/company`: Admins only, so on `403` show the form without it
+- [x] `STOCK_INSUFFICIENT` (company short) and `PRODUCT_INACTIVE` shown on their lines
+- [x] Details: a sale's `items`; older ones have none and show just the amount
+- [x] Void: explain `STOCK_INSUFFICIENT` (the distributor has already sold the goods)
 
 **Checks**
-- [ ] Tests: migration from schema 3, available with unsent orders, cap by button and by typing, refused → edit → resend, short tag, the primary sale form, 1.4× text
+- [x] Tests: migration from schema 3, available with unsent orders, cap by button and by typing, refused → edit → resend, short tag, the primary sale form, 1.4× text
 - [ ] Phone (Arif + Farhana): cap online and in airplane mode; a refused order lowered and sent; an order kept offline more than 5 minutes comes back tagged; a primary sale recorded, then voided. Undo the test data
 
 Not planned (optional, on the web): stock screens and adjustments for Admins.
@@ -96,13 +108,13 @@ Not planned (optional, on the web): stock screens and adjustments for Admins.
 
 Spec: [auth.md](docs/api/auth.md#get-authme). Files: `lib/features/auth/models/me.dart`, `splash_screen.dart`, both Home headers, `more_screen.dart`, `attendance_screen.dart`.
 
-- [ ] `Me` reads `company` (`id`, `name`, `logoUrl`) and `workHours`; both optional, since a profile saved by the old version has neither
-- [ ] Logo and name on SO Home, Management Home and More (the app has no drawer), and on the splash once a profile is saved. No logo: the name only. Wide logos keep their shape (up to 512 px); kept for offline like the profile photos. Sign-in stays Velora
-- [ ] Attendance: "Your hours 2:00 pm – 10:00 pm · late after 2:15 pm" (12-hour time, as everywhere in the app)
-- [ ] Late hints: nothing to change. The app works none out; it shows the server's flags
-- [ ] **In-house staff would open on an unfinished page.** Someone with neither `dashboard.so` nor `dashboard.management` gets `PlaceholderTab`: "Home is coming next. This screen is being built." Build a simple Home: today's attendance with Check In / Check Out, their hours, Leave, Payslips, Announcements, a working bell
-- [ ] Check with `tracking.enabled: false`: no tracking service, no field-tracking setup or prompts, check-in still takes GPS
-- [ ] Tests: no logo, wide logo, old saved profile, shift / no shift, in-house Home; 1.4× text
+- [x] `Me` reads `company` (`id`, `name`, `logoUrl`) and `workHours`; both optional, since a profile saved by the old version has neither
+- [x] Logo and name on SO Home, Management Home and More (the app has no drawer), and on the splash once a profile is saved. No logo: the name only. Wide logos keep their shape (up to 512 px); kept for offline like the profile photos. Sign-in stays Velora
+- [x] Attendance: "Your hours 2:00 pm – 10:00 pm · late after 2:15 pm" (12-hour time, as everywhere in the app)
+- [x] Late hints: nothing to change. The app works none out; it shows the server's flags
+- [x] **In-house staff would open on an unfinished page.** Someone with neither `dashboard.so` nor `dashboard.management` gets `PlaceholderTab`: "Home is coming next. This screen is being built." Build a simple Home: today's attendance with Check In / Check Out, their hours, Leave, Payslips, Announcements, a working bell
+- [x] Check with `tracking.enabled: false`: no tracking service, no field-tracking setup or prompts, check-in still takes GPS
+- [x] Tests: no logo, wide logo, old saved profile, shift / no shift, in-house Home; 1.4× text
 - [ ] Phone: a company with a logo, an account on a shift, an in-house account
 
 ### M-04: Leave
@@ -110,27 +122,27 @@ Spec: [auth.md](docs/api/auth.md#get-authme). Files: `lib/features/auth/models/m
 Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/features/leave/`. For everyone with `leave.apply`; needs the server (no offline sending). Deciding stays on the web.
 
 **A. Screen** (More → Leave; also on the in-house Home)
-- [ ] Balance cards (`/leave/balance`): used of total, available, Apply set to that type (off at 0). None: "HR hasn't set up any leave types."
-- [ ] Stat row (`/leave/applications/mine/stats` + balances): available, used, waiting, coming up
-- [ ] My requests (`/leave/applications/mine`): status tabs, year filter, paging, pull to refresh, last load kept for offline
+- [x] Balance cards (`/leave/balance`): used of total, available, Apply set to that type (off at 0). None: "HR hasn't set up any leave types."
+- [x] Stat row (`/leave/applications/mine/stats` + balances): available, used, waiting, coming up
+- [x] My requests (`/leave/applications/mine`): status tabs, year filter, paging, pull to refresh, last load kept for offline
 
 **B. Apply and edit**
-- [ ] Type with days left, first and last day (nothing before today unless `allowPastDates`), live "N days · X of Y left after this", red and blocked when over. Days are calendar days, weekends and holidays included; the first day's year counts
-- [ ] Warn when pending requests + this one exceed the balance
-- [ ] Reason 10–1000 characters; the typed form kept as a draft until it's sent
-- [ ] Documents: camera or files, 5 at most, 5 MB each, PDF / Word / JPEG / PNG / WebP; required when `requiresDocuments` and days ≥ `documentsFromDays`. Needs a file picker package (new): check it adds no storage or media permission to the merged manifest (Play restricts them)
-- [ ] Edit (pending only): same form, `keepAttachmentIds` for the documents kept
+- [x] Type with days left, first and last day (nothing before today unless `allowPastDates`), live "N days · X of Y left after this", red and blocked when over. Days are calendar days, weekends and holidays included; the first day's year counts
+- [x] Warn when pending requests + this one exceed the balance
+- [x] Reason 10–1000 characters; the typed form kept as a draft until it's sent
+- [x] Documents: camera or files, 5 at most, 5 MB each, PDF / Word / JPEG / PNG / WebP; required when `requiresDocuments` and days ≥ `documentsFromDays`. Needs a file picker package (new): done with `file_selector` (Flutter's own; the phone's system picker). Its own manifest is empty; the built app's permission list still has to be checked
+- [x] Edit (pending only): same form, `keepAttachmentIds` for the documents kept
 
 **C. Detail**
-- [ ] Dates, days, reason, status, approver's comment, cancel reason, timeline, documents downloaded with the token and opened
-- [ ] Cancel with a confirmation and an optional reason: pending, or approved and not started
+- [x] Dates, days, reason, status, approver's comment, cancel reason, timeline, documents downloaded with the token and opened
+- [x] Cancel with a confirmation and an optional reason: pending, or approved and not started
 
 **D. Notifications and errors**
-- [ ] `leave_approved`, `leave_rejected`, `leave_submitted` (inbox and push) open the request by `applicationId`; icons for them. Today they'd only show their text
-- [ ] The ten codes in the handover's table. `PAYLOAD_TOO_LARGE` → "Each file must be 5 MB or less". Also **`PAYROLL_MONTH_LOCKED` (423) when cancelling an approved leave**: in the live docs, not in the handover
+- [x] `leave_approved`, `leave_rejected`, `leave_submitted` (inbox and push) open the request by `applicationId`; icons for them. Today they'd only show their text
+- [x] The ten codes in the handover's table. `PAYLOAD_TOO_LARGE` → "Each file must be 5 MB or less". Also **`PAYROLL_MONTH_LOCKED` (423) when cancelling an approved leave**: in the live docs, not in the handover
 
 **Checks**
-- [ ] Tests: balance and over-balance, past dates, required documents, edit keeping some files, cancel rules, each notification, 1.4× text
+- [x] Tests: balance and over-balance, past dates, required documents, edit keeping some files, cancel rules, each notification, 1.4× text
 - [ ] Phone (Arif applies, Farhana decides through the API): apply with a photo and a PDF, edit, cancel, an approval and a rejection by push; the approved day shows L in Attendance
 
 ## For the backend team
