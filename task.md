@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built and tested in code. 471 tests pass, analyzer clean. **None of it has been looked at on a phone yet.** The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). **Nothing from 29–30/12 is pushed yet.**
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built and tested in code. 471 tests pass, analyzer clean. **None of it has been looked at on a phone yet.** The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `669e185` (30/12).
 
 | Commit | What |
 |---|---|
@@ -17,25 +17,26 @@
 | `ef65558` | M-06: company, own work hours, Home for in-house staff |
 | `b20e790` | M-04: Leave |
 
-**Still true on the live server (30/12):** no opening stock anywhere (company and distributors at 0), no leave types, no shifts, no company logo, overtime rate 0.00. So **every product shows "None available" in this build and Sales Officers can't take orders until opening stock is entered.** In the app people have now, those same orders are refused by the server.
+**Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
 1. Phone checks: the list below. Install a new debug build first (the phone still has the one from 18/12).
-2. Client build (`pubspec.yaml` is at 1.0.0+4), best made once opening stock is in; then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+2. Client build (`pubspec.yaml` is at 1.0.0+4), can be made after the phone checks; then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
 3. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
 
 **Phone checks for M-01 to M-06** (none done yet; the phone locks by itself, so the user has to be near)
-- Can be done now: M-02 (type and paste `+880…` and `880…` at sign-in); M-06 (company name on both Homes and More, "Your hours 10:00 am – 6:00 pm · late after 10:20 am"); M-04 (the Leave page with no types, and "Choose files"); M-01 with no stock ("None available", the primary sale form)
-- Need opening stock: the cap online and in airplane mode, a refused order lowered and sent, a late order tagged *Short stock*, a primary sale recorded and voided
-- Need other test data: M-03 and M-05 (overtime rate, penalty above 1, a recalculated month), M-04 (leave types), M-06 (a logo, a shift, an in-house account)
+- Can be done now: M-02 (type and paste `+880…` and `880…` at sign-in); M-06 (company name on both Homes and More, "Your hours 10:00 am – 6:00 pm · late after 10:20 am"); M-04 (apply with a photo and a PDF, edit, cancel, approve and reject through the API, L in Attendance); M-01 (the cap online and in airplane mode, a refused order lowered and sent, a late order tagged *Short stock*, a primary sale recorded and voided)
+- Need other test data: M-03 and M-05 (overtime rate, penalty above 1, a recalculated month), M-06 (a logo, a shift, an in-house account)
 
 **Checked on the live API 30/12, nothing saved:** `STOCK_INSUFFICIENT` for an order (Arif) and a primary sale (Farhana), `PRODUCT_INACTIVE`, `LEAVE_TYPE_INACTIVE` and the leave form's field errors, every leave list and count (all empty). The app reads each of these shapes.
+
+**Full round trips on the live API 30/12, all undone:** 8 of a product with 5 in stock refused, the same order lowered to 3 accepted; 6 with 2 left, taken 10 minutes earlier, accepted as short (stock −4); a primary sale of 20 (৳ 7,650.00) moved the goods, and its void was refused while the distributor no longer held them, then went through; Sick leave of 2 days refused without a document, sent with two PDFs, edited keeping one, a second request on the same days refused, approved by Farhana (`leave_approved` arrived with `applicationId`), then cancelled. Left behind: two cancelled invoices (INV-2612-000179, 000180), one void sale, one cancelled leave request (so Sick can no longer be deleted, only made inactive).
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
 **From the user:**
-- [ ] Send the backend team the list in "For the backend team", opening stock first
-- [ ] Decide: may Claude enter test stock and leave types with Farhana's account, or wait for the backend team? (Not answered yet: don't enter any before that)
+- [ ] Send the backend team the list in "For the backend team", the missing test data first
+- [x] Test stock and leave types may be entered with Farhana's account: yes (30/12), done
 - [ ] Phone unlocked and plugged in when it's time for the phone checks
 
 ## Round 2: M-01 to M-06 (handover 28/12)
@@ -149,11 +150,10 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 
 To pass on (the user does this). Checked against the live API on 29/12.
 
-1. **Urgent: no stock is entered anywhere** (company: 0 of 16 products; the five distributors our test SOs serve: 0 units). Until opening stock is entered, every order sent within 5 minutes is refused with `STOCK_INSUFFICIENT`, in the app people have now too. Please enter it, company and distributors, or turn the check off until it's ready. (Farhana's account may enter stock and leave types too, so we can add test figures ourselves if the user prefers. A stock entry can only be reversed by another one; a leave type that was used can only be made inactive.)
+1. **Opening stock:** test stock was entered from the app team on 30/12 (demo server only; note "Test opening stock"). Before go-live the real opening stock has to be entered for the company and every distributor, or every order sent straight away is refused.
 2. **Please confirm (M-01):** an order refused for stock, then lowered and resent, keeps its first `clientCreatedAt`. Resent more than 5 minutes later, the server treats it as an offline order and no longer checks stock. The app will cap the quantities itself. Is keeping the first time right?
 3. **Question (M-06):** which permissions will in-house staff's role have? Without `dashboard.so` or `dashboard.management` the app has no Home for them; we'll build a simple one with attendance, leave and payslips. Is anything else expected there?
 4. **Test data, please:**
-   - M-04: two or three leave types, one that needs documents from day 2 and one that allows past dates (none exist)
    - M-06: a logo on a company, a test account on an Evening shift (no shifts exist), an in-house test account
    - M-05: *Days cut per absence* = 3 and a half-day late cut; M-03: an overtime rate (0.00 now). Then recalculate a month with absences and overtime
 5. **iOS buzzer sound (since 18/12):** `field_alert_buzzer` pushes to iPhones use the default sound (`aps.sound`). Please send `"sound": "velora_buzzer.caf"` for that type, so Velora's buzzer plays when the app is closed or in the background.
