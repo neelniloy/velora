@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `b7a9539` (30/12).
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `4f7864d` (30/12). Work stopped here on 30/12, about 11:15 am; pick up at **Next**.
 
 | Commit | What |
 |---|---|
@@ -17,12 +17,15 @@
 | `ef65558` | M-06: company, own work hours, Home for in-house staff |
 | `b20e790` | M-04: Leave |
 | `a518945` | Fixes from the phone checks (below) |
+| `1087f23` | "Acknowledge" no longer cut off on SO Home's open-alert card |
 
 **Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
-1. The client build is made (30/12, see below): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`, for the user to pass on. Then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
-2. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
+1. **Client build 1.0.0 (4), being rebuilt with `1087f23`** (the user's OK; the first one was never sent, so the number stays). **Until this line says it's replaced, the file in `C:/Users/niloy/velora-release/` is the OLD one: don't send it.** Command: `flutter build apk --release --dart-define=APP_ENV=staging`; then check version, key and permissions against the 16/12 one and copy it over `Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+2. **Backend team** (the user sends the list below): when the test data is there, check on the phone overtime and deduction days on payslips, the company logo, a shift, the in-house Home.
+3. **On the Mac:** `git pull`, `flutter pub get`, `pod install` (new package `file_selector`), install again (the signing ended 26/12), try "Choose files" on an iPhone, then the open iPhone checks under "Still open from round 1".
+4. **Android:** no phone check is left that today's test data allows. The client APK itself hasn't been installed on any phone.
 
 **Phone checks for M-01 to M-06, 30/12 (debug build 1.0.0 (4), Arif and Farhana)**
 - Passed, M-02: `+880…`, `880…`, spaces and dashes, typed and pasted at sign-in, all end as `01…`
