@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `669e185` (30/12).
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `c4a2ac5` (30/12).
 
 | Commit | What |
 |---|---|
@@ -21,7 +21,7 @@
 **Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
-1. Client build (`pubspec.yaml` is at 1.0.0+4): nothing is in its way any more. Then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+1. The client build is made (30/12, see below): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`, for the user to pass on. Then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
 2. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
 
 **Phone checks for M-01 to M-06, 30/12 (debug build 1.0.0 (4), Arif and Farhana)**
@@ -45,7 +45,10 @@
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
+**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `c4a2ac5`, 76.5 MB, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
+
 **From the user:**
+- [ ] Send the new APK to the client (only the .apk, never the folder)
 - [ ] Send the backend team the list in "For the backend team", the missing test data first
 - [x] Test stock and leave types may be entered with Farhana's account: yes (30/12), done
 - [x] Phone unlocked and plugged in for the phone checks (30/12; its "Stay awake while charging" was on meanwhile and is off again)
@@ -173,7 +176,7 @@ To pass on (the user does this). Checked against the live API on 29/12.
 ## Still open from round 1
 
 **Windows PC / Android**
-- [ ] New client build: the newest one (16/12, 1.0.0 (3)) can show the last user's invoices (fixed in `df3e67c`). M-01 is in and checked: it can be made
+- [x] New client build (30/12, 1.0.0 (4)): the 16/12 one, 1.0.0 (3), can show the last user's invoices (fixed in `df3e67c`)
 - [ ] On that build: a check-in and the test alarm (tracking code changed for iOS since the last Android test)
 - [ ] SO's open-alert card on the phone (needs an open alert in work hours)
 
