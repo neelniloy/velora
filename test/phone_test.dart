@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/core/format/phone.dart';
@@ -48,6 +49,43 @@ void main() {
       expect(fmt('+8801836471925'), '01836471925');
       expect(fmt('+880 1836-471925'), '01836471925');
       expect(fmt('8801836471925'), '01836471925');
+    });
+    testWidgets('typed one key at a time, +880 and 880 end as 01…', (
+      tester,
+    ) async {
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(
+              controller: field,
+              inputFormatters: const [BdMobileFormatter()],
+            ),
+          ),
+        ),
+      );
+      await tester.showKeyboard(find.byType(TextField));
+      for (final typed in [
+        '+8801711000000',
+        '8801711000000',
+        '+880 1711-000000',
+        '01711000000',
+      ]) {
+        field.clear();
+        for (final key in typed.split('')) {
+          final text = field.text + key;
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          );
+          await tester.pump();
+        }
+        expect(field.text, '01711000000', reason: typed);
+        expect(field.selection.baseOffset, 11, reason: typed);
+      }
     });
     test('leaves a valid number untouched', () {
       expect(fmt('01836471925'), '01836471925');
