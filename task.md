@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built and tested in code. 471 tests pass, analyzer clean. **None of it has been looked at on a phone yet.** The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `669e185` (30/12).
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `669e185` (30/12).
 
 | Commit | What |
 |---|---|
@@ -16,28 +16,39 @@
 | `1d5987c` | M-01 parts A to C: orders respect the distributor's stock |
 | `ef65558` | M-06: company, own work hours, Home for in-house staff |
 | `b20e790` | M-04: Leave |
+| `a518945` | Fixes from the phone checks (below) |
 
 **Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
-1. Phone checks: the list below. Install a new debug build first (the phone still has the one from 18/12).
-2. Client build (`pubspec.yaml` is at 1.0.0+4), can be made after the phone checks; then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
-3. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
+1. Client build (`pubspec.yaml` is at 1.0.0+4): nothing is in its way any more. Then tell the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+2. **On the Mac:** `flutter pub get`, then `pod install` (new package `file_selector`), and try "Choose files" on an iPhone.
 
-**Phone checks for M-01 to M-06** (none done yet; the phone locks by itself, so the user has to be near)
-- Can be done now: M-02 (type and paste `+880…` and `880…` at sign-in); M-06 (company name on both Homes and More, "Your hours 10:00 am – 6:00 pm · late after 10:20 am"); M-04 (apply with a photo and a PDF, edit, cancel, approve and reject through the API, L in Attendance); M-01 (the cap online and in airplane mode, a refused order lowered and sent, a late order tagged *Short stock*, a primary sale recorded and voided)
-- Need other test data: M-03 and M-05 (overtime rate, penalty above 1, a recalculated month), M-06 (a logo, a shift, an in-house account)
+**Phone checks for M-01 to M-06, 30/12 (debug build 1.0.0 (4), Arif and Farhana)**
+- Passed, M-02: `+880…`, `880…`, spaces and dashes, typed and pasted at sign-in, all end as `01…`
+- Passed, update over the 18/12 build: the database moved to schema 4 with an unsent order still in it
+- Passed, M-01: + stops at the stock, online and in airplane mode; unsent orders come off it; an order refused because the stock fell meanwhile (Failed, "2 available · 5 ordered"), lowered with Edit and sent; a late order over the stock tagged *Short stock*; a primary sale of two products recorded (estimate and server total both ৳ 1,062.50) and voided, the company's stock back to 2,000
+- Passed, M-06: the company name on both Homes and More; "Your hours 10:00 am – 6:00 pm · late after 10:20 am"
+- Passed, M-04: Sick leave across the year end with a PDF and a camera photo, the PDF opened, edited (photo removed), approved (the notification opened the request, L on the 31st in Attendance), cancelled (balance and day back); Casual rejected while it was open on the screen
+- Still need test data: M-03 and M-05 (overtime rate, penalty above 1, a recalculated month), M-06 (a logo, a shift, an in-house account)
+
+**Found on the phone and fixed (`a518945`), each seen working afterwards:**
+- A leave request already open kept saying *Waiting* after it was decided, even when opened from the notification. It's read again when a leave push arrives (seen) and when the app comes back to the front (same code, not tried by itself)
+- An order that had failed a few times offline waited up to 30 minutes after the network came back. It goes at once now: 5 failed tries, then sent within about 6 s
+- Leave form: a camera photo was named `scaled_911f7756-….jpg`, now `photo-2026-12-30-101657.jpg`; "Check the fields marked in red" stayed after they were fixed
+- SO Home: "Saved 7m a…" was cut off, and the status pills weren't level. Order bar: "1 products", "1 units"
+- One sync test could fail on a busy PC (a retry timer after its database was closed)
 
 **Checked on the live API 30/12, nothing saved:** `STOCK_INSUFFICIENT` for an order (Arif) and a primary sale (Farhana), `PRODUCT_INACTIVE`, `LEAVE_TYPE_INACTIVE` and the leave form's field errors, every leave list and count (all empty). The app reads each of these shapes.
 
-**Full round trips on the live API 30/12, all undone:** 8 of a product with 5 in stock refused, the same order lowered to 3 accepted; 6 with 2 left, taken 10 minutes earlier, accepted as short (stock −4); a primary sale of 20 (৳ 7,650.00) moved the goods, and its void was refused while the distributor no longer held them, then went through; Sick leave of 2 days refused without a document, sent with two PDFs, edited keeping one, a second request on the same days refused, approved by Farhana (`leave_approved` arrived with `applicationId`), then cancelled. Left behind: two cancelled invoices (INV-2612-000179, 000180), one void sale, one cancelled leave request (so Sick can no longer be deleted, only made inactive).
+**Full round trips on the live API 30/12, all undone:** 8 of a product with 5 in stock refused, the same order lowered to 3 accepted; 6 with 2 left, taken 10 minutes earlier, accepted as short (stock −4); a primary sale of 20 (৳ 7,650.00) moved the goods, and its void was refused while the distributor no longer held them, then went through; Sick leave of 2 days refused without a document, sent with two PDFs, edited keeping one, a second request on the same days refused, approved by Farhana (`leave_approved` arrived with `applicationId`), then cancelled. Left behind: two cancelled invoices (INV-2612-000179, 000180), one void sale, one cancelled leave request (so Sick can no longer be deleted, only made inactive). From the phone checks: INV-2612-000181, 000182 and 000183 (cancelled), a void sale of ৳ 1,062.50, Arif's cancelled Sick and rejected Casual requests for 31/12 (so the same goes for Casual).
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
 **From the user:**
 - [ ] Send the backend team the list in "For the backend team", the missing test data first
 - [x] Test stock and leave types may be entered with Farhana's account: yes (30/12), done
-- [ ] Phone unlocked and plugged in when it's time for the phone checks
+- [x] Phone unlocked and plugged in for the phone checks (30/12; its "Stay awake while charging" was on meanwhile and is off again)
 
 ## Round 2: M-01 to M-06 (handover 28/12)
 
@@ -45,19 +56,19 @@ Their list: [docs/mobile/todo.md](docs/mobile/todo.md). The live docs win over t
 
 | ID | What | Size | State | Needs from others to test |
 |---|---|---|---|---|
-| M-02 | Phone fields clean themselves | Small | Built, tested in code | Nothing |
+| M-02 | Phone fields clean themselves | Small | Checked on the phone 30/12 | Nothing |
 | M-03 | Overtime on My payslips | Small | Built 30/12 | An overtime rate and a recalculated month |
 | M-05 | Deduction days on My payslips | Small | Built 30/12 | *Days cut per absence* set to 3 |
-| M-01 | Stock: orders, short-stock errors, tag, primary sales by product | Large | Built 30/12 | Opening stock, company and distributors |
-| M-06 | Company name and logo, own work hours | Medium | Built 30/12 | A logo, a shift, an in-house account |
-| M-04 | Leave | Large | Built 30/12 | Leave types |
+| M-01 | Stock: orders, short-stock errors, tag, primary sales by product | Large | Checked on the phone 30/12 | Nothing (test stock is in) |
+| M-06 | Company name and logo, own work hours | Medium | Name and hours checked on the phone 30/12 | A logo, a shift, an in-house account |
+| M-04 | Leave | Large | Checked on the phone 30/12 | Nothing (test leave types are in) |
 
 ### M-02: Phone fields
 
 Spec: [users-roles.md](docs/api/users-roles.md#post-users). Already covered by `BdMobileFormatter` (`lib/core/format/phone.dart`): sign-in, My details, Add a person, Edit person, Add outlet. The app has no distributor form. It drops a typed `+` at once (the spec says it *may* stay), with the same result.
 
 - [x] Test: `+8801711000000` and `8801711000000` typed one key at a time end as `01711000000` (today's tests cover pasting only)
-- [ ] Phone: type and paste both on the sign-in screen
+- [x] Phone: type and paste both on the sign-in screen (30/12)
 
 ### M-03 + M-05: My payslips
 
@@ -101,7 +112,7 @@ Spec: [stock.md](docs/api/stock.md#app-implementation), [outlets-invoices.md](do
 
 **Checks**
 - [x] Tests: migration from schema 3, available with unsent orders, cap by button and by typing, refused → edit → resend, short tag, the primary sale form, 1.4× text
-- [ ] Phone (Arif + Farhana): cap online and in airplane mode; a refused order lowered and sent; an order kept offline more than 5 minutes comes back tagged; a primary sale recorded, then voided. Undo the test data
+- [x] Phone (Arif + Farhana, 30/12): cap online and in airplane mode; a refused order lowered and sent; an order kept offline more than 5 minutes comes back tagged; a primary sale recorded, then voided. Undo the test data
 
 Not planned (optional, on the web): stock screens and adjustments for Admins.
 
@@ -116,6 +127,7 @@ Spec: [auth.md](docs/api/auth.md#get-authme). Files: `lib/features/auth/models/m
 - [x] **In-house staff would open on an unfinished page.** Someone with neither `dashboard.so` nor `dashboard.management` gets `PlaceholderTab`: "Home is coming next. This screen is being built." Build a simple Home: today's attendance with Check In / Check Out, their hours, Leave, Payslips, Announcements, a working bell
 - [x] Check with `tracking.enabled: false`: no tracking service, no field-tracking setup or prompts, check-in still takes GPS
 - [x] Tests: no logo, wide logo, old saved profile, shift / no shift, in-house Home; 1.4× text
+- [x] Phone: company name and own hours (30/12)
 - [ ] Phone: a company with a logo, an account on a shift, an in-house account
 
 ### M-04: Leave
@@ -131,7 +143,7 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 - [x] Type with days left, first and last day (nothing before today unless `allowPastDates`), live "N days · X of Y left after this", red and blocked when over. Days are calendar days, weekends and holidays included; the first day's year counts
 - [x] Warn when pending requests + this one exceed the balance
 - [x] Reason 10–1000 characters; the typed form kept as a draft until it's sent
-- [x] Documents: camera or files, 5 at most, 5 MB each, PDF / Word / JPEG / PNG / WebP; required when `requiresDocuments` and days ≥ `documentsFromDays`. Needs a file picker package (new): done with `file_selector` (Flutter's own; the phone's system picker). Its own manifest is empty; the built app's permission list still has to be checked
+- [x] Documents: camera or files, 5 at most, 5 MB each, PDF / Word / JPEG / PNG / WebP; required when `requiresDocuments` and days ≥ `documentsFromDays`. Needs a file picker package (new): done with `file_selector` (Flutter's own; the phone's system picker). The built app's permission list is the same as before it
 - [x] Edit (pending only): same form, `keepAttachmentIds` for the documents kept
 
 **C. Detail**
@@ -144,7 +156,7 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 
 **Checks**
 - [x] Tests: balance and over-balance, past dates, required documents, edit keeping some files, cancel rules, each notification, 1.4× text
-- [ ] Phone (Arif applies, Farhana decides through the API): apply with a photo and a PDF, edit, cancel, an approval and a rejection by push; the approved day shows L in Attendance
+- [x] Phone (30/12, Arif applies, Farhana decides through the API): apply with a photo and a PDF, edit, cancel, an approval and a rejection by push; the approved day shows L in Attendance
 
 ## For the backend team
 
@@ -161,7 +173,7 @@ To pass on (the user does this). Checked against the live API on 29/12.
 ## Still open from round 1
 
 **Windows PC / Android**
-- [ ] New client build: the newest one (16/12, 1.0.0 (3)) can show the last user's invoices (fixed in `df3e67c`). Best made once M-01 is in
+- [ ] New client build: the newest one (16/12, 1.0.0 (3)) can show the last user's invoices (fixed in `df3e67c`). M-01 is in and checked: it can be made
 - [ ] On that build: a check-in and the test alarm (tracking code changed for iOS since the last Android test)
 - [ ] SO's open-alert card on the phone (needs an open alert in work hours)
 
@@ -261,7 +273,7 @@ The user arranged a Mac and will clone the repo there. Launch on 25/12 is Androi
 ### Android (Windows PC)
 
 
-**Phone and Android notes (from 15/12, still true unless said below).** The phone (Galaxy A14) has a **debug** build (`a8bb8cc`, 18/12), last signed in as the Super Admin (that session ended when its password was set back on 18/12, so expect the sign-in screen), alarm volume at 1, every permission granted, text size normal (1.0), Gboard set to Bangla typing (`adb shell input text` comes out in Bangla letters in plain text fields). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: ask the user (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after. At the start of a session, check the live `api/changelog` (dev-docs) against `docs/api/changelog.md` (it matched on 18/12).
+**Phone and Android notes (from 15/12, still true unless said below).** The phone (Galaxy A14) has a **debug** build of 30/12 (`a518945`), signed out, alarm volume at 1, every permission granted, text size normal (1.0), Gboard set to Bangla typing (`adb shell input text` comes out in Bangla letters in plain text fields). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: ask the user (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after. At the start of a session, check the live `api/changelog` (dev-docs) against `docs/api/changelog.md` (it matched on 18/12).
 
 **Client check build** (made 15/12, for the user to pass on): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-15.apk` (release, demo server, upload key, 1.0.0 (2), `c867117`, 74.5 MB; installs over the 13/12 one, which is `Velora-1.0.0-2026-12-13.apk` in the same folder). Only the .apk goes to the client, never that folder (its README has the key password). Newest: `Velora-1.0.0-client-check-2026-12-16.apk` (1.0.0 (3), 16/12). The next one is 1.0.0 (4): `pubspec.yaml` is already at 1.0.0+4 (19/12), so on the PC only pull and build.
 
