@@ -514,12 +514,24 @@ void main() {
       await tap(tester, find.text('Choose files'));
       expect(find.text('note.pdf'), findsOneWidget);
       expect(find.textContaining('huge.pdf is over 5 MB'), findsOneWidget);
+      // Changed since: the line above the button no longer applies.
+      expect(find.text('Check the fields marked in red.'), findsNothing);
 
       await tap(tester, find.text('Send request'));
       final files = (sent('POST').data as FormData).files;
       expect(files.map((f) => f.key), ['attachments']);
       expect(files.single.value.filename, 'note.pdf');
       expect('${files.single.value.contentType}', 'application/pdf');
+    });
+
+    test('a photo gets a name people can read', () {
+      final at = DateTime.utc(2026, 12, 30, 3, 58, 7); // 9:58:07 in Dhaka
+      expect(
+        photoName('scaled_911f7756-1f1b.jpg', at),
+        'photo-2026-12-30-095807.jpg',
+      );
+      expect(photoName('1000012345.png', at), 'photo-2026-12-30-095807.png');
+      expect(photoName('image', at), 'photo-2026-12-30-095807.jpg');
     });
 
     testWidgets('at most 5 documents', (tester) async {
@@ -626,6 +638,27 @@ void main() {
       expect(find.text('Comment from Farhana Rahman'), findsOneWidget);
       expect(find.text('Rejected by Farhana Rahman'), findsOneWidget);
       expect(find.byType(AppButton), findsNothing);
+    });
+
+    testWidgets('decided on the web while it is open: shown', (tester) async {
+      await pump(tester, '/leave/a1');
+      expect(find.text('Waiting for approval'), findsOneWidget);
+      one = _app(
+        'a1',
+        status: 'approved',
+        extra: {
+          'decidedBy': {'id': 'x', 'name': 'Farhana Rahman'},
+          'decidedAt': '2026-12-21T05:00:00.000Z',
+        },
+      );
+      // What a leave push, and coming back to the app, do.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(LeaveDetailScreen)),
+      );
+      leaveProviders.forEach(container.invalidate);
+      await settle(tester);
+      expect(find.text('Waiting for approval'), findsNothing);
+      expect(find.text('Approved by Farhana Rahman'), findsOneWidget);
     });
 
     testWidgets('cancel an approved one, with a reason', (tester) async {

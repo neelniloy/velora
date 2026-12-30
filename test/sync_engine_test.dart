@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:velora/core/db/app_database.dart';
 import 'package:velora/core/network/api_client.dart';
+import 'package:velora/core/network/api_exception.dart';
 import 'package:velora/core/network/device_headers.dart';
 import 'package:velora/core/storage/secure_store.dart';
 import 'package:velora/core/sync/sync_engine.dart';
@@ -63,7 +64,10 @@ void main() {
       deviceHeaders: DeviceHeaders(store),
       dio: dio,
     )..setTokens(const TokenPair('at', 'rt'));
-    return SyncEngine(db: db, api: api)..debugSetUser(_me);
+    final e = SyncEngine(db: db, api: api)..debugSetUser(_me);
+    // Its retry timer (5 s) must not fire once the database is closed.
+    addTearDown(e.stop);
+    return e;
   }
 
   Future<void> queueOutlet(String id, {String user = _me}) async {
@@ -368,6 +372,34 @@ void main() {
     expect(row.status, 'failed');
     expect(row.lastErrorCode, 'SELFIE_MISSING');
     expect(server.calls, isEmpty);
+  });
+
+  test('network back: rows that waited for it go now, others wait', () async {
+    final server = FakeServer((_) => (201, _invoiceJson('i-1')));
+    await queueInvoice('i-1', 'known-outlet'); // no network, tried 4 times
+    await queueInvoice('i-2', 'known-outlet'); // the server had a fault
+    final later = DateTime.now().add(const Duration(minutes: 10));
+    for (final (id, code) in [
+      ('i-1', ApiException.network),
+      ('i-2', 'INTERNAL_ERROR'),
+    ]) {
+      await (db.update(db.outbox)..where((o) => o.id.equals(id))).write(
+        OutboxCompanion(
+          attempts: const Value(4),
+          lastErrorCode: Value(code),
+          nextAttemptAt: Value(later),
+        ),
+      );
+    }
+    final e = engine(server);
+    await e.kick();
+    expect(server.calls, isEmpty);
+
+    await e.resumeSending();
+    expect(server.count('/invoices'), 1);
+    final left = await db.select(db.outbox).getSingle();
+    expect(left.id, 'i-2');
+    expect(left.attempts, 4);
   });
 
   group('background pass', () {

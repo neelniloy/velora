@@ -15,6 +15,7 @@ import '../attendance/data/attendance_repository.dart';
 import '../attendance/ui/attendance_actions.dart';
 import '../attendance/ui/attendance_screen.dart';
 import '../invoices/ui/invoices_screen.dart';
+import '../leave/data/leave.dart' show refreshLeave;
 import '../outlets/ui/outlets_screen.dart';
 import 'home_tab.dart';
 import 'in_house_home_screen.dart';
@@ -155,6 +156,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ref.invalidate(soDashboardProvider);
       ref.invalidate(myOpenAlertsProvider);
       ref.invalidate(managementDashboardProvider);
+      // A leave request left open may have been decided meanwhile.
+      refreshLeave(ref);
       _startSync();
     }
   }

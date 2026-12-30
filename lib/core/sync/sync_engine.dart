@@ -102,7 +102,7 @@ class SyncEngine {
       }
       _conn ??= Connectivity().onConnectivityChanged.listen((r) {
         if (!r.contains(ConnectivityResult.none)) {
-          unawaited(kick());
+          unawaited(resumeSending());
           unawaited(refreshReference());
         }
       });
@@ -112,7 +112,7 @@ class SyncEngine {
       );
     }
     unawaited(refreshReference());
-    unawaited(kick());
+    unawaited(resumeSending());
   }
 
   /// Tests: act for [userId] without the connectivity listener and timers.
@@ -179,6 +179,29 @@ class SyncEngine {
     for (final id in ids) {
       if (_userId == null || !await refreshStock(id)) return;
     }
+  }
+
+  /// The network is back, or the app was opened again: what only waits
+  /// because there was no network goes now, not when its retry time (up to
+  /// 30 minutes) comes. Rows the server itself put off keep theirs.
+  Future<void> resumeSending() async {
+    final uid = _userId;
+    if (uid == null) return;
+    await (_db.update(_db.outbox)..where(
+          (o) =>
+              o.status.equals('pending') &
+              o.userId.equals(uid) &
+              o.lastErrorCode.isIn(const [
+                ApiException.network,
+                ApiException.timeout,
+              ]),
+        ))
+        // From the start: the first try can come before the network is
+        // really usable.
+        .write(
+          const OutboxCompanion(attempts: Value(0), nextAttemptAt: Value(null)),
+        );
+    await kick();
   }
 
   /// "Sync now": everything pending is due immediately.

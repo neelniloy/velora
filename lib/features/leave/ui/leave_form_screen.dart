@@ -63,10 +63,27 @@ final leaveFilePickerProvider = Provider<LeaveFilePicker>(
     }
     return [
       for (final f in picked)
-        LeaveFile(path: f.path, name: f.name, size: await f.length()),
+        LeaveFile(
+          path: f.path,
+          name: source == LeaveFileSource.files
+              ? f.name
+              : photoName(f.name, DateTime.now()),
+          size: await f.length(),
+        ),
     ];
   },
 );
+
+/// The camera and the gallery name photos `scaled_911f7756-1f1b-….jpg`:
+/// whoever approves the leave gets a name they can read.
+String photoName(String original, DateTime at) {
+  final t = fmt.toDhaka(at);
+  String two(int n) => '$n'.padLeft(2, '0');
+  final dot = original.lastIndexOf('.');
+  return 'photo-${fmt.apiDate(at)}-'
+      '${two(t.hour)}${two(t.minute)}${two(t.second)}'
+      '${dot < 0 ? '.jpg' : original.substring(dot)}';
+}
 
 /// Apply for leave, or change a request that's still waiting ([editId]).
 /// What's typed is kept on the phone until it has been sent.
@@ -228,6 +245,9 @@ class _FormState extends ConsumerState<_Form> {
   void _edit(VoidCallback change, [String? field]) {
     setState(() {
       change();
+      // It was about what the form held before; a field still wrong stays
+      // red.
+      _problem = null;
       if (field != null && _server.containsKey(field)) {
         _server = {..._server}..remove(field);
       }

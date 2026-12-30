@@ -490,10 +490,13 @@ final leaveApplicationProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(leaveRepositoryProvider).application(id),
     );
 
-/// After a request was sent, changed or cancelled.
-void refreshLeave(WidgetRef ref) {
-  ref.invalidate(leaveBalanceProvider);
-  ref.invalidate(leaveStatsProvider);
-  ref.invalidate(leaveFirstPageProvider);
-  ref.invalidate(leaveApplicationProvider);
-}
+/// Everything a request shows up in. Read again after one was sent, changed
+/// or cancelled here, or decided on the web (a push, or back in the app).
+final leaveProviders = [
+  leaveBalanceProvider,
+  leaveStatsProvider,
+  leaveFirstPageProvider,
+  leaveApplicationProvider,
+];
+
+void refreshLeave(WidgetRef ref) => leaveProviders.forEach(ref.invalidate);

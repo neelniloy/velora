@@ -243,6 +243,8 @@ class _StatusChips extends ConsumerWidget {
     return Wrap(
       spacing: Space.x2,
       runSpacing: Space.x2,
+      // The tappable pills are taller (their touch area).
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Semantics(
           button: true,
@@ -349,16 +351,18 @@ class _DistributorCard extends StatelessWidget {
                     : 'Your distributor',
                 icon: AppIcons.distributors,
               ),
-              const Spacer(),
-              if (saved != null)
-                Flexible(
+              if (saved != null) ...[
+                const SizedBox(width: Space.x2),
+                Expanded(
                   child: Text(
                     'Saved ${fmt.relative(saved)}',
+                    textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.caption.copyWith(fontSize: 12),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: Space.x4),

@@ -917,6 +917,9 @@ class _SummaryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = fromPaisa(lines.fold(0, (s, l) => s + l.estimatePaisa));
     final units = lines.fold(0, (s, l) => s + l.qty);
+    final products =
+        '${lines.length} ${lines.length == 1 ? 'product' : 'products'}';
+    final unitsText = '${fmt.number(units)} ${units == 1 ? 'unit' : 'units'}';
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: Sizes.navGap),
@@ -941,14 +944,14 @@ class _SummaryBar extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   label:
-                      '${lines.length} products, ${fmt.number(units)} units. Estimated total ${fmt.money(total)}',
+                      '$products, $unitsText. Estimated total ${fmt.money(total)}',
                   excludeSemantics: true,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${lines.length} ${lines.length == 1 ? 'product' : 'products'} · ${fmt.number(units)} units · Estimated',
+                        '$products · $unitsText · Estimated',
                         maxLines: isLargeText(context) ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.caption.copyWith(

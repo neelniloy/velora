@@ -16,6 +16,7 @@ import '../dashboard/data/management_dashboard.dart';
 import '../field/data/field_alerts.dart';
 import '../field/data/own_alerts.dart';
 import '../home/so_dashboard.dart';
+import '../leave/data/leave.dart';
 import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
 import '../tracking/service/tracking_notifications.dart';
@@ -199,6 +200,8 @@ class PushController extends Notifier<PushMessage?> {
       ref.invalidate(myOpenAlertsProvider);
       ref.invalidate(managementDashboardProvider);
     }
+    // Decided on the web: a request on the screen shows it at once.
+    if (m.type.startsWith('leave_')) leaveProviders.forEach(ref.invalidate);
     switch (actionFor(m)) {
       case PushAction.buzzManager || PushAction.buzzSo:
         _ring(m);
