@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,10 +122,7 @@ void main() {
         (o) => (
           200,
           {
-            'data': [
-              _alert('a1', 'zone_exit'),
-              _alert('a2', 'inactivity'),
-            ],
+            'data': [_alert('a1', 'zone_exit'), _alert('a2', 'inactivity')],
             'meta': {'page': 1, 'limit': 100, 'total': 2},
           },
         ),
@@ -139,6 +137,20 @@ void main() {
       expect(find.text('Since 9:02 am · Uttara'), findsNWidgets(2));
       expect(find.text("I'm working"), findsNWidgets(2));
       expect(find.text('Acknowledge'), findsNWidgets(2));
+      // The whole word, not cut off at the button's edge.
+      for (final label in ["I'm working", 'Acknowledge']) {
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(label).first,
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          text.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(text.size.width),
+          reason: label,
+        );
+      }
       expect(tester.takeException(), isNull);
     });
   }

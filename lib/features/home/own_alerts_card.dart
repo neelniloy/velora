@@ -99,6 +99,16 @@ class _OwnAlertRow extends ConsumerStatefulWidget {
 class _OwnAlertRowState extends ConsumerState<_OwnAlertRow> {
   bool _sending = false;
 
+  // Two buttons share a card inside a card: the theme's padding cut
+  // "Acknowledge" short on a 360 dp phone.
+  static const _pad = EdgeInsets.symmetric(horizontal: Space.x3);
+
+  /// Never cut: smaller where it still doesn't fit.
+  static Widget _label(String text) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false),
+  );
+
   Future<void> _answer(String response) async {
     setState(() => _sending = true);
     try {
@@ -142,9 +152,10 @@ class _OwnAlertRowState extends ConsumerState<_OwnAlertRow> {
                 onPressed: _sending ? null : () => _answer(AlarmAnswer.working),
                 style: FilledButton.styleFrom(
                   shape: const StadiumBorder(),
+                  padding: _pad,
                   minimumSize: const Size(0, Sizes.touchTarget),
                 ),
-                child: const Text("I'm working", maxLines: 1, softWrap: false),
+                child: _label("I'm working"),
               ),
               OutlinedButton(
                 onPressed: _sending
@@ -152,11 +163,12 @@ class _OwnAlertRowState extends ConsumerState<_OwnAlertRow> {
                     : () => _answer(AlarmAnswer.acknowledged),
                 style: OutlinedButton.styleFrom(
                   shape: const StadiumBorder(),
+                  padding: _pad,
                   minimumSize: const Size(0, Sizes.touchTarget),
                   side: const BorderSide(color: AppColors.borderStrong),
                   foregroundColor: AppColors.fg,
                 ),
-                child: const Text('Acknowledge', maxLines: 1, softWrap: false),
+                child: _label('Acknowledge'),
               ),
             ],
           ),
