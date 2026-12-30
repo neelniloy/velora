@@ -22,7 +22,7 @@
 **Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
-1. **Client build 1.0.0 (4), being rebuilt with `1087f23`** (the user's OK; the first one was never sent, so the number stays). **Until this line says it's replaced, the file in `C:/Users/niloy/velora-release/` is the OLD one: don't send it.** Command: `flutter build apk --release --dart-define=APP_ENV=staging`; then check version, key and permissions against the 16/12 one and copy it over `Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+1. **Client build 1.0.0 (4) is ready** (rebuilt 30/12 with `1087f23`, the old file is replaced): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
 2. **Backend team** (the user sends the list below): when the test data is there, check on the phone overtime and deduction days on payslips, the company logo, a shift, the in-house Home.
 3. **On the Mac:** `git pull`, `flutter pub get`, `pod install` (new package `file_selector`), install again (the signing ended 26/12), try "Choose files" on an iPhone, then the open iPhone checks under "Still open from round 1".
 4. **Android:** no phone check is left that today's test data allows. The client APK itself hasn't been installed on any phone.
@@ -48,7 +48,7 @@
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
-**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `c4a2ac5`, 76.5 MB, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. It has one small fault, fixed after it (`1087f23`): "Acknowledge" is cut off on SO Home's open-alert card; the button works. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
+**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `1087f23`, 76.5 MB, SHA-256 starts `2c50b3d8`, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
 
 **From the user:**
 - [ ] Send the new APK to the client (only the .apk, never the folder)
