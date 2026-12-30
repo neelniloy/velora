@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `4f7864d` (30/12). Work stopped here on 30/12, about 11:15 am; pick up at **Next**.
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `1c85667` (30/12). In the evening (30/12, 7 pm) the client APK itself was tried on the phone and passed; the docs still match and the backend team's test data isn't there yet. Nothing is left for the app on this PC until it is: pick up at **Next**.
 
 | Commit | What |
 |---|---|
@@ -25,7 +25,7 @@
 1. **Client build 1.0.0 (4) is ready** (rebuilt 30/12 with `1087f23`, the old file is replaced): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
 2. **Backend team** (the user sends the list below): when the test data is there, check on the phone overtime and deduction days on payslips, the company logo, a shift, the in-house Home.
 3. **On the Mac:** `git pull`, `flutter pub get`, `pod install` (new package `file_selector`), install again (the signing ended 26/12), try "Choose files" on an iPhone, then the open iPhone checks under "Still open from round 1".
-4. **Android:** no phone check is left that today's test data allows. The client APK itself hasn't been installed on any phone.
+4. **Android:** no phone check is left that today's test data allows.
 
 **Phone checks for M-01 to M-06, 30/12 (debug build 1.0.0 (4), Arif and Farhana)**
 - Passed, M-02: `+880…`, `880…`, spaces and dashes, typed and pasted at sign-in, all end as `01…`
@@ -48,7 +48,12 @@
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
-**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `1087f23`, 76.5 MB, SHA-256 starts `2c50b3d8`, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
+**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `1087f23`, 76.5 MB, SHA-256 starts `2c50b3d8`, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
+
+**The client APK on the phone, 30/12 about 7 pm (Galaxy A14, that same file, a fresh install):**
+- Passed: opens in 1.8 s; sign-in and sign-out (Arif, Farhana); both Homes; Leave, its form and the phone's file picker; a payslip and its PDF; a new order stops at the stock (5 of 5, six taps; not sent); a zone's boundary on Google Maps (so the Maps key takes the upload key's signature); a push in the background within 3 s, a tap on it opened the leave request; the test alarm from the background: banner, Velora's buzzer, I'm working on the notice stopped it. No crash in the log
+- Not tried on this file: check-in with the camera, tracking, offline orders, the alarm over the lock screen, an update over an older client build. The first four passed on the debug build of the same code
+- Left behind: one more cancelled Casual request of Arif's (16/02/2027). The phone has the debug build again, signed out, with its permissions given back
 
 **From the user:**
 - [ ] Send the new APK to the client (only the .apk, never the folder)
