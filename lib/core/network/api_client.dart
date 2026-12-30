@@ -142,15 +142,30 @@ class ApiClient {
     String path, {
     Object? body,
     Map<String, dynamic>? query,
+    Duration? sendTimeout,
   }) => _send<T>(
-    () => _dio.post(path, data: body, queryParameters: _clean(query)),
+    () => _dio.post(
+      path,
+      data: body,
+      queryParameters: _clean(query),
+      options: _upload(sendTimeout),
+    ),
   );
 
   Future<ApiResponse<T>> put<T>(String path, {Object? body}) =>
       _send<T>(() => _dio.put(path, data: body));
 
-  Future<ApiResponse<T>> patch<T>(String path, {Object? body}) =>
-      _send<T>(() => _dio.patch(path, data: body));
+  Future<ApiResponse<T>> patch<T>(
+    String path, {
+    Object? body,
+    Duration? sendTimeout,
+  }) => _send<T>(
+    () => _dio.patch(path, data: body, options: _upload(sendTimeout)),
+  );
+
+  /// The usual 30 s to send everything is too short for big files.
+  static Options? _upload(Duration? sendTimeout) =>
+      sendTimeout == null ? null : Options(sendTimeout: sendTimeout);
 
   Future<ApiResponse<T>> delete<T>(String path, {Object? body}) =>
       _send<T>(() => _dio.delete(path, data: body));

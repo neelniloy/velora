@@ -30,6 +30,8 @@ abstract final class AppIcons {
   static const IconData notifications = _L.bell;
   static const IconData announcements = _L.megaphone;
   static const IconData payslips = _L.banknote;
+  static const IconData leave = _L.treePalm;
+  static const IconData document = _L.fileText;
   static const IconData users = _L.users;
   static const IconData zones = _L.map;
   static const IconData distributors = _L.building2;

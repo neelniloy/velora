@@ -96,6 +96,7 @@ void main() {
           announcement: (id) => '/announcements/$id',
           attendance: (d) => '/attendance?month=${d.substring(0, 7)}',
           user: (id) => '/users/$id',
+          leave: (id) => '/leave/$id',
         );
     String? path(NotificationTarget x) => x is OpenRoute ? x.path : null;
 
@@ -127,6 +128,15 @@ void main() {
       '/announcements/an1',
     );
     expect(t('announcement', {}), isA<ShowText>());
+    for (final (type, perm) in [
+      ('leave_approved', 'leave.apply'),
+      ('leave_rejected', 'leave.apply'),
+      ('leave_submitted', 'leave.manage'),
+    ]) {
+      expect(path(t(type, {perm}, {'applicationId': 'l1'})), '/leave/l1');
+      expect(t(type, {}, {'applicationId': 'l1'}), isA<ShowText>());
+      expect(t(type, {perm}), isA<ShowText>()); // no id
+    }
     expect(t('something_new', {}), isA<ShowText>());
     expect(
       path(

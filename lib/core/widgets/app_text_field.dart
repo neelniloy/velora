@@ -29,6 +29,7 @@ class AppTextField extends StatefulWidget {
     this.autofocus = false,
     this.minLines,
     this.maxLines = 1,
+    this.maxLength,
   });
 
   final String label;
@@ -56,6 +57,9 @@ class AppTextField extends StatefulWidget {
   final int? minLines;
   final int? maxLines;
 
+  /// Stops typing at this many characters and shows the count.
+  final int? maxLength;
+
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
@@ -79,6 +83,7 @@ class _AppTextFieldState extends State<AppTextField> {
           obscureText: _hidden,
           minLines: w.obscure ? null : w.minLines,
           maxLines: w.obscure ? 1 : w.maxLines,
+          maxLength: w.maxLength,
           readOnly: w.readOnly,
           autofocus: w.autofocus,
           autofillHints: w.autofillHints,

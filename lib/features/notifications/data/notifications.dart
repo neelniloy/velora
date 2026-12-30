@@ -78,6 +78,7 @@ NotificationTarget targetOf(
   required String Function(String id) announcement,
   String Function(String date)? attendance,
   String Function(String id)? user,
+  String Function(String id)? leave,
 }) {
   switch (n.type) {
     case 'target_assigned':
@@ -114,6 +115,14 @@ NotificationTarget targetOf(
       final id = n.str('userId');
       return id != null && user != null && can('users.view')
           ? OpenRoute(user(id))
+          : const ShowText();
+    case 'leave_submitted':
+    case 'leave_approved':
+    case 'leave_rejected':
+      final id = n.str('applicationId');
+      final may = n.type == 'leave_submitted' ? 'leave.manage' : 'leave.apply';
+      return id != null && leave != null && can(may)
+          ? OpenRoute(leave(id))
           : const ShowText();
     default:
       // checkout_request_submitted: reviewing requests is on the web.

@@ -55,6 +55,12 @@ class MoreScreen extends ConsumerWidget {
         onTap: () => context.push(Routes.collections),
       ),
       _Item(
+        'Leave',
+        AppIcons.leave,
+        any: ['leave.apply'],
+        onTap: () => context.push(Routes.leave),
+      ),
+      _Item(
         'Payslips',
         AppIcons.payslips,
         any: ['payroll.own_payslip'],

@@ -66,6 +66,7 @@ dependencies:
     path: packages/velora_alarm_sound
   image_picker: ^1.2.3
   cached_network_image: ^3.4.1
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

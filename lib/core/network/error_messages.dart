@@ -53,6 +53,21 @@ const _messages = <String, String>{
   'SELFIE_REQUIRED': 'Take a selfie to check in.',
   'INVALID_SELFIE': 'That photo didn\'t work. Take the selfie again.',
   'WEB_ATTENDANCE_NOT_ALLOWED': 'Check in from the app.',
+
+  // Leave (docs/api/leave.md). LEAVE_INSUFFICIENT_BALANCE and
+  // LEAVE_NOT_CANCELLABLE keep the server's text: it has the figures.
+  'LEAVE_TYPE_INACTIVE': 'This leave type is no longer used. Pick another.',
+  'LEAVE_PAST_DATE': 'This leave type can\'t start before today.',
+  'LEAVE_OVERLAP':
+      'You already have a waiting or approved request on one of these days.',
+  'LEAVE_DOCUMENTS_REQUIRED': 'Add a document for this leave.',
+  'INVALID_ATTACHMENT':
+      'One of the files can\'t be used. Send PDF, Word, JPEG, PNG or WebP.',
+  'LEAVE_NOT_PENDING':
+      'This request was already decided or cancelled, so it can\'t be changed.',
+  'LEAVE_SELF_DECISION': 'Someone else has to decide your own request.',
+  'PAYROLL_MONTH_LOCKED':
+      'The payslip for that month is closed. Ask the office to reopen it first.',
 };
 
 /// The sentence to show for [error].

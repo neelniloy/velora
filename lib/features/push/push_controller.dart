@@ -264,6 +264,7 @@ class PushController extends Notifier<PushMessage?> {
       announcement: Routes.announcement,
       attendance: Routes.attendanceOn,
       user: Routes.user,
+      leave: Routes.leaveRequest,
     );
     final router = ref.read(routerProvider);
     unawaited(

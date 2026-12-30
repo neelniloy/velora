@@ -17,6 +17,9 @@ import '../features/invoices/ui/outbox_screen.dart';
 import '../features/outlets/ui/outlet_detail_screen.dart';
 import '../features/ledger/data/ledger.dart' show LedgerKind;
 import '../features/ledger/ui/ledger_screen.dart';
+import '../features/leave/ui/leave_detail_screen.dart';
+import '../features/leave/ui/leave_form_screen.dart';
+import '../features/leave/ui/leave_screen.dart';
 import '../features/payslips/ui/payslip_detail_screen.dart';
 import '../features/payslips/ui/payslips_screen.dart';
 import '../features/attendance/ui/attendance_screen.dart';
@@ -59,6 +62,15 @@ abstract final class Routes {
   static const primarySales = '/primary-sales';
   static const collections = '/collections';
   static const payslips = '/payslips';
+  static const leave = '/leave';
+
+  /// The form, set to one type when [typeId] is given.
+  static String newLeave([String? typeId]) => Uri(
+    path: '/leave/new',
+    queryParameters: typeId == null ? null : {'type': typeId},
+  ).toString();
+  static String leaveRequest(String id) => '/leave/$id';
+  static String editLeave(String id) => '/leave/$id/edit';
   static const tracking = '/tracking';
   static const attendance = '/attendance';
 
@@ -203,6 +215,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const LedgerScreen(kind: LedgerKind.collection),
       ),
       GoRoute(path: Routes.payslips, builder: (_, _) => const PayslipsScreen()),
+      GoRoute(path: Routes.leave, builder: (_, _) => const LeaveScreen()),
+      // Before :id, so "new" isn't read as an id.
+      GoRoute(
+        path: '/leave/new',
+        builder: (_, s) =>
+            LeaveFormScreen(typeId: s.uri.queryParameters['type']),
+      ),
+      GoRoute(
+        path: '/leave/:id',
+        builder: (_, s) => LeaveDetailScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/leave/:id/edit',
+        builder: (_, s) => LeaveFormScreen(editId: s.pathParameters['id']!),
+      ),
       GoRoute(
         path: Routes.tracking,
         builder: (_, _) => const TrackingSetupScreen(),

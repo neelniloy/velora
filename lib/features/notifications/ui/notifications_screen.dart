@@ -113,6 +113,7 @@ class _State extends ConsumerState<NotificationsScreen> {
       announcement: Routes.announcement,
       attendance: Routes.attendanceOn,
       user: Routes.user,
+      leave: Routes.leaveRequest,
     );
     switch (target) {
       case OpenRoute(:final path):
@@ -292,6 +293,9 @@ IconData _iconFor(String type) => switch (type) {
   'checkout_request_submitted' ||
   'checkout_request_approved' ||
   'checkout_request_rejected' => AppIcons.attendance,
+  'leave_submitted' ||
+  'leave_approved' ||
+  'leave_rejected' => AppIcons.leave,
   _ => AppIcons.notifications,
 };
 

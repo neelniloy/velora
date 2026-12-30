@@ -29,6 +29,7 @@ class InHouseHomeScreen extends ConsumerWidget {
     final links = [
       if (me.canAny(['attendance.self', 'attendance.view']))
         ('Attendance', AppIcons.attendance, Routes.attendance),
+      if (me.can('leave.apply')) ('Leave', AppIcons.leave, Routes.leave),
       if (me.can('payroll.own_payslip'))
         ('Payslips', AppIcons.payslips, Routes.payslips),
       ('Announcements', AppIcons.announcements, Routes.announcements),
