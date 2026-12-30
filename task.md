@@ -6,7 +6,7 @@
 
 ## Start here
 
-**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `c4a2ac5` (30/12).
+**State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `b7a9539` (30/12).
 
 | Commit | What |
 |---|---|
@@ -45,7 +45,7 @@
 
 **Android build on the PC:** the first build on 30/12 downloads NDK 28.2 (Flutter's version, about 750 MB), once.
 
-**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `c4a2ac5`, 76.5 MB, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
+**Client build 1.0.0 (4), 30/12:** release, `APP_ENV=staging`, code `c4a2ac5`, 76.5 MB, demo server. Checked: versionCode 4, same upload key as before (SHA-1 `04:66:47…C0:53`), same permissions as the 16/12 one, the buzzer sound inside. **Not installed anywhere:** the test phone has a debug build, signed with another key. It has one small fault, fixed after it (`1087f23`): "Acknowledge" is cut off on SO Home's open-alert card; the button works. The next build needs `pubspec.yaml` at 1.0.0+5. Run one build at a time: a stopped `flutter build` goes on in Gradle's background process.
 
 **From the user:**
 - [ ] Send the new APK to the client (only the .apk, never the folder)
@@ -178,7 +178,7 @@ To pass on (the user does this). Checked against the live API on 29/12.
 **Windows PC / Android**
 - [x] New client build (30/12, 1.0.0 (4)): the 16/12 one, 1.0.0 (3), can show the last user's invoices (fixed in `df3e67c`)
 - [x] A check-in and the test alarm on the same code (30/12, debug build of `a518945`, Arif, phone on vibrate, alarm volume 1). Location off: the check-in page says so, Turn On opens the setting, and the place is found on return. Checked in 10:51 (Late, right), tracking started by itself; checked out 10:55, tracking stopped. Test alarm: rang with Velora open, from the background (banner) and with the phone locked (woke it, over the lock screen); I'm working stops it each time. His check-in, check-out and short route stay on the demo server
-- [ ] SO's open-alert card on the phone (needs an open alert in work hours)
+- [x] SO's open-alert card on the phone (30/12, Shakil and Imran; the phone is outside their areas, so a check-in raises *You left your area* after about 2 minutes, with the buzzer screen). App restarted without answering: the card is on Home, I'm working (Shakil) and Acknowledge (Imran) both closed the alert on the server. Found and fixed: "Acknowledge" was cut off (`1087f23`, seen fixed). Both checked in and out; the days, short routes and the two answered alerts stay on the demo server
 
 **Mac / iPhone**
 - [ ] The test install's signing ended 26/12: install again before any iPhone check
@@ -276,7 +276,7 @@ The user arranged a Mac and will clone the repo there. Launch on 25/12 is Androi
 ### Android (Windows PC)
 
 
-**Phone and Android notes (from 15/12, still true unless said below).** The phone (Galaxy A14) has a **debug** build of 30/12 (`a518945`), signed in as Arif, alarm volume at 1, every permission granted, text size normal (1.0), Gboard set to Bangla typing (`adb shell input text` comes out in Bangla letters in plain text fields). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: ask the user (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after. At the start of a session, check the live `api/changelog` (dev-docs) against `docs/api/changelog.md` (it matched on 18/12).
+**Phone and Android notes (from 15/12, still true unless said below).** The phone (Galaxy A14) has a **debug** build of 30/12 (`1087f23`), signed out, alarm volume at 1, every permission granted, text size normal (1.0), Gboard set to Bangla typing (`adb shell input text` comes out in Bangla letters in plain text fields). The phone also has the user's other app (contract_farming): it's a separate project, leave it alone (don't open it or bring it to the front). The phone has a **pattern lock**: ask the user to unlock it when needed. Install debug builds with `adb install -r build/app/outputs/flutter-apk/app-debug.apk`: a release build is signed with another key and the phone refuses it as an update (it would need an uninstall, losing sign-in and permissions). Work hours are 09:00–18:00. Test password: ask the user (never in the repo). All demo data is dummy: real test saves need no OK, but clean up after. At the start of a session, check the live `api/changelog` (dev-docs) against `docs/api/changelog.md` (it matched on 18/12).
 
 **Client check build** (made 15/12, for the user to pass on): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-15.apk` (release, demo server, upload key, 1.0.0 (2), `c867117`, 74.5 MB; installs over the 13/12 one, which is `Velora-1.0.0-2026-12-13.apk` in the same folder). Only the .apk goes to the client, never that folder (its README has the key password). Newest: `Velora-1.0.0-client-check-2026-12-16.apk` (1.0.0 (3), 16/12). The next one is 1.0.0 (4): `pubspec.yaml` is already at 1.0.0+4 (19/12), so on the PC only pull and build.
 
