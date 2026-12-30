@@ -9,6 +9,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_messages.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -18,7 +19,10 @@ import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../data/invoice_models.dart';
 import '../data/invoice_repository.dart';
+import '../data/order_repository.dart' show unsentProvider;
+import '../data/stock.dart';
 import 'invoices_screen.dart' show invoiceStatusPill;
+import 'short_products.dart';
 
 /// One invoice (design guide §13.6): header, lines, totals and actions.
 /// An invoice this phone hasn't sent yet shows its local copy with an
@@ -113,6 +117,10 @@ class _ServerBodyState extends ConsumerState<_ServerBody> {
     if (cancelled != true || !mounted) return;
     ref.invalidate(invoiceDetailProvider(inv.id));
     ref.read(invoiceListProvider.notifier).reload();
+    // Its quantities are back with the distributor.
+    if (inv.distributorId case final d?) {
+      ref.read(syncEngineProvider).refreshStock(d);
+    }
     _toast('Invoice cancelled');
   }
 
@@ -152,6 +160,10 @@ class _ServerBodyState extends ConsumerState<_ServerBody> {
           if (inv.isCancelled) ...[
             const SizedBox(height: Space.x3),
             _CancelledBox(invoice: inv),
+          ],
+          if (inv.stockShort && !inv.isCancelled) ...[
+            const SizedBox(height: Space.x3),
+            const _ShortStockCard(),
           ],
           const SizedBox(height: Space.x3),
           _LinesCard(items: inv.items ?? const [], count: inv.itemCount),
@@ -294,7 +306,7 @@ class _CancelDialogState extends ConsumerState<_CancelDialog> {
 
 // ---------------------------------------------------------- local version
 
-class _LocalBody extends StatelessWidget {
+class _LocalBody extends ConsumerWidget {
   const _LocalBody({required this.row, this.offline = false});
   final LocalInvoiceRow row;
 
@@ -302,7 +314,14 @@ class _LocalBody extends StatelessWidget {
   final bool offline;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final short = shortProductsOf(
+      ref
+          .watch(unsentProvider)
+          .value
+          ?.where((o) => o.id == row.id && o.status == 'failed')
+          .firstOrNull,
+    );
     final state = InvoiceRowView.fromLocal(row).state;
     final estimate = state != RowState.active;
     return ListView(
@@ -332,6 +351,17 @@ class _LocalBody extends StatelessWidget {
             danger: true,
             text: row.errorMessage ?? "This invoice couldn't be sent.",
           ),
+        ],
+        if (short.isNotEmpty) ...[
+          const SizedBox(height: Space.x3),
+          SoftCard(
+            padding: const EdgeInsets.all(Space.x4),
+            child: ShortProductsList(short),
+          ),
+        ],
+        if (state == RowState.active && row.stockShort) ...[
+          const SizedBox(height: Space.x3),
+          const _ShortStockCard(),
         ],
         const SizedBox(height: Space.x3),
         _LinesCard(
@@ -390,6 +420,27 @@ class _LocalBody extends StatelessWidget {
 }
 
 // ----------------------------------------------------------------- pieces
+
+class _ShortStockCard extends StatelessWidget {
+  const _ShortStockCard();
+
+  @override
+  Widget build(BuildContext context) => SoftCard(
+    padding: const EdgeInsets.all(Space.x4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        shortStockPill,
+        const SizedBox(height: Space.x2),
+        Text(
+          'The distributor held less than this order when it reached the '
+          'server. The invoice stands; the office follows it up.',
+          style: AppText.caption,
+        ),
+      ],
+    ),
+  );
+}
 
 EdgeInsets _listPadding(BuildContext context) => EdgeInsets.fromLTRB(
   Space.x4,

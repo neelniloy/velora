@@ -112,6 +112,32 @@ class ReferenceSync {
     });
   });
 
+  /// What [distributorId] holds now, every product in one answer
+  /// (docs/api/stock.md "App implementation"). Replaces the saved figures.
+  Future<void> stock(String distributorId) async {
+    final res = await _api.get<List<dynamic>>(
+      '/stock/distributors/$distributorId',
+      query: {'limit': 0},
+    );
+    final readAt = DateTime.now();
+    await _db.transaction(() async {
+      await (_db.delete(
+        _db.distributorStock,
+      )..where((s) => s.distributorId.equals(distributorId))).go();
+      await _db.batch(
+        (b) => b.insertAll(_db.distributorStock, [
+          for (final r in res.data.cast<Map<String, dynamic>>())
+            DistributorStockCompanion.insert(
+              distributorId: distributorId,
+              productId: (r['product'] as Map)['id'] as String,
+              qty: (r['qty'] as num).toInt(),
+              readAt: readAt,
+            ),
+        ], mode: InsertMode.insertOrReplace),
+      );
+    });
+  }
+
   Future<void> _delta(
     String key,
     String path,

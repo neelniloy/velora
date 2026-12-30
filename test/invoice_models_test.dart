@@ -50,6 +50,7 @@ LocalInvoiceRow _local(
   syncStatus: sync,
   invoiceNo: sync == 'synced' ? 'INV-$id' : null,
   errorMessage: null,
+  stockShort: false,
 );
 
 void main() {

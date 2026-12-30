@@ -134,6 +134,7 @@ class OrderRepository {
           nextAttemptAt: const Value(null),
           lastErrorCode: const Value(null),
           lastErrorMessage: const Value(null),
+          shortProducts: const Value(null),
         ),
       );
       await (_db.update(

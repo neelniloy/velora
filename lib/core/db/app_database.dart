@@ -22,6 +22,10 @@ class Outbox extends Table {
   /// The friendly reason shown in "Needs attention" (schema 2).
   TextColumn get lastErrorMessage => text().nullable()();
 
+  /// On `STOCK_INSUFFICIENT`: the products that are short, a JSON list of
+  /// `ShortProduct` (schema 4).
+  TextColumn get shortProducts => text().nullable()();
+
   /// Who created it (schema 2). Only that user's session sends it, so a
   /// second person signing in on this phone never sends someone else's work.
   TextColumn get userId => text().nullable()();
@@ -151,8 +155,25 @@ class LocalInvoices extends Table {
   TextColumn get invoiceNo => text().nullable()();
   TextColumn get errorMessage => text().nullable()();
 
+  /// Synced, but the distributor held too little (BR-12.4; schema 4).
+  BoolColumn get stockShort => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// What each distributor held when last read (docs/api/stock.md), less the
+/// orders this phone has sent since (schema 4). A distributor with no rows
+/// was never read. Below 0 after a late order.
+@DataClassName('StockRow')
+class DistributorStock extends Table {
+  TextColumn get distributorId => text()();
+  TextColumn get productId => text()();
+  IntColumn get qty => integer()();
+  DateTimeColumn get readAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {distributorId, productId};
 }
 
 @DriftDatabase(
@@ -165,6 +186,7 @@ class LocalInvoices extends Table {
     Products,
     Outlets,
     LocalInvoices,
+    DistributorStock,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -178,7 +200,7 @@ class AppDatabase extends _$AppDatabase {
   final bool _background;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -193,6 +215,14 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(localInvoices);
       }
       if (from < 3) await m.createTable(trackingAlerts);
+      if (from < 4) {
+        await m.addColumn(outbox, outbox.shortProducts);
+        // Created above, with this column, when coming from schema 1.
+        if (from >= 2) {
+          await m.addColumn(localInvoices, localInvoices.stockShort);
+        }
+        await m.createTable(distributorStock);
+      }
     },
     beforeOpen: (details) async {
       // Both connections write: wait for a lock rather than fail.
@@ -210,7 +240,7 @@ class AppDatabase extends _$AppDatabase {
   /// Live queries only notice this connection's writes; after another
   /// connection (background sync) wrote, tell them to re-read.
   void refreshLiveQueries() =>
-      markTablesUpdated([outbox, localInvoices, outlets]);
+      markTablesUpdated([outbox, localInvoices, outlets, distributorStock]);
 
   Future<String?> readMeta(String key) async => (await (select(
     syncMeta,
@@ -224,12 +254,13 @@ class AppDatabase extends _$AppDatabase {
       (delete(syncMeta)..where((m) => m.key.equals(key))).go();
 
   /// A different user signed in on this phone: drop the previous user's
-  /// catalog, outlets and sync markers. Outbox rows and local invoices stay
+  /// catalog, outlets, stock and sync markers. Outbox rows and local invoices stay
   /// (they carry their owner's id and only that user's session sends them).
   Future<void> clearReferenceData() => transaction(() async {
     await delete(categories).go();
     await delete(products).go();
     await delete(outlets).go();
+    await delete(distributorStock).go();
     await delete(syncMeta).go();
   });
 

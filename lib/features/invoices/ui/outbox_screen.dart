@@ -17,6 +17,8 @@ import '../../../core/widgets/soft_header.dart';
 import '../../tracking/data/tracking_upload.dart' show TrackingWaiting;
 import '../../tracking/data/tracking_waiting.dart';
 import '../data/order_repository.dart';
+import '../data/stock.dart';
+import 'short_products.dart';
 
 /// Work saved on this phone that hasn't reached the server
 /// (offline-sync.md "Showing state to the SO"): failed items first with the
@@ -190,8 +192,14 @@ class _OutboxScreenState extends ConsumerState<OutboxScreen> {
   }
 }
 
-/// Refusals that only an edited order can get past.
-const _editOnly = {'PRODUCT_INACTIVE', 'VALIDATION_ERROR'};
+/// Refusals that only an edited order can get past. Short stock belongs
+/// here: sent again unchanged more than 5 minutes after it was taken, the
+/// server would accept it beyond the stock (BR-12.4).
+const _editOnly = {
+  'PRODUCT_INACTIVE',
+  'VALIDATION_ERROR',
+  'STOCK_INSUFFICIENT',
+};
 
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
@@ -318,9 +326,19 @@ class _EntryCard extends StatelessWidget {
                 color: AppColors.dangerTint,
                 borderRadius: BorderRadius.circular(Radii.tile),
               ),
-              child: Text(
-                e.lastErrorMessage!,
-                style: AppText.caption.copyWith(color: AppColors.danger),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.lastErrorMessage!,
+                    style: AppText.caption.copyWith(color: AppColors.danger),
+                  ),
+                  if (shortProductsOf(e) case final short
+                      when short.isNotEmpty) ...[
+                    const SizedBox(height: Space.x3),
+                    ShortProductsList(short, color: AppColors.danger),
+                  ],
+                ],
               ),
             ),
           ],

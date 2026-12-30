@@ -32,8 +32,14 @@ class Invoice {
     required this.cancelledByName,
     required this.cancelledAt,
     required this.items,
+    this.distributorId,
+    this.stockShort = false,
   });
 
+  final String? distributorId;
+
+  /// Accepted late although the distributor held too little (BR-12.4).
+  final bool stockShort;
   final String id;
   final String invoiceNo;
   final String status; // active | cancelled
@@ -74,6 +80,8 @@ class Invoice {
       invoiceNo: j['invoiceNo'] as String? ?? '',
       status: j['status'] as String? ?? 'active',
       invoiceDate: j['invoiceDate'] as String? ?? '',
+      distributorId: idOf('distributor'),
+      stockShort: j['stockShort'] == true,
       soId: idOf('so'),
       soName: name('so'),
       takenById: idOf('takenBy'),
@@ -237,6 +245,7 @@ class InvoiceRowView {
     this.soId,
     this.soName,
     this.distributorName,
+    this.stockShort = false,
   });
 
   final String id;
@@ -249,6 +258,10 @@ class InvoiceRowView {
   final String? soId;
   final String? soName;
   final String? distributorName;
+
+  /// Shows the "Short stock" tag. Not on a cancelled one: its goods are
+  /// back.
+  final bool stockShort;
 
   /// Not priced by the server yet: the amount is an estimate.
   bool get isEstimate => state == RowState.pending || state == RowState.failed;
@@ -264,6 +277,7 @@ class InvoiceRowView {
     soId: i.soId,
     soName: i.soName,
     distributorName: i.distributorName,
+    stockShort: i.stockShort && !i.isCancelled,
   );
 
   factory InvoiceRowView.fromLocal(LocalInvoiceRow r) => InvoiceRowView(
@@ -279,6 +293,7 @@ class InvoiceRowView {
       _ => RowState.pending,
     },
     distributorName: r.distributorName,
+    stockShort: r.stockShort && r.syncStatus == 'synced',
   );
 
   /// The server's search rule (`GET /invoices?search=`): invoice number,

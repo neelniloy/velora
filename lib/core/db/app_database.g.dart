@@ -81,6 +81,17 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxEntry> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _shortProductsMeta = const VerificationMeta(
+    'shortProducts',
+  );
+  @override
+  late final GeneratedColumn<String> shortProducts = GeneratedColumn<String>(
+    'short_products',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
   @override
   late final GeneratedColumn<String> userId = GeneratedColumn<String>(
@@ -122,6 +133,7 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxEntry> {
     attempts,
     lastErrorCode,
     lastErrorMessage,
+    shortProducts,
     userId,
     nextAttemptAt,
     createdAt,
@@ -189,6 +201,15 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxEntry> {
         ),
       );
     }
+    if (data.containsKey('short_products')) {
+      context.handle(
+        _shortProductsMeta,
+        shortProducts.isAcceptableOrUnknown(
+          data['short_products']!,
+          _shortProductsMeta,
+        ),
+      );
+    }
     if (data.containsKey('user_id')) {
       context.handle(
         _userIdMeta,
@@ -249,6 +270,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxEntry> {
         DriftSqlType.string,
         data['${effectivePrefix}last_error_message'],
       ),
+      shortProducts: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}short_products'],
+      ),
       userId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}user_id'],
@@ -283,6 +308,10 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
   /// The friendly reason shown in "Needs attention" (schema 2).
   final String? lastErrorMessage;
 
+  /// On `STOCK_INSUFFICIENT`: the products that are short, a JSON list of
+  /// `ShortProduct` (schema 4).
+  final String? shortProducts;
+
   /// Who created it (schema 2). Only that user's session sends it, so a
   /// second person signing in on this phone never sends someone else's work.
   final String? userId;
@@ -296,6 +325,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     required this.attempts,
     this.lastErrorCode,
     this.lastErrorMessage,
+    this.shortProducts,
     this.userId,
     this.nextAttemptAt,
     required this.createdAt,
@@ -313,6 +343,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     }
     if (!nullToAbsent || lastErrorMessage != null) {
       map['last_error_message'] = Variable<String>(lastErrorMessage);
+    }
+    if (!nullToAbsent || shortProducts != null) {
+      map['short_products'] = Variable<String>(shortProducts);
     }
     if (!nullToAbsent || userId != null) {
       map['user_id'] = Variable<String>(userId);
@@ -337,6 +370,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       lastErrorMessage: lastErrorMessage == null && nullToAbsent
           ? const Value.absent()
           : Value(lastErrorMessage),
+      shortProducts: shortProducts == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shortProducts),
       userId: userId == null && nullToAbsent
           ? const Value.absent()
           : Value(userId),
@@ -360,6 +396,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       attempts: serializer.fromJson<int>(json['attempts']),
       lastErrorCode: serializer.fromJson<String?>(json['lastErrorCode']),
       lastErrorMessage: serializer.fromJson<String?>(json['lastErrorMessage']),
+      shortProducts: serializer.fromJson<String?>(json['shortProducts']),
       userId: serializer.fromJson<String?>(json['userId']),
       nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -376,6 +413,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       'attempts': serializer.toJson<int>(attempts),
       'lastErrorCode': serializer.toJson<String?>(lastErrorCode),
       'lastErrorMessage': serializer.toJson<String?>(lastErrorMessage),
+      'shortProducts': serializer.toJson<String?>(shortProducts),
       'userId': serializer.toJson<String?>(userId),
       'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -390,6 +428,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     int? attempts,
     Value<String?> lastErrorCode = const Value.absent(),
     Value<String?> lastErrorMessage = const Value.absent(),
+    Value<String?> shortProducts = const Value.absent(),
     Value<String?> userId = const Value.absent(),
     Value<DateTime?> nextAttemptAt = const Value.absent(),
     DateTime? createdAt,
@@ -405,6 +444,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     lastErrorMessage: lastErrorMessage.present
         ? lastErrorMessage.value
         : this.lastErrorMessage,
+    shortProducts: shortProducts.present
+        ? shortProducts.value
+        : this.shortProducts,
     userId: userId.present ? userId.value : this.userId,
     nextAttemptAt: nextAttemptAt.present
         ? nextAttemptAt.value
@@ -424,6 +466,9 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
       lastErrorMessage: data.lastErrorMessage.present
           ? data.lastErrorMessage.value
           : this.lastErrorMessage,
+      shortProducts: data.shortProducts.present
+          ? data.shortProducts.value
+          : this.shortProducts,
       userId: data.userId.present ? data.userId.value : this.userId,
       nextAttemptAt: data.nextAttemptAt.present
           ? data.nextAttemptAt.value
@@ -442,6 +487,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
           ..write('attempts: $attempts, ')
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
+          ..write('shortProducts: $shortProducts, ')
           ..write('userId: $userId, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('createdAt: $createdAt')
@@ -458,6 +504,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
     attempts,
     lastErrorCode,
     lastErrorMessage,
+    shortProducts,
     userId,
     nextAttemptAt,
     createdAt,
@@ -473,6 +520,7 @@ class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
           other.attempts == this.attempts &&
           other.lastErrorCode == this.lastErrorCode &&
           other.lastErrorMessage == this.lastErrorMessage &&
+          other.shortProducts == this.shortProducts &&
           other.userId == this.userId &&
           other.nextAttemptAt == this.nextAttemptAt &&
           other.createdAt == this.createdAt);
@@ -486,6 +534,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
   final Value<int> attempts;
   final Value<String?> lastErrorCode;
   final Value<String?> lastErrorMessage;
+  final Value<String?> shortProducts;
   final Value<String?> userId;
   final Value<DateTime?> nextAttemptAt;
   final Value<DateTime> createdAt;
@@ -498,6 +547,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
     this.attempts = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
+    this.shortProducts = const Value.absent(),
     this.userId = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -511,6 +561,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
     this.attempts = const Value.absent(),
     this.lastErrorCode = const Value.absent(),
     this.lastErrorMessage = const Value.absent(),
+    this.shortProducts = const Value.absent(),
     this.userId = const Value.absent(),
     this.nextAttemptAt = const Value.absent(),
     required DateTime createdAt,
@@ -527,6 +578,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
     Expression<int>? attempts,
     Expression<String>? lastErrorCode,
     Expression<String>? lastErrorMessage,
+    Expression<String>? shortProducts,
     Expression<String>? userId,
     Expression<DateTime>? nextAttemptAt,
     Expression<DateTime>? createdAt,
@@ -540,6 +592,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
       if (attempts != null) 'attempts': attempts,
       if (lastErrorCode != null) 'last_error_code': lastErrorCode,
       if (lastErrorMessage != null) 'last_error_message': lastErrorMessage,
+      if (shortProducts != null) 'short_products': shortProducts,
       if (userId != null) 'user_id': userId,
       if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
       if (createdAt != null) 'created_at': createdAt,
@@ -555,6 +608,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
     Value<int>? attempts,
     Value<String?>? lastErrorCode,
     Value<String?>? lastErrorMessage,
+    Value<String?>? shortProducts,
     Value<String?>? userId,
     Value<DateTime?>? nextAttemptAt,
     Value<DateTime>? createdAt,
@@ -568,6 +622,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
       attempts: attempts ?? this.attempts,
       lastErrorCode: lastErrorCode ?? this.lastErrorCode,
       lastErrorMessage: lastErrorMessage ?? this.lastErrorMessage,
+      shortProducts: shortProducts ?? this.shortProducts,
       userId: userId ?? this.userId,
       nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
       createdAt: createdAt ?? this.createdAt,
@@ -599,6 +654,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
     if (lastErrorMessage.present) {
       map['last_error_message'] = Variable<String>(lastErrorMessage.value);
     }
+    if (shortProducts.present) {
+      map['short_products'] = Variable<String>(shortProducts.value);
+    }
     if (userId.present) {
       map['user_id'] = Variable<String>(userId.value);
     }
@@ -624,6 +682,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxEntry> {
           ..write('attempts: $attempts, ')
           ..write('lastErrorCode: $lastErrorCode, ')
           ..write('lastErrorMessage: $lastErrorMessage, ')
+          ..write('shortProducts: $shortProducts, ')
           ..write('userId: $userId, ')
           ..write('nextAttemptAt: $nextAttemptAt, ')
           ..write('createdAt: $createdAt, ')
@@ -3545,6 +3604,21 @@ class $LocalInvoicesTable extends LocalInvoices
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _stockShortMeta = const VerificationMeta(
+    'stockShort',
+  );
+  @override
+  late final GeneratedColumn<bool> stockShort = GeneratedColumn<bool>(
+    'stock_short',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("stock_short" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3561,6 +3635,7 @@ class $LocalInvoicesTable extends LocalInvoices
     syncStatus,
     invoiceNo,
     errorMessage,
+    stockShort,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3687,6 +3762,12 @@ class $LocalInvoicesTable extends LocalInvoices
         ),
       );
     }
+    if (data.containsKey('stock_short')) {
+      context.handle(
+        _stockShortMeta,
+        stockShort.isAcceptableOrUnknown(data['stock_short']!, _stockShortMeta),
+      );
+    }
     return context;
   }
 
@@ -3752,6 +3833,10 @@ class $LocalInvoicesTable extends LocalInvoices
         DriftSqlType.string,
         data['${effectivePrefix}error_message'],
       ),
+      stockShort: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}stock_short'],
+      )!,
     );
   }
 
@@ -3780,6 +3865,9 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
   final String syncStatus;
   final String? invoiceNo;
   final String? errorMessage;
+
+  /// Synced, but the distributor held too little (BR-12.4; schema 4).
+  final bool stockShort;
   const LocalInvoiceRow({
     required this.id,
     required this.userId,
@@ -3795,6 +3883,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
     required this.syncStatus,
     this.invoiceNo,
     this.errorMessage,
+    required this.stockShort,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3819,6 +3908,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
     if (!nullToAbsent || errorMessage != null) {
       map['error_message'] = Variable<String>(errorMessage);
     }
+    map['stock_short'] = Variable<bool>(stockShort);
     return map;
   }
 
@@ -3842,6 +3932,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
       errorMessage: errorMessage == null && nullToAbsent
           ? const Value.absent()
           : Value(errorMessage),
+      stockShort: Value(stockShort),
     );
   }
 
@@ -3865,6 +3956,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
       invoiceNo: serializer.fromJson<String?>(json['invoiceNo']),
       errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      stockShort: serializer.fromJson<bool>(json['stockShort']),
     );
   }
   @override
@@ -3885,6 +3977,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
       'syncStatus': serializer.toJson<String>(syncStatus),
       'invoiceNo': serializer.toJson<String?>(invoiceNo),
       'errorMessage': serializer.toJson<String?>(errorMessage),
+      'stockShort': serializer.toJson<bool>(stockShort),
     };
   }
 
@@ -3903,6 +3996,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
     String? syncStatus,
     Value<String?> invoiceNo = const Value.absent(),
     Value<String?> errorMessage = const Value.absent(),
+    bool? stockShort,
   }) => LocalInvoiceRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -3918,6 +4012,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
     syncStatus: syncStatus ?? this.syncStatus,
     invoiceNo: invoiceNo.present ? invoiceNo.value : this.invoiceNo,
     errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    stockShort: stockShort ?? this.stockShort,
   );
   LocalInvoiceRow copyWithCompanion(LocalInvoicesCompanion data) {
     return LocalInvoiceRow(
@@ -3947,6 +4042,9 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
       errorMessage: data.errorMessage.present
           ? data.errorMessage.value
           : this.errorMessage,
+      stockShort: data.stockShort.present
+          ? data.stockShort.value
+          : this.stockShort,
     );
   }
 
@@ -3966,7 +4064,8 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
           ..write('total: $total, ')
           ..write('syncStatus: $syncStatus, ')
           ..write('invoiceNo: $invoiceNo, ')
-          ..write('errorMessage: $errorMessage')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('stockShort: $stockShort')
           ..write(')'))
         .toString();
   }
@@ -3987,6 +4086,7 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
     syncStatus,
     invoiceNo,
     errorMessage,
+    stockShort,
   );
   @override
   bool operator ==(Object other) =>
@@ -4005,7 +4105,8 @@ class LocalInvoiceRow extends DataClass implements Insertable<LocalInvoiceRow> {
           other.total == this.total &&
           other.syncStatus == this.syncStatus &&
           other.invoiceNo == this.invoiceNo &&
-          other.errorMessage == this.errorMessage);
+          other.errorMessage == this.errorMessage &&
+          other.stockShort == this.stockShort);
 }
 
 class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
@@ -4023,6 +4124,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
   final Value<String> syncStatus;
   final Value<String?> invoiceNo;
   final Value<String?> errorMessage;
+  final Value<bool> stockShort;
   final Value<int> rowid;
   const LocalInvoicesCompanion({
     this.id = const Value.absent(),
@@ -4039,6 +4141,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
     this.syncStatus = const Value.absent(),
     this.invoiceNo = const Value.absent(),
     this.errorMessage = const Value.absent(),
+    this.stockShort = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalInvoicesCompanion.insert({
@@ -4056,6 +4159,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
     this.syncStatus = const Value.absent(),
     this.invoiceNo = const Value.absent(),
     this.errorMessage = const Value.absent(),
+    this.stockShort = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        userId = Value(userId),
@@ -4082,6 +4186,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
     Expression<String>? syncStatus,
     Expression<String>? invoiceNo,
     Expression<String>? errorMessage,
+    Expression<bool>? stockShort,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4099,6 +4204,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
       if (syncStatus != null) 'sync_status': syncStatus,
       if (invoiceNo != null) 'invoice_no': invoiceNo,
       if (errorMessage != null) 'error_message': errorMessage,
+      if (stockShort != null) 'stock_short': stockShort,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4118,6 +4224,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
     Value<String>? syncStatus,
     Value<String?>? invoiceNo,
     Value<String?>? errorMessage,
+    Value<bool>? stockShort,
     Value<int>? rowid,
   }) {
     return LocalInvoicesCompanion(
@@ -4135,6 +4242,7 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
       syncStatus: syncStatus ?? this.syncStatus,
       invoiceNo: invoiceNo ?? this.invoiceNo,
       errorMessage: errorMessage ?? this.errorMessage,
+      stockShort: stockShort ?? this.stockShort,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4184,6 +4292,9 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
     if (errorMessage.present) {
       map['error_message'] = Variable<String>(errorMessage.value);
     }
+    if (stockShort.present) {
+      map['stock_short'] = Variable<bool>(stockShort.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4207,6 +4318,323 @@ class LocalInvoicesCompanion extends UpdateCompanion<LocalInvoiceRow> {
           ..write('syncStatus: $syncStatus, ')
           ..write('invoiceNo: $invoiceNo, ')
           ..write('errorMessage: $errorMessage, ')
+          ..write('stockShort: $stockShort, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DistributorStockTable extends DistributorStock
+    with TableInfo<$DistributorStockTable, StockRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DistributorStockTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _distributorIdMeta = const VerificationMeta(
+    'distributorId',
+  );
+  @override
+  late final GeneratedColumn<String> distributorId = GeneratedColumn<String>(
+    'distributor_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _productIdMeta = const VerificationMeta(
+    'productId',
+  );
+  @override
+  late final GeneratedColumn<String> productId = GeneratedColumn<String>(
+    'product_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _qtyMeta = const VerificationMeta('qty');
+  @override
+  late final GeneratedColumn<int> qty = GeneratedColumn<int>(
+    'qty',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [distributorId, productId, qty, readAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'distributor_stock';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StockRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('distributor_id')) {
+      context.handle(
+        _distributorIdMeta,
+        distributorId.isAcceptableOrUnknown(
+          data['distributor_id']!,
+          _distributorIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_distributorIdMeta);
+    }
+    if (data.containsKey('product_id')) {
+      context.handle(
+        _productIdMeta,
+        productId.isAcceptableOrUnknown(data['product_id']!, _productIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productIdMeta);
+    }
+    if (data.containsKey('qty')) {
+      context.handle(
+        _qtyMeta,
+        qty.isAcceptableOrUnknown(data['qty']!, _qtyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_qtyMeta);
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_readAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {distributorId, productId};
+  @override
+  StockRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockRow(
+      distributorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}distributor_id'],
+      )!,
+      productId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_id'],
+      )!,
+      qty: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}qty'],
+      )!,
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DistributorStockTable createAlias(String alias) {
+    return $DistributorStockTable(attachedDatabase, alias);
+  }
+}
+
+class StockRow extends DataClass implements Insertable<StockRow> {
+  final String distributorId;
+  final String productId;
+  final int qty;
+  final DateTime readAt;
+  const StockRow({
+    required this.distributorId,
+    required this.productId,
+    required this.qty,
+    required this.readAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['distributor_id'] = Variable<String>(distributorId);
+    map['product_id'] = Variable<String>(productId);
+    map['qty'] = Variable<int>(qty);
+    map['read_at'] = Variable<DateTime>(readAt);
+    return map;
+  }
+
+  DistributorStockCompanion toCompanion(bool nullToAbsent) {
+    return DistributorStockCompanion(
+      distributorId: Value(distributorId),
+      productId: Value(productId),
+      qty: Value(qty),
+      readAt: Value(readAt),
+    );
+  }
+
+  factory StockRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockRow(
+      distributorId: serializer.fromJson<String>(json['distributorId']),
+      productId: serializer.fromJson<String>(json['productId']),
+      qty: serializer.fromJson<int>(json['qty']),
+      readAt: serializer.fromJson<DateTime>(json['readAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'distributorId': serializer.toJson<String>(distributorId),
+      'productId': serializer.toJson<String>(productId),
+      'qty': serializer.toJson<int>(qty),
+      'readAt': serializer.toJson<DateTime>(readAt),
+    };
+  }
+
+  StockRow copyWith({
+    String? distributorId,
+    String? productId,
+    int? qty,
+    DateTime? readAt,
+  }) => StockRow(
+    distributorId: distributorId ?? this.distributorId,
+    productId: productId ?? this.productId,
+    qty: qty ?? this.qty,
+    readAt: readAt ?? this.readAt,
+  );
+  StockRow copyWithCompanion(DistributorStockCompanion data) {
+    return StockRow(
+      distributorId: data.distributorId.present
+          ? data.distributorId.value
+          : this.distributorId,
+      productId: data.productId.present ? data.productId.value : this.productId,
+      qty: data.qty.present ? data.qty.value : this.qty,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockRow(')
+          ..write('distributorId: $distributorId, ')
+          ..write('productId: $productId, ')
+          ..write('qty: $qty, ')
+          ..write('readAt: $readAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(distributorId, productId, qty, readAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockRow &&
+          other.distributorId == this.distributorId &&
+          other.productId == this.productId &&
+          other.qty == this.qty &&
+          other.readAt == this.readAt);
+}
+
+class DistributorStockCompanion extends UpdateCompanion<StockRow> {
+  final Value<String> distributorId;
+  final Value<String> productId;
+  final Value<int> qty;
+  final Value<DateTime> readAt;
+  final Value<int> rowid;
+  const DistributorStockCompanion({
+    this.distributorId = const Value.absent(),
+    this.productId = const Value.absent(),
+    this.qty = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DistributorStockCompanion.insert({
+    required String distributorId,
+    required String productId,
+    required int qty,
+    required DateTime readAt,
+    this.rowid = const Value.absent(),
+  }) : distributorId = Value(distributorId),
+       productId = Value(productId),
+       qty = Value(qty),
+       readAt = Value(readAt);
+  static Insertable<StockRow> custom({
+    Expression<String>? distributorId,
+    Expression<String>? productId,
+    Expression<int>? qty,
+    Expression<DateTime>? readAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (distributorId != null) 'distributor_id': distributorId,
+      if (productId != null) 'product_id': productId,
+      if (qty != null) 'qty': qty,
+      if (readAt != null) 'read_at': readAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DistributorStockCompanion copyWith({
+    Value<String>? distributorId,
+    Value<String>? productId,
+    Value<int>? qty,
+    Value<DateTime>? readAt,
+    Value<int>? rowid,
+  }) {
+    return DistributorStockCompanion(
+      distributorId: distributorId ?? this.distributorId,
+      productId: productId ?? this.productId,
+      qty: qty ?? this.qty,
+      readAt: readAt ?? this.readAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (distributorId.present) {
+      map['distributor_id'] = Variable<String>(distributorId.value);
+    }
+    if (productId.present) {
+      map['product_id'] = Variable<String>(productId.value);
+    }
+    if (qty.present) {
+      map['qty'] = Variable<int>(qty.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DistributorStockCompanion(')
+          ..write('distributorId: $distributorId, ')
+          ..write('productId: $productId, ')
+          ..write('qty: $qty, ')
+          ..write('readAt: $readAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4224,6 +4652,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProductsTable products = $ProductsTable(this);
   late final $OutletsTable outlets = $OutletsTable(this);
   late final $LocalInvoicesTable localInvoices = $LocalInvoicesTable(this);
+  late final $DistributorStockTable distributorStock = $DistributorStockTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4237,6 +4668,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     products,
     outlets,
     localInvoices,
+    distributorStock,
   ];
 }
 
@@ -4249,6 +4681,7 @@ typedef $$OutboxTableCreateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastErrorCode,
       Value<String?> lastErrorMessage,
+      Value<String?> shortProducts,
       Value<String?> userId,
       Value<DateTime?> nextAttemptAt,
       required DateTime createdAt,
@@ -4263,6 +4696,7 @@ typedef $$OutboxTableUpdateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastErrorCode,
       Value<String?> lastErrorMessage,
+      Value<String?> shortProducts,
       Value<String?> userId,
       Value<DateTime?> nextAttemptAt,
       Value<DateTime> createdAt,
@@ -4310,6 +4744,11 @@ class $$OutboxTableFilterComposer
 
   ColumnFilters<String> get lastErrorMessage => $composableBuilder(
     column: $table.lastErrorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shortProducts => $composableBuilder(
+    column: $table.shortProducts,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4373,6 +4812,11 @@ class $$OutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get shortProducts => $composableBuilder(
+    column: $table.shortProducts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get userId => $composableBuilder(
     column: $table.userId,
     builder: (column) => ColumnOrderings(column),
@@ -4420,6 +4864,11 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumn<String> get lastErrorMessage => $composableBuilder(
     column: $table.lastErrorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get shortProducts => $composableBuilder(
+    column: $table.shortProducts,
     builder: (column) => column,
   );
 
@@ -4473,6 +4922,7 @@ class $$OutboxTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastErrorCode = const Value.absent(),
                 Value<String?> lastErrorMessage = const Value.absent(),
+                Value<String?> shortProducts = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -4485,6 +4935,7 @@ class $$OutboxTableTableManager
                 attempts: attempts,
                 lastErrorCode: lastErrorCode,
                 lastErrorMessage: lastErrorMessage,
+                shortProducts: shortProducts,
                 userId: userId,
                 nextAttemptAt: nextAttemptAt,
                 createdAt: createdAt,
@@ -4499,6 +4950,7 @@ class $$OutboxTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastErrorCode = const Value.absent(),
                 Value<String?> lastErrorMessage = const Value.absent(),
+                Value<String?> shortProducts = const Value.absent(),
                 Value<String?> userId = const Value.absent(),
                 Value<DateTime?> nextAttemptAt = const Value.absent(),
                 required DateTime createdAt,
@@ -4511,6 +4963,7 @@ class $$OutboxTableTableManager
                 attempts: attempts,
                 lastErrorCode: lastErrorCode,
                 lastErrorMessage: lastErrorMessage,
+                shortProducts: shortProducts,
                 userId: userId,
                 nextAttemptAt: nextAttemptAt,
                 createdAt: createdAt,
@@ -5984,6 +6437,7 @@ typedef $$LocalInvoicesTableCreateCompanionBuilder =
       Value<String> syncStatus,
       Value<String?> invoiceNo,
       Value<String?> errorMessage,
+      Value<bool> stockShort,
       Value<int> rowid,
     });
 typedef $$LocalInvoicesTableUpdateCompanionBuilder =
@@ -6002,6 +6456,7 @@ typedef $$LocalInvoicesTableUpdateCompanionBuilder =
       Value<String> syncStatus,
       Value<String?> invoiceNo,
       Value<String?> errorMessage,
+      Value<bool> stockShort,
       Value<int> rowid,
     });
 
@@ -6081,6 +6536,11 @@ class $$LocalInvoicesTableFilterComposer
 
   ColumnFilters<String> get errorMessage => $composableBuilder(
     column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get stockShort => $composableBuilder(
+    column: $table.stockShort,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6163,6 +6623,11 @@ class $$LocalInvoicesTableOrderingComposer
     column: $table.errorMessage,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get stockShort => $composableBuilder(
+    column: $table.stockShort,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalInvoicesTableAnnotationComposer
@@ -6227,6 +6692,11 @@ class $$LocalInvoicesTableAnnotationComposer
     column: $table.errorMessage,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get stockShort => $composableBuilder(
+    column: $table.stockShort,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalInvoicesTableTableManager
@@ -6274,6 +6744,7 @@ class $$LocalInvoicesTableTableManager
                 Value<String> syncStatus = const Value.absent(),
                 Value<String?> invoiceNo = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
+                Value<bool> stockShort = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalInvoicesCompanion(
                 id: id,
@@ -6290,6 +6761,7 @@ class $$LocalInvoicesTableTableManager
                 syncStatus: syncStatus,
                 invoiceNo: invoiceNo,
                 errorMessage: errorMessage,
+                stockShort: stockShort,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6308,6 +6780,7 @@ class $$LocalInvoicesTableTableManager
                 Value<String> syncStatus = const Value.absent(),
                 Value<String?> invoiceNo = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
+                Value<bool> stockShort = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalInvoicesCompanion.insert(
                 id: id,
@@ -6324,6 +6797,7 @@ class $$LocalInvoicesTableTableManager
                 syncStatus: syncStatus,
                 invoiceNo: invoiceNo,
                 errorMessage: errorMessage,
+                stockShort: stockShort,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6351,6 +6825,191 @@ typedef $$LocalInvoicesTableProcessedTableManager =
       LocalInvoiceRow,
       PrefetchHooks Function()
     >;
+typedef $$DistributorStockTableCreateCompanionBuilder =
+    DistributorStockCompanion Function({
+      required String distributorId,
+      required String productId,
+      required int qty,
+      required DateTime readAt,
+      Value<int> rowid,
+    });
+typedef $$DistributorStockTableUpdateCompanionBuilder =
+    DistributorStockCompanion Function({
+      Value<String> distributorId,
+      Value<String> productId,
+      Value<int> qty,
+      Value<DateTime> readAt,
+      Value<int> rowid,
+    });
+
+class $$DistributorStockTableFilterComposer
+    extends Composer<_$AppDatabase, $DistributorStockTable> {
+  $$DistributorStockTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get distributorId => $composableBuilder(
+    column: $table.distributorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get qty => $composableBuilder(
+    column: $table.qty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DistributorStockTableOrderingComposer
+    extends Composer<_$AppDatabase, $DistributorStockTable> {
+  $$DistributorStockTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get distributorId => $composableBuilder(
+    column: $table.distributorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get qty => $composableBuilder(
+    column: $table.qty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DistributorStockTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DistributorStockTable> {
+  $$DistributorStockTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get distributorId => $composableBuilder(
+    column: $table.distributorId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get productId =>
+      $composableBuilder(column: $table.productId, builder: (column) => column);
+
+  GeneratedColumn<int> get qty =>
+      $composableBuilder(column: $table.qty, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+}
+
+class $$DistributorStockTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DistributorStockTable,
+          StockRow,
+          $$DistributorStockTableFilterComposer,
+          $$DistributorStockTableOrderingComposer,
+          $$DistributorStockTableAnnotationComposer,
+          $$DistributorStockTableCreateCompanionBuilder,
+          $$DistributorStockTableUpdateCompanionBuilder,
+          (
+            StockRow,
+            BaseReferences<_$AppDatabase, $DistributorStockTable, StockRow>,
+          ),
+          StockRow,
+          PrefetchHooks Function()
+        > {
+  $$DistributorStockTableTableManager(
+    _$AppDatabase db,
+    $DistributorStockTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DistributorStockTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DistributorStockTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DistributorStockTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> distributorId = const Value.absent(),
+                Value<String> productId = const Value.absent(),
+                Value<int> qty = const Value.absent(),
+                Value<DateTime> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DistributorStockCompanion(
+                distributorId: distributorId,
+                productId: productId,
+                qty: qty,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String distributorId,
+                required String productId,
+                required int qty,
+                required DateTime readAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DistributorStockCompanion.insert(
+                distributorId: distributorId,
+                productId: productId,
+                qty: qty,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DistributorStockTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DistributorStockTable,
+      StockRow,
+      $$DistributorStockTableFilterComposer,
+      $$DistributorStockTableOrderingComposer,
+      $$DistributorStockTableAnnotationComposer,
+      $$DistributorStockTableCreateCompanionBuilder,
+      $$DistributorStockTableUpdateCompanionBuilder,
+      (
+        StockRow,
+        BaseReferences<_$AppDatabase, $DistributorStockTable, StockRow>,
+      ),
+      StockRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6371,4 +7030,6 @@ class $AppDatabaseManager {
       $$OutletsTableTableManager(_db, _db.outlets);
   $$LocalInvoicesTableTableManager get localInvoices =>
       $$LocalInvoicesTableTableManager(_db, _db.localInvoices);
+  $$DistributorStockTableTableManager get distributorStock =>
+      $$DistributorStockTableTableManager(_db, _db.distributorStock);
 }

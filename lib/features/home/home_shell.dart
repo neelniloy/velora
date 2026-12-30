@@ -119,8 +119,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   void _startSync() {
     final session = ref.read(sessionProvider);
-    if (session is SignedIn) _engine.start(session.me.id);
+    if (session is SignedIn) {
+      _engine.start(session.me.id, stockOf: _stockOf(session.me));
+    }
   }
+
+  /// Whose stock the order screen needs (docs/api/stock.md).
+  static List<String> _stockOf(Me me) =>
+      me.can('stock.view') ? [for (final d in me.distributors) d.id] : const [];
 
   @override
   void dispose() {
@@ -155,6 +161,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider, (_, s) {
+      if (s is SignedIn) _engine.setStockOf(_stockOf(s.me));
+    });
     final session = ref.watch(sessionProvider);
     if (session is! SignedIn) return const SizedBox.shrink();
     final tabs = _tabsFor(session.me);

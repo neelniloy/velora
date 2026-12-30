@@ -78,9 +78,22 @@ class SyncEngine {
   Timer? _refTimer;
   StreamSubscription<List<ConnectivityResult>>? _conn;
 
+  /// Distributors whose stock is kept on the phone.
+  List<String> _stockOf = const [];
+
+  /// Distributors an order was sent to, or refused for, in this run.
+  final Set<String> _stockMoved = {};
+
+  /// More than this (a manager's whole area) and only the ones whose stock
+  /// was opened before are kept fresh on their own.
+  static const _maxStock = 10;
+
   /// Called when a session starts (or resumes). A different user than the
   /// last one on this phone gets a fresh catalog and outlet list.
-  Future<void> start(String userId) async {
+  /// [stockOf]: the distributors this user takes orders for; empty when
+  /// they may not see stock.
+  Future<void> start(String userId, {List<String> stockOf = const []}) async {
+    _stockOf = stockOf;
     if (_userId != userId) {
       _userId = userId;
       if (await _db.readMeta('owner') != userId) {
@@ -104,7 +117,10 @@ class SyncEngine {
 
   /// Tests: act for [userId] without the connectivity listener and timers.
   @visibleForTesting
-  void debugSetUser(String userId) => _userId = userId;
+  void debugSetUser(String userId, {List<String> stockOf = const []}) {
+    _userId = userId;
+    _stockOf = stockOf;
+  }
 
   void stop() {
     _userId = null;
@@ -115,12 +131,54 @@ class SyncEngine {
     _conn = null;
   }
 
-  /// Catalog and outlets; failures (usually offline) are ignored here.
+  /// The user's distributors changed while signed in.
+  void setStockOf(List<String> distributorIds) => _stockOf = distributorIds;
+
+  /// Catalog, outlets and stock; failures (usually offline) are ignored
+  /// here.
   Future<void> refreshReference() async {
     if (_userId == null) return;
     try {
       await reference.syncAll();
     } catch (_) {}
+    var ids = _stockOf;
+    if (ids.length > _maxStock) {
+      final opened = await _savedStock();
+      ids = ids.where(opened.contains).toList();
+    }
+    for (final id in ids) {
+      if (!await refreshStock(id)) return;
+    }
+  }
+
+  /// Reads [distributorId]'s stock again. False when it couldn't: the saved
+  /// figures stay as they were.
+  Future<bool> refreshStock(String distributorId) async {
+    if (!_stockOf.contains(distributorId)) return false;
+    try {
+      await reference.stock(distributorId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Set<String>> _savedStock() async {
+    final id = _db.distributorStock.distributorId;
+    final rows = await (_db.selectOnly(
+      _db.distributorStock,
+      distinct: true,
+    )..addColumns([id])).get();
+    return {for (final r in rows) r.read(id)!};
+  }
+
+  /// After a run: the server's figures replace the ones worked out here.
+  Future<void> _refreshMovedStock() async {
+    final ids = _stockMoved.toList();
+    _stockMoved.clear();
+    for (final id in ids) {
+      if (_userId == null || !await refreshStock(id)) return;
+    }
   }
 
   /// "Sync now": everything pending is due immediately.
@@ -140,6 +198,7 @@ class SyncEngine {
           nextAttemptAt: Value(null),
           lastErrorCode: Value(null),
           lastErrorMessage: Value(null),
+          shortProducts: Value(null),
         ),
       );
       await (_db.update(
@@ -233,13 +292,15 @@ class SyncEngine {
       do {
         _again = false;
         await _drain();
+        // Inside the loop: a record saved meanwhile still gets its pass.
+        final uid = _userId;
+        if (uid != null) await _sendTracking(uid);
       } while (_again);
-      final uid = _userId;
-      if (uid != null) await _sendTracking(uid);
     } finally {
       _running = false;
       await _scheduleRetry();
     }
+    await _refreshMovedStock();
   }
 
   /// Best effort: anything left waits for the next run.
@@ -343,9 +404,11 @@ class SyncEngine {
                 invoiceNo: Value(data['invoiceNo'] as String?),
                 total: Value(data['total'] as String),
                 itemCount: Value((data['itemCount'] as num).toInt()),
+                stockShort: Value(data['stockShort'] == true),
                 errorMessage: const Value(null),
               ),
             );
+            await _takeFromStock(row);
           case 'outlet':
             await _db
                 .into(_db.outlets)
@@ -355,6 +418,27 @@ class SyncEngine {
         }
         await (_db.delete(_db.outbox)..where((o) => o.id.equals(row.id))).go();
       });
+
+  /// The order left the queue, so its quantities come off the saved stock:
+  /// otherwise they'd seem to come back until the next refresh.
+  Future<void> _takeFromStock(OutboxEntry row) async {
+    final body = jsonDecode(row.payload) as Map<String, dynamic>;
+    final distributorId = body['distributorId'] as String;
+    _stockMoved.add(distributorId);
+    final s = _db.distributorStock;
+    for (final i in (body['items'] as List).cast<Map<String, dynamic>>()) {
+      await (_db.update(s)..where(
+            (t) =>
+                t.distributorId.equals(distributorId) &
+                t.productId.equals(i['productId'] as String),
+          ))
+          .write(
+            DistributorStockCompanion.custom(
+              qty: s.qty - Constant((i['qty'] as num).toInt()),
+            ),
+          );
+    }
+  }
 
   /// Returns true when the run should stop (we're offline or signed out).
   Future<bool> _onError(OutboxEntry row, ApiException e) async {
@@ -400,6 +484,22 @@ class SyncEngine {
       return false;
     }
 
+    // Only a changed order gets past this one. The phone's figures were
+    // old: read them again after this run.
+    if (e.code == 'STOCK_INSUFFICIENT' && row.kind == 'invoice') {
+      _stockMoved.add(
+        (jsonDecode(row.payload) as Map)['distributorId'] as String,
+      );
+      await _fail(
+        row,
+        e.code,
+        "The distributor doesn't hold enough of this order. Edit it to lower "
+        'the quantities, then it is sent again.',
+        short: e.shortProducts,
+      );
+      return false;
+    }
+
     // Which field the server refused, and why: without it a failed row
     // only says "Some fields are not valid" and can't be fixed.
     final fields = [
@@ -416,25 +516,34 @@ class SyncEngine {
     return false;
   }
 
-  Future<void> _fail(OutboxEntry row, String code, String message) =>
-      _db.transaction(() async {
-        await (_db.update(_db.outbox)..where((o) => o.id.equals(row.id))).write(
-          OutboxCompanion(
-            status: const Value('failed'),
-            attempts: Value(row.attempts + 1),
-            lastErrorCode: Value(code),
-            lastErrorMessage: Value(message),
-          ),
-        );
-        await (_db.update(
-          _db.localInvoices,
-        )..where((i) => i.id.equals(row.id))).write(
-          LocalInvoicesCompanion(
-            syncStatus: const Value('failed'),
-            errorMessage: Value(message),
-          ),
-        );
-      });
+  Future<void> _fail(
+    OutboxEntry row,
+    String code,
+    String message, {
+    List<ShortProduct> short = const [],
+  }) => _db.transaction(() async {
+    await (_db.update(_db.outbox)..where((o) => o.id.equals(row.id))).write(
+      OutboxCompanion(
+        status: const Value('failed'),
+        attempts: Value(row.attempts + 1),
+        lastErrorCode: Value(code),
+        lastErrorMessage: Value(message),
+        shortProducts: Value(
+          short.isEmpty
+              ? null
+              : jsonEncode([for (final p in short) p.toJson()]),
+        ),
+      ),
+    );
+    await (_db.update(
+      _db.localInvoices,
+    )..where((i) => i.id.equals(row.id))).write(
+      LocalInvoicesCompanion(
+        syncStatus: const Value('failed'),
+        errorMessage: Value(message),
+      ),
+    );
+  });
 
   Future<void> _reassignInvoiceId(OutboxEntry row) => _db.transaction(() async {
     final id = const Uuid().v4();

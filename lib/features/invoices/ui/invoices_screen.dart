@@ -17,6 +17,7 @@ import '../../auth/session_controller.dart';
 import '../../home/so_dashboard.dart';
 import '../data/invoice_models.dart';
 import '../data/invoice_repository.dart';
+import 'short_products.dart';
 import '../data/order_repository.dart';
 
 /// The Invoices tab (design guide §13.6): search, date chips, a status
@@ -517,7 +518,7 @@ class InvoiceRow extends StatelessWidget {
       return SoftCard(
         onTap: onTap,
         semanticLabel:
-            '${r.outletName}, $number, $when, ${r.isEstimate ? 'estimated ' : ''}${fmt.money(r.amount)}, ${pill.label}',
+            '${r.outletName}, $number, $when, ${r.isEstimate ? 'estimated ' : ''}${fmt.money(r.amount)}, ${pill.label}${r.stockShort ? ', short stock' : ''}',
         padding: const EdgeInsets.all(Space.x4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +535,12 @@ class InvoiceRow extends StatelessWidget {
               spacing: Space.x3,
               runSpacing: Space.x2,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [amount, if (r.isEstimate) estimated, pill],
+              children: [
+                amount,
+                if (r.isEstimate) estimated,
+                pill,
+                if (r.stockShort) shortStockPill,
+              ],
             ),
           ],
         ),
@@ -544,7 +550,7 @@ class InvoiceRow extends StatelessWidget {
     return SoftCard(
       onTap: onTap,
       semanticLabel:
-          '${r.outletName}, $number, $when, ${r.isEstimate ? 'estimated ' : ''}${fmt.money(r.amount)}, ${pill.label}',
+          '${r.outletName}, $number, $when, ${r.isEstimate ? 'estimated ' : ''}${fmt.money(r.amount)}, ${pill.label}${r.stockShort ? ', short stock' : ''}',
       padding: const EdgeInsets.all(Space.x4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,6 +585,10 @@ class InvoiceRow extends StatelessWidget {
               if (r.isEstimate) estimated,
               const SizedBox(height: Space.x1),
               pill,
+              if (r.stockShort) ...[
+                const SizedBox(height: Space.x1),
+                shortStockPill,
+              ],
             ],
           ),
         ],

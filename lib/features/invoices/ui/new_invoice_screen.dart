@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,23 +9,27 @@ import '../../../app/router.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart' as fmt;
 import '../../../core/format/money_math.dart';
+import '../../../core/network/api_exception.dart' show ShortProduct;
 import '../../../core/providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text.dart';
+import '../../../core/widgets/qty_control.dart';
 import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/session_controller.dart';
 import '../data/order_repository.dart';
+import '../data/stock.dart';
 import 'outlet_picker_screen.dart';
 import 'review_order_sheet.dart';
+import 'short_products.dart';
 import '../../../core/widgets/clock_warning.dart';
 
 /// New Invoice (outlets-invoices.md "App implementation"): pick the
 /// distributor (when there are several) and outlet, then quantities from the
-/// offline catalog. Works with no network; totals are estimates until the
-/// server prices the invoice.
+/// offline catalog, up to what the distributor holds (stock.md). Works with
+/// no network; totals are estimates until the server prices the invoice.
 class NewInvoiceScreen extends ConsumerStatefulWidget {
   const NewInvoiceScreen({super.key, this.initialOutlet, this.editId});
 
@@ -48,6 +51,10 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
   String? _categoryId; // null = all
   String _search = '';
   bool _loadingCatalog = false;
+  bool _loadingStock = false;
+
+  /// Review was tapped: the stock is being read again.
+  bool _checking = false;
 
   // Editing a failed invoice.
   bool get _editing => widget.editId != null;
@@ -77,6 +84,88 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       }
     }
     _ensureCatalog();
+    _loadStock();
+  }
+
+  bool get _seesStock {
+    final s = ref.read(sessionProvider);
+    return s is SignedIn && s.me.can('stock.view');
+  }
+
+  /// Reads the distributor's stock again; offline, the saved figures stay.
+  Future<void> _loadStock() async {
+    final id = _distributorId;
+    if (id == null || !_seesStock) return;
+    _loadingStock = true;
+    await ref.read(syncEngineProvider).refreshStock(id);
+    if (mounted && id == _distributorId) setState(() => _loadingStock = false);
+  }
+
+  Future<void> _refresh() async {
+    final engine = ref.read(syncEngineProvider);
+    await Future.wait([
+      engine.reference.syncAll().catchError((_) {}),
+      _loadStock(),
+    ]);
+  }
+
+  /// Checks the order against the stock as it is now (it may have changed
+  /// since the quantities were picked). True when it can go on.
+  Future<bool> _stockAllows(List<OrderLine> lines) async {
+    final id = _distributorId;
+    if (id == null || !_seesStock) return true;
+    setState(() => _checking = true);
+    // Not worth waiting for on a bad connection: the server checks too.
+    await ref
+        .read(syncEngineProvider)
+        .refreshStock(id)
+        .timeout(const Duration(seconds: 4), onTimeout: () => false);
+    final stock = await AvailableStock.read(
+      ref.read(databaseProvider),
+      id,
+      editing: widget.editId,
+    );
+    if (!mounted) return false;
+    setState(() => _checking = false);
+    final short = [
+      for (final l in lines)
+        if (stock?.of(l.product.id) case final a? when a < l.qty)
+          ShortProduct(
+            productId: l.product.id,
+            productName: l.product.name,
+            available: a,
+            requested: l.qty,
+          ),
+    ];
+    if (short.isEmpty) return true;
+    final lower = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        scrollable: true,
+        title: const Text('Not enough stock'),
+        content: ShortProductsList(short),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Lower to available'),
+          ),
+        ],
+      ),
+    );
+    if (lower == true && mounted) {
+      setState(() {
+        for (final p in short) {
+          p.available <= 0
+              ? _qty.remove(p.productId)
+              : _qty[p.productId] = p.available;
+        }
+      });
+    }
+    return false;
   }
 
   Future<void> _loadForEdit() async {
@@ -122,6 +211,7 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       _qty.addAll(_originalQty);
       _editLoading = false;
     });
+    _loadStock();
     // A product the server called inactive leaves the catalog on the next
     // refresh, and with it this order. Refresh now rather than wait.
     setState(() => _loadingCatalog = true);
@@ -153,7 +243,7 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       if (q <= 0) {
         _qty.remove(p.id);
       } else {
-        _qty[p.id] = q.clamp(1, 100000);
+        _qty[p.id] = q.clamp(1, _maxQty);
       }
     });
   }
@@ -197,6 +287,7 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
     final inv = _original;
     final outlet = _outlet;
     if (inv == null || outlet == null) return;
+    if (!await _stockAllows(lines) || !mounted) return;
     var stale = false;
     final saved = await showReviewOrderSheet(
       context,
@@ -243,6 +334,7 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       await _pickOutlet();
       return;
     }
+    if (!await _stockAllows(lines) || !mounted) return;
     final dist = session.me.distributors.firstWhere(
       (d) => d.id == _distributorId,
     );
@@ -314,6 +406,22 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
       counts[p.categoryId] = (counts[p.categoryId] ?? 0) + 1;
     }
 
+    final distId = _distributorId;
+    final stockNow = distId == null || !me.can('stock.view')
+        ? null
+        : ref.watch(
+            availableStockProvider((
+              distributorId: distId,
+              editing: widget.editId,
+            )),
+          );
+    final stock = stockNow?.value;
+    final stockUnknown =
+        stockNow != null &&
+        stockNow.hasValue &&
+        stock == null &&
+        !_loadingStock;
+
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return PopScope(
@@ -351,162 +459,191 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
                         body:
                             'Ask your manager to assign you a distributor before taking orders.',
                       )
-                    : CustomScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              Space.x4,
-                              Space.x2,
-                              Space.x4,
-                              0,
-                            ),
-                            sliver: SliverList.list(
-                              children: [
-                                const ClockWarning(
-                                  padding: EdgeInsets.only(bottom: Space.x4),
-                                ),
-                                if (_original?.errorMessage
-                                    case final why?) ...[
-                                  _Notice(text: why, danger: true),
-                                  const SizedBox(height: Space.x3),
-                                ],
-                                if (dropped.isNotEmpty) ...[
-                                  _Notice(
-                                    text:
-                                        'No longer sold, so taken off this order: ${dropped.join(', ')}.',
+                    : RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: _refresh,
+                        child: CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          slivers: [
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.x4,
+                                Space.x2,
+                                Space.x4,
+                                0,
+                              ),
+                              sliver: SliverList.list(
+                                children: [
+                                  const ClockWarning(
+                                    padding: EdgeInsets.only(bottom: Space.x4),
+                                  ),
+                                  if (_original?.errorMessage
+                                      case final why?) ...[
+                                    _Notice(text: why, danger: true),
+                                    const SizedBox(height: Space.x3),
+                                  ],
+                                  if (dropped.isNotEmpty) ...[
+                                    _Notice(
+                                      text:
+                                          'No longer sold, so taken off this order: ${dropped.join(', ')}.',
+                                    ),
+                                    const SizedBox(height: Space.x3),
+                                  ],
+                                  if (!_editing &&
+                                      me.distributors.length > 1) ...[
+                                    Text('Distributor', style: AppText.label),
+                                    const SizedBox(height: Space.x2),
+                                    SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Row(
+                                        children: [
+                                          for (final d in me.distributors)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: Space.x2,
+                                              ),
+                                              child: PillChip(
+                                                label: d.name,
+                                                selected:
+                                                    d.id == _distributorId,
+                                                onTap: () {
+                                                  if (d.id == _distributorId) {
+                                                    return;
+                                                  }
+                                                  // An outlet belongs to one
+                                                  // distributor: choose again.
+                                                  setState(() {
+                                                    _distributorId = d.id;
+                                                    _outlet = null;
+                                                  });
+                                                  _loadStock();
+                                                },
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: Space.x4),
+                                  ],
+                                  _OutletCard(
+                                    outlet: _outlet,
+                                    // The outlet can't change on an edit.
+                                    onTap: _editing ? null : _pickOutlet,
+                                  ),
+                                  const SectionHeader(title: 'Products'),
+                                  if (stockUnknown) ...[
+                                    const _Notice(
+                                      text:
+                                          "This distributor's stock isn't on "
+                                          'this phone yet. You can still take '
+                                          'the order: the server checks the '
+                                          'quantities when it syncs.',
+                                    ),
+                                    const SizedBox(height: Space.x3),
+                                  ] else if (stock != null) ...[
+                                    Text(
+                                      'Stock checked '
+                                      '${fmt.relative(stock.readAt)}. Your '
+                                      'unsent orders are already taken off.',
+                                      style: AppText.caption,
+                                    ),
+                                    const SizedBox(height: Space.x3),
+                                  ],
+                                  SearchPill(
+                                    hint: 'Search products',
+                                    onChanged: (v) =>
+                                        setState(() => _search = v),
                                   ),
                                   const SizedBox(height: Space.x3),
-                                ],
-                                if (!_editing &&
-                                    me.distributors.length > 1) ...[
-                                  Text('Distributor', style: AppText.label),
-                                  const SizedBox(height: Space.x2),
                                   SingleChildScrollView(
                                     scrollDirection: Axis.horizontal,
+                                    clipBehavior: Clip.none,
                                     child: Row(
                                       children: [
-                                        for (final d in me.distributors)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              right: Space.x2,
-                                            ),
-                                            child: PillChip(
-                                              label: d.name,
-                                              selected: d.id == _distributorId,
-                                              onTap: () {
-                                                if (d.id == _distributorId) {
-                                                  return;
-                                                }
-                                                // An outlet belongs to one
-                                                // distributor: choose again.
-                                                setState(() {
-                                                  _distributorId = d.id;
-                                                  _outlet = null;
-                                                });
-                                              },
-                                            ),
+                                        PillChip(
+                                          label: 'All',
+                                          count: products.length,
+                                          selected: _categoryId == null,
+                                          onTap: () => setState(
+                                            () => _categoryId = null,
                                           ),
+                                        ),
+                                        for (final c in categories)
+                                          if ((counts[c.id] ?? 0) > 0)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: Space.x2,
+                                              ),
+                                              child: PillChip(
+                                                label: c.name,
+                                                count: counts[c.id],
+                                                selected: _categoryId == c.id,
+                                                onTap: () => setState(
+                                                  () => _categoryId = c.id,
+                                                ),
+                                              ),
+                                            ),
                                       ],
                                     ),
                                   ),
                                   const SizedBox(height: Space.x4),
                                 ],
-                                _OutletCard(
-                                  outlet: _outlet,
-                                  // The outlet can't change on an edit.
-                                  onTap: _editing ? null : _pickOutlet,
-                                ),
-                                const SectionHeader(title: 'Products'),
-                                SearchPill(
-                                  hint: 'Search products',
-                                  onChanged: (v) => setState(() => _search = v),
-                                ),
-                                const SizedBox(height: Space.x3),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  clipBehavior: Clip.none,
-                                  child: Row(
-                                    children: [
-                                      PillChip(
-                                        label: 'All',
-                                        count: products.length,
-                                        selected: _categoryId == null,
-                                        onTap: () =>
-                                            setState(() => _categoryId = null),
-                                      ),
-                                      for (final c in categories)
-                                        if ((counts[c.id] ?? 0) > 0)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              left: Space.x2,
-                                            ),
-                                            child: PillChip(
-                                              label: c.name,
-                                              count: counts[c.id],
-                                              selected: _categoryId == c.id,
-                                              onTap: () => setState(
-                                                () => _categoryId = c.id,
-                                              ),
-                                            ),
+                              ),
+                            ),
+                            if (products.isEmpty)
+                              SliverToBoxAdapter(
+                                child: _loadingCatalog
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(Space.x12),
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                            color: AppColors.primary,
                                           ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: Space.x4),
-                              ],
-                            ),
-                          ),
-                          if (products.isEmpty)
-                            SliverToBoxAdapter(
-                              child: _loadingCatalog
-                                  ? const Padding(
-                                      padding: EdgeInsets.all(Space.x12),
-                                      child: Center(
-                                        child: CircularProgressIndicator(
-                                          color: AppColors.primary,
                                         ),
+                                      )
+                                    : const _Empty(
+                                        icon: AppIcons.offline,
+                                        title: 'Product list not downloaded',
+                                        body:
+                                            'Connect to the internet once to download the product list. After that, orders work offline.',
                                       ),
-                                    )
-                                  : const _Empty(
-                                      icon: AppIcons.offline,
-                                      title: 'Product list not downloaded',
-                                      body:
-                                          'Connect to the internet once to download the product list. After that, orders work offline.',
-                                    ),
-                            )
-                          else if (visible.isEmpty)
-                            const SliverToBoxAdapter(
-                              child: _Empty(
-                                icon: AppIcons.search,
-                                title: 'No products match',
-                                body: 'Try another name, or choose All.',
+                              )
+                            else if (visible.isEmpty)
+                              const SliverToBoxAdapter(
+                                child: _Empty(
+                                  icon: AppIcons.search,
+                                  title: 'No products match',
+                                  body: 'Try another name, or choose All.',
+                                ),
+                              )
+                            else
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  Space.x4,
+                                  0,
+                                  Space.x4,
+                                  bottomInset +
+                                      (lines.isEmpty ? Space.x6 : 120),
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: visible.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: Space.x3),
+                                  itemBuilder: (_, i) {
+                                    final p = visible[i];
+                                    return _ProductRow(
+                                      product: p,
+                                      qty: _qty[p.id] ?? 0,
+                                      available: stock?.of(p.id),
+                                      onChanged: (v) => _setQty(p, v),
+                                    );
+                                  },
+                                ),
                               ),
-                            )
-                          else
-                            SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                Space.x4,
-                                0,
-                                Space.x4,
-                                bottomInset + (lines.isEmpty ? Space.x6 : 120),
-                              ),
-                              sliver: SliverList.separated(
-                                itemCount: visible.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: Space.x3),
-                                itemBuilder: (_, i) {
-                                  final p = visible[i];
-                                  return _ProductRow(
-                                    product: p,
-                                    qty: _qty[p.id] ?? 0,
-                                    onChanged: (v) => _setQty(p, v),
-                                  );
-                                },
-                              ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -514,7 +651,11 @@ class _NewInvoiceScreenState extends ConsumerState<NewInvoiceScreen> {
         ),
         bottomNavigationBar: lines.isEmpty
             ? null
-            : _SummaryBar(lines: lines, onReview: () => _review(lines)),
+            : _SummaryBar(
+                lines: lines,
+                busy: _checking,
+                onReview: () => _review(lines),
+              ),
       ),
     );
   }
@@ -641,16 +782,22 @@ class _ProductRow extends StatelessWidget {
     required this.product,
     required this.qty,
     required this.onChanged,
+    this.available,
   });
 
   final ProductRow product;
   final int qty;
+
+  /// The most that can be ordered; null when the stock isn't known.
+  final int? available;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final p = product;
     final selected = qty > 0;
+    final a = available;
+    final tooMany = a != null && qty > a;
     final stacked = selected && isLargeText(context);
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -660,7 +807,11 @@ class _ProductRow extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(Radii.cardLg),
         border: Border.all(
-          color: selected ? AppColors.primary : AppColors.hairline,
+          color: tooMany
+              ? AppColors.danger
+              : selected
+              ? AppColors.primary
+              : AppColors.hairline,
           width: selected ? 1.5 : 1,
         ),
         boxShadow: Shadows.card,
@@ -717,159 +868,49 @@ class _ProductRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (a != null)
+                  Text(
+                    a == 0 ? 'None available' : 'Available: ${fmt.number(a)}',
+                    style: AppText.caption.copyWith(
+                      fontFeatures: AppText.tabular,
+                      color: tooMany ? AppColors.danger : null,
+                    ),
+                  ),
               ],
             ),
           ),
           const SizedBox(width: Space.x2, height: Space.x2),
           Semantics(
             container: true,
-            child: _QtyControl(name: p.name, qty: qty, onChanged: onChanged),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// `+` when zero; `− qty +` once added. Tapping the number lets the SO type
-/// a large quantity instead of tapping many times.
-class _QtyControl extends StatelessWidget {
-  const _QtyControl({
-    required this.name,
-    required this.qty,
-    required this.onChanged,
-  });
-
-  final String name;
-  final int qty;
-  final ValueChanged<int> onChanged;
-
-  Future<void> _type(BuildContext context) async {
-    final ctrl = TextEditingController(text: qty == 0 ? '' : '$qty');
-    final v = await showDialog<int>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(6),
-          ],
-          decoration: const InputDecoration(labelText: 'Quantity'),
-          onSubmitted: (s) => Navigator.pop(c, int.tryParse(s) ?? 0),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, int.tryParse(ctrl.text) ?? 0),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
-    if (v != null) onChanged(v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (qty == 0) {
-      return CircleIconButton(
-        icon: AppIcons.plus,
-        tooltip: 'Add $name',
-        onPressed: () => onChanged(1),
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(Radii.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _StepButton(
-            icon: AppIcons.minus,
-            tooltip: 'One less',
-            onTap: () => onChanged(qty - 1),
-          ),
-          Semantics(
-            button: true,
-            label: 'Quantity $qty. Tap to type',
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: () => _type(context),
-              borderRadius: BorderRadius.circular(Radii.chip),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
-                child: Center(
-                  child: Text(
-                    fmt.number(qty),
-                    style: AppText.bodyStrong.copyWith(
-                      fontFeatures: AppText.tabular,
-                    ),
-                  ),
-                ),
-              ),
+            child: QtyControl(
+              name: p.name,
+              qty: qty,
+              onChanged: onChanged,
+              max: a == null || a > _maxQty ? _maxQty : a,
+              maxText: a == null || a > _maxQty
+                  ? null
+                  : a == 0
+                  ? 'None available.'
+                  : 'Only ${fmt.number(a)} available.',
             ),
           ),
-          _StepButton(
-            icon: AppIcons.plus,
-            tooltip: 'One more',
-            onTap: () => onChanged(qty + 1),
-            filled: true,
-          ),
         ],
       ),
     );
   }
 }
 
-class _StepButton extends StatelessWidget {
-  const _StepButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.filled = false,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: filled ? AppColors.primary : Colors.transparent,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Icon(
-              icon,
-              size: 18,
-              color: filled ? AppColors.onPrimary : AppColors.fg,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// The most of one product an order takes.
+const _maxQty = 100000;
 
 class _SummaryBar extends StatelessWidget {
-  const _SummaryBar({required this.lines, required this.onReview});
+  const _SummaryBar({
+    required this.lines,
+    required this.onReview,
+    this.busy = false,
+  });
   final List<OrderLine> lines;
+  final bool busy;
   final VoidCallback onReview;
 
   @override
@@ -933,15 +974,17 @@ class _SummaryBar extends StatelessWidget {
               ),
               const SizedBox(width: Space.x2),
               FilledButton(
-                onPressed: onReview,
+                onPressed: busy ? null : onReview,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.surface,
                   foregroundColor: AppColors.primary,
+                  disabledBackgroundColor: AppColors.surface,
+                  disabledForegroundColor: AppColors.mutedFg,
                   shape: const StadiumBorder(),
                   minimumSize: const Size(0, 56),
                   padding: const EdgeInsets.symmetric(horizontal: Space.x6),
                 ),
-                child: const Text('Review'),
+                child: Text(busy ? 'Checking…' : 'Review'),
               ),
             ],
           ),
