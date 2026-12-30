@@ -103,7 +103,25 @@ final _dists = [
   },
 ];
 
-(int, Object?) _server(RequestOptions o, {(int, Object?)? onPost}) {
+Map<String, Object?> _product(String id, String name, String dp) => {
+  'id': id,
+  'name': name,
+  'brand': null,
+  'sku': 'SKU-$id',
+  'unit': 'pcs',
+  'category': {'id': 'c1', 'name': 'Cream'},
+  'mrp': '120.00',
+  'dp': dp,
+  'invoicePrice': '108.00',
+  'isActive': true,
+};
+
+/// [companyStock] null: the caller may not see it (403).
+(int, Object?) _server(
+  RequestOptions o, {
+  (int, Object?)? onPost,
+  Map<String, int>? companyStock = const {'p1': 1000, 'p2': 40},
+}) {
   if (o.method == 'POST') {
     if (onPost != null) return onPost;
     final b = o.data as Map;
@@ -117,7 +135,8 @@ final _dists = [
           'so': null,
           collection ? 'collectionDate' : 'saleDate':
               b[collection ? 'collectionDate' : 'saleDate'],
-          'amount': b['amount'],
+          // A sale's amount is worked out by the server.
+          'amount': b['amount'] ?? '51000.00',
           'method': b['method'],
           'reference': b['reference'],
           'note': b['note'],
@@ -135,6 +154,34 @@ final _dists = [
       {
         'data': _dists,
         'meta': {'total': 3},
+      },
+    ),
+    '/products' => (
+      200,
+      {
+        'data': [
+          _product('p2', 'Rose Soap 75g', '42.50'),
+          _product('p1', 'Choco Cream 100g', '102.00'),
+        ],
+        'meta': {'total': 2},
+      },
+    ),
+    '/stock/company' when companyStock == null => (
+      403,
+      {
+        'error': {'code': 'FORBIDDEN', 'message': 'Only Admins'},
+      },
+    ),
+    '/stock/company' => (
+      200,
+      {
+        'data': [
+          for (final e in companyStock!.entries)
+            {
+              'product': {'id': e.key, 'name': e.key},
+              'qty': e.value,
+            },
+        ],
       },
     ),
     '/distributors/stats' => (
@@ -269,6 +316,8 @@ void main() {
 
   Future<void> tapText(WidgetTester tester, String text) async {
     await reveal(tester, find.text(text));
+    await tester.ensureVisible(find.text(text));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(text));
     await settle(tester);
   }
@@ -276,6 +325,28 @@ void main() {
   Future<void> tapButton(WidgetTester tester, String label) async {
     await tester.ensureVisible(find.text(label).last);
     await tester.tap(find.text(label).last);
+    await settle(tester);
+  }
+
+  /// Picks [qty] of each product through the picker, typed in.
+  Future<void> addProducts(WidgetTester tester, Map<String, int> qty) async {
+    await tapText(tester, 'Add products');
+    for (final e in qty.entries) {
+      await tester.tap(find.byTooltip('Add ${e.key}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        '${e.value}',
+      );
+      await tester.tap(find.text('Done').last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.textContaining('Done · '));
     await settle(tester);
   }
 
@@ -287,18 +358,27 @@ void main() {
     expect(s.servedOn('2026-12-10'), isTrue);
     expect(const ServingSo('a', 'Arif', '').servedOn('2020-01-01'), isTrue);
 
+    // A sale never sends an amount: the server refuses it.
     const sale = NewLedgerEntry(
+      distributorId: 'd1',
+      date: '2026-12-10',
+      items: {'p1': 500, 'p2': 120},
+    );
+    expect(sale.toJson(LedgerKind.primary), {
+      'distributorId': 'd1',
+      'saleDate': '2026-12-10',
+      'items': [
+        {'productId': 'p1', 'qty': 500},
+        {'productId': 'p2', 'qty': 120},
+      ],
+    });
+    const paid = NewLedgerEntry(
       distributorId: 'd1',
       date: '2026-12-10',
       amount: '250000.00',
       method: 'cash',
     );
-    expect(sale.toJson(LedgerKind.primary), {
-      'distributorId': 'd1',
-      'saleDate': '2026-12-10',
-      'amount': '250000.00',
-    });
-    expect(sale.toJson(LedgerKind.collection), {
+    expect(paid.toJson(LedgerKind.collection), {
       'distributorId': 'd1',
       'collectionDate': '2026-12-10',
       'amount': '250000.00',
@@ -319,14 +399,24 @@ void main() {
     expect(find.textContaining('Outstanding now'), findsOneWidget);
     expect(find.textContaining('Today, '), findsOneWidget);
 
-    await enter(tester, 'Amount', '250000');
+    expect(find.text('Amount'), findsNothing);
+    await addProducts(tester, {'Choco Cream 100g': 500, 'Rose Soap 75g': 20});
+    await reveal(tester, find.text('Estimated total'));
+    // 500 × 102.00 + 20 × 42.50
+    expect(find.text(fmt.money('51850.00')), findsOneWidget);
+    expect(find.text('Company stock: 1,000'), findsOneWidget);
     await enter(tester, 'Reference (optional)', ' CH-5531 ');
     await tester.pump();
-    expect(find.text(fmt.money('250000.00')), findsOneWidget);
     await tapButton(tester, 'Record primary sale');
 
     // Asks first: records are never edited.
-    expect(find.text('Record ${fmt.money('250000.00')}?'), findsOneWidget);
+    expect(find.text('Record this primary sale?'), findsOneWidget);
+    expect(
+      find.textContaining(
+        '2 products, 520 units, about ${fmt.money('51850.00')} at DP',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.textContaining("Arif Hossain’s primary target"),
       findsOneWidget,
@@ -340,11 +430,15 @@ void main() {
       'distributorId': 'd1',
       'soId': 'arif',
       'saleDate': today(),
-      'amount': '250000.00',
+      'items': [
+        {'productId': 'p1', 'qty': 500},
+        {'productId': 'p2', 'qty': 20},
+      ],
       'reference': 'CH-5531',
     });
     expect(find.byType(RecordEntryScreen), findsNothing);
-    expect((popped.single as LedgerEntry).amount, '250000.00');
+    // The server's amount, not the estimate.
+    expect((popped.single as LedgerEntry).amount, '51000.00');
     await unmount(tester);
   });
 
@@ -416,8 +510,7 @@ void main() {
         ),
       ),
     );
-    await enter(tester, 'Amount', '5000');
-    await tester.pump();
+    await addProducts(tester, {'Choco Cream 100g': 5});
     await tapButton(tester, 'Record primary sale');
     await tapButton(tester, 'Record');
     expect(server.calls.where((c) => c.method == 'POST'), hasLength(1));
@@ -447,14 +540,121 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await settle(tester);
-    await enter(tester, 'Amount', '12');
-    await tester.pump();
+    await enter(tester, 'Reference (optional)', 'CH');
     await tester.pageBack();
     await settle(tester);
     expect(find.text('Discard this primary sale?'), findsOneWidget);
     await tester.tap(find.text('Discard'));
     await settle(tester);
     expect(find.byType(RecordEntryScreen), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('primary sale: nothing sent without a product', (tester) async {
+    final (server, _) = await pump(
+      tester,
+      const RecordEntryScreen(kind: LedgerKind.primary, distributorId: 'd1'),
+      _server,
+    );
+    await tapButton(tester, 'Record primary sale');
+    await reveal(tester, find.text('Add at least one product.'));
+    expect(server.calls.where((c) => c.method == 'POST'), isEmpty);
+    await unmount(tester);
+  });
+
+  testWidgets('no company stock shown to someone who may not see it', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const RecordEntryScreen(kind: LedgerKind.primary, distributorId: 'd1'),
+      (o) => _server(o, companyStock: null),
+    );
+    await addProducts(tester, {'Choco Cream 100g': 5});
+    expect(find.textContaining('Company stock'), findsNothing);
+    expect(find.text('Choco Cream 100g'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  for (final (what, code, details, line, problem) in [
+    (
+      'too little company stock',
+      'STOCK_INSUFFICIENT',
+      {
+        'holder': 'company',
+        'items': [
+          {
+            'productId': 'p2',
+            'productName': 'Rose Soap 75g',
+            'available': 40,
+            'requested': 60,
+          },
+        ],
+      },
+      'Only 40 in company stock.',
+      "The company doesn't hold enough",
+    ),
+    (
+      'a product no longer sold',
+      'PRODUCT_INACTIVE',
+      {
+        'productIds': ['p2'],
+      },
+      'No longer sold. Take it off.',
+      'are no longer sold',
+    ),
+  ]) {
+    testWidgets('refused for $what: said on its line until it changes', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const RecordEntryScreen(kind: LedgerKind.primary, distributorId: 'd1'),
+        (o) => _server(
+          o,
+          onPost: (
+            422,
+            {
+              'error': {'code': code, 'message': 'No', 'details': details},
+            },
+          ),
+        ),
+      );
+      await addProducts(tester, {'Choco Cream 100g': 5, 'Rose Soap 75g': 60});
+      await tapButton(tester, 'Record primary sale');
+      await tapButton(tester, 'Record');
+      expect(find.text(line), findsOneWidget);
+      await reveal(tester, find.textContaining(problem));
+      // One line only, and the form keeps everything.
+      expect(find.byType(RecordEntryScreen), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('One less').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('One less').last);
+      await settle(tester);
+      expect(find.text(line), findsNothing);
+      expect(find.text('59'), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('primary sale form and picker at 1.4× on a 360 dp phone', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const RecordEntryScreen(kind: LedgerKind.primary, distributorId: 'd1'),
+      _server,
+      textScale: 1.4,
+    );
+    await addProducts(tester, {
+      'Choco Cream 100g': 1000000,
+      'Rose Soap 75g': 1000000,
+    });
+    await reveal(tester, find.text('Estimated total'));
+    expect(find.text(fmt.money('144500000.00')), findsOneWidget);
+    await tapButton(tester, 'Record primary sale');
+    expect(find.text('Record this primary sale?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await unmount(tester);
   });
 

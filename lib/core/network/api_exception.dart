@@ -7,6 +7,38 @@ class FieldError {
   final String message;
 }
 
+/// One product of a `STOCK_INSUFFICIENT` refusal (docs/api/stock.md).
+class ShortProduct {
+  const ShortProduct({
+    required this.productId,
+    required this.productName,
+    required this.available,
+    required this.requested,
+  });
+  final String productId;
+  final String productName;
+  final int available;
+  final int requested;
+
+  /// Null when [j] isn't one.
+  static ShortProduct? tryParse(Object? j) {
+    if (j is! Map || j['productId'] is! String) return null;
+    return ShortProduct(
+      productId: j['productId'] as String,
+      productName: j['productName'] as String? ?? '',
+      available: (j['available'] as num?)?.toInt() ?? 0,
+      requested: (j['requested'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'productId': productId,
+    'productName': productName,
+    'available': available,
+    'requested': requested,
+  };
+}
+
 /// Every failed API call becomes this. Screens switch on [code], never on
 /// the server's message (overview §6.5).
 class ApiException implements Exception {
@@ -19,6 +51,8 @@ class ApiException implements Exception {
     this.method,
     this.path,
     this.retryAfterSeconds,
+    this.shortProducts = const [],
+    this.productIds = const [],
   });
 
   /// Network unreachable: keep offline work queued and retry later.
@@ -43,6 +77,12 @@ class ApiException implements Exception {
   /// From `details.retryAfterSeconds` on `429 TOO_MANY_REQUESTS`: wait this
   /// long before the user may try again. Never retry on your own.
   final int? retryAfterSeconds;
+
+  /// From `details.items` on `STOCK_INSUFFICIENT`: what is short.
+  final List<ShortProduct> shortProducts;
+
+  /// From `details.productIds`, e.g. on `PRODUCT_INACTIVE`.
+  final List<String> productIds;
 
   /// No answer from the server (offline, timeout or 5xx): safe to retry.
   bool get isRetryable =>
@@ -108,6 +148,16 @@ class ApiException implements Exception {
       if (raw is Map && raw['retryAfterSeconds'] is num) {
         retryAfter = (raw['retryAfterSeconds'] as num).toInt();
       }
+      final short = <ShortProduct>[];
+      final productIds = <String>[];
+      if (raw is Map) {
+        if (raw['items'] case final List<dynamic> items) {
+          short.addAll(items.map(ShortProduct.tryParse).nonNulls);
+        }
+        if (raw['productIds'] case final List<dynamic> ids) {
+          productIds.addAll(ids.whereType<String>());
+        }
+      }
       if (raw is List) {
         for (final d in raw) {
           if (d is Map && d['field'] is String) {
@@ -126,6 +176,8 @@ class ApiException implements Exception {
         method: method,
         path: path,
         retryAfterSeconds: retryAfter,
+        shortProducts: short,
+        productIds: productIds,
       );
     }
     return ApiException(

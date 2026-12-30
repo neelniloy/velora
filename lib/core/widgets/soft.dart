@@ -122,7 +122,11 @@ class CircleIconButton extends StatelessWidget {
                   Icon(
                     icon,
                     size: Sizes.icon,
-                    color: dark ? AppColors.onPrimary : AppColors.fg,
+                    color: dark
+                        ? AppColors.onPrimary
+                        : onPressed == null
+                        ? AppColors.textTertiary
+                        : AppColors.fg,
                   ),
                   if (dot)
                     Positioned(

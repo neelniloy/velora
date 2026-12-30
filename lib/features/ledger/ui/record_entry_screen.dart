@@ -15,11 +15,14 @@ import '../../../core/widgets/soft.dart';
 import '../../../core/widgets/soft_header.dart';
 import '../../auth/ui/auth_scaffold.dart' show FormErrorBox;
 import '../data/ledger.dart';
+import '../data/sale_products.dart';
+import 'sale_product_picker.dart';
 
 /// Record a primary sale or a collection (`*.create`,
 /// docs/api/primary-sales-collections.md "App implementation"): the
 /// distributor, whose target gets the credit, the date (today by default,
-/// never later), the amount, and for a collection how it was paid.
+/// never later), then the products and quantities of a sale (the server
+/// prices them at DP), or the amount of a collection and how it was paid.
 /// Records are never edited, so it asks before saving. Pops with the
 /// record.
 class RecordEntryScreen extends ConsumerStatefulWidget {
@@ -43,6 +46,12 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
   String? _soId;
   String? _method;
 
+  /// Primary sales: product id → quantity, in the order they were added.
+  final Map<String, int> _qty = {};
+
+  /// What the server said about a product, until its quantity changes.
+  Map<String, String> _lineErrors = const {};
+
   /// Something chosen by hand (the automatic picks aren't worth a
   /// "discard?").
   bool _picked = false;
@@ -65,7 +74,36 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
       _amount.text.isNotEmpty ||
       _reference.text.trim().isNotEmpty ||
       _note.text.trim().isNotEmpty ||
+      _qty.isNotEmpty ||
       _picked;
+
+  /// The picked products still sold. Only these are shown and sent.
+  List<(SaleProduct, int)> _lines(List<SaleProduct> products) {
+    final byId = {for (final p in products) p.id: p};
+    return [
+      for (final e in _qty.entries)
+        if (byId[e.key] case final p?) (p, e.value),
+    ];
+  }
+
+  void _setQty(String productId, int q) => setState(() {
+    q <= 0 ? _qty.remove(productId) : _qty[productId] = q;
+    _clear('items');
+    if (_lineErrors.containsKey(productId)) {
+      _lineErrors = {..._lineErrors}..remove(productId);
+    }
+  });
+
+  Future<void> _pickProducts(List<SaleProduct> products) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => SaleProductPicker(
+            products: products,
+            qty: _qty,
+            onChanged: _setQty,
+          ),
+        ),
+      );
 
   String? get _amountError {
     if (_amount.text.isEmpty) return 'Enter the amount.';
@@ -141,24 +179,29 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
     });
   }
 
-  Future<void> _save(LedgerDistributor? d) async {
+  Future<void> _save(
+    LedgerDistributor? d,
+    List<(SaleProduct, int)> lines,
+  ) async {
     setState(() {
       _submitted = true;
       _problem = null;
       _server = const {};
+      _lineErrors = const {};
     });
     final valid =
         d != null &&
-        _amountError == null &&
         _soError(d) == null &&
-        (!_collection || _method != null);
+        (_collection
+            ? _amountError == null && _method != null
+            : lines.isNotEmpty);
     if (!valid) {
       setState(() => _problem = 'Check the fields marked in red.');
       return;
     }
-    final amount = normalizeAmount(_amount.text)!;
+    final amount = _collection ? normalizeAmount(_amount.text)! : null;
     final so = _so(d);
-    if (!await _confirm(d, so, amount) || !mounted) return;
+    if (!await _confirm(d, so, amount, lines) || !mounted) return;
 
     setState(() => _saving = true);
     String? trimmed(TextEditingController c) =>
@@ -173,6 +216,7 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
               soId: so?.id,
               date: _date,
               amount: amount,
+              items: {for (final (p, q) in lines) p.id: q},
               method: _collection ? _method : null,
               reference: trimmed(_reference),
               note: trimmed(_note),
@@ -181,7 +225,18 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
       if (mounted) Navigator.of(context).pop(entry);
     } on ApiException catch (e) {
       if (!mounted) return;
+      // The figures on screen were old: show what the company holds now.
+      if (e.code == 'STOCK_INSUFFICIENT') ref.invalidate(saleProductsProvider);
       setState(() {
+        _lineErrors = {
+          if (e.code == 'STOCK_INSUFFICIENT')
+            for (final p in e.shortProducts)
+              p.productId: p.available <= 0
+                  ? 'The company has none in stock.'
+                  : 'Only ${fmt.number(p.available)} in company stock.',
+          if (e.code == 'PRODUCT_INACTIVE')
+            for (final id in e.productIds) id: 'No longer sold. Take it off.',
+        };
         _server = switch (e.code) {
           'DISTRIBUTOR_NOT_ASSIGNED' => {
             'soId':
@@ -189,7 +244,11 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
           },
           _ => {
             for (final f in e.fieldErrors.entries)
-              (f.key == widget.kind.dateField ? 'date' : f.key): f.value,
+              switch (f.key) {
+                final k when k == widget.kind.dateField => 'date',
+                final k when k.startsWith('items') => 'items',
+                final k => k,
+              }: f.value,
           },
         };
         _problem = switch (e.code) {
@@ -200,6 +259,13 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
           'NOT_FOUND' =>
             'Not saved. ${d.name} is no longer in your area. Pull to refresh '
                 'the list.',
+          'STOCK_INSUFFICIENT' =>
+            "Not saved. The company doesn't hold enough of the products "
+                'marked in red. Lower them, or ask for its stock to be '
+                'updated.',
+          'PRODUCT_INACTIVE' =>
+            'Not saved. The products marked in red are no longer sold. Take '
+                'them off.',
           _ when _server.isNotEmpty =>
             'Not saved. Check the fields marked in red.',
           _ => 'Not saved. ${friendlyError(e)}',
@@ -215,14 +281,23 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
   Future<bool> _confirm(
     LedgerDistributor d,
     ServingSo? so,
-    String amount,
+    String? amount,
+    List<(SaleProduct, int)> lines,
   ) async =>
       await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('Record ${fmt.money(amount)}?'),
+          scrollable: true,
+          title: Text(
+            amount == null
+                ? 'Record this primary sale?'
+                : 'Record ${fmt.money(amount)}?',
+          ),
           content: Text(
             [
+              if (amount == null)
+                '${_units(lines)}, about ${fmt.money(saleEstimate(lines))} at '
+                    "DP. The server's amount is final.",
               '${_collection ? 'Collection from' : 'Primary sale to'} '
                   '${d.name} on ${fmt.date(_date)}'
                   '${_collection ? ', ${paymentMethods[_method]}' : ''}.',
@@ -246,6 +321,11 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
       ) ??
       false;
 
+  /// `2 products, 620 units`.
+  static String _units(List<(SaleProduct, int)> lines) =>
+      '${lines.length} ${lines.length == 1 ? 'product' : 'products'}, '
+      '${fmt.number(lines.fold<int>(0, (s, l) => s + l.$2))} units';
+
   Future<bool> _confirmDiscard() async =>
       await showDialog<bool>(
         context: context,
@@ -266,6 +346,76 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
       ) ??
       false;
 
+  /// What was supplied: the lines, and what they come to at today's DP.
+  Widget _productsCard(
+    AsyncValue<List<SaleProduct>> products,
+    List<(SaleProduct, int)> lines,
+  ) => SoftCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Products', style: AppText.label),
+        const SizedBox(height: Space.x2),
+        ...switch (products) {
+          AsyncValue(hasValue: true, :final value!) => [
+            for (final (p, q) in lines) ...[
+              SaleProductLine(
+                product: p,
+                qty: q,
+                onChanged: (v) => _setQty(p.id, v),
+                error: _lineErrors[p.id],
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: Space.x3),
+                child: Divider(height: 1, color: AppColors.border),
+              ),
+            ],
+            OutlinedButton.icon(
+              onPressed: _saving ? null : () => _pickProducts(value),
+              style: OutlinedButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: const Icon(AppIcons.plus, size: Sizes.icon),
+              label: Text(lines.isEmpty ? 'Add products' : 'Add more'),
+            ),
+            if (lines.isNotEmpty) ...[
+              const SizedBox(height: Space.x4),
+              Text('Estimated total', style: AppText.caption),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  fmt.money(saleEstimate(lines)),
+                  style: AppText.figureM,
+                ),
+              ),
+              Text(
+                "At today's DP. The server's amount is final.",
+                style: AppText.caption,
+              ),
+            ],
+            if (_err(
+                  'items',
+                  lines.isEmpty ? 'Add at least one product.' : null,
+                )
+                case final e?) ...[
+              const SizedBox(height: Space.x2),
+              _FieldError(e),
+            ],
+          ],
+          AsyncError(:final error) => [
+            _Retry(
+              message: friendlyError(error),
+              onRetry: () => ref.invalidate(saleProductsProvider),
+            ),
+          ],
+          _ => const [LinearProgressIndicator(color: AppColors.primary)],
+        },
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final kind = widget.kind;
@@ -279,6 +429,8 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
         (dists.length == 1 ? dists.single : null);
     final serving = d == null ? const <ServingSo>[] : _serving(d);
     final amount = normalizeAmount(_amount.text);
+    final productsAsync = _collection ? null : ref.watch(saleProductsProvider);
+    final lines = _lines(productsAsync?.value ?? const []);
 
     return PopScope(
       canPop: !_dirty || _saving,
@@ -436,39 +588,43 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
                       ),
                     ),
                     const SizedBox(height: Space.x4),
-                    SoftCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AppTextField(
-                            label: 'Amount',
-                            hint: '0',
-                            prefixText: '${fmt.taka} ',
-                            controller: _amount,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
+                    if (productsAsync != null)
+                      _productsCard(productsAsync, lines)
+                    else
+                      SoftCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppTextField(
+                              label: 'Amount',
+                              hint: '0',
+                              prefixText: '${fmt.taka} ',
+                              controller: _amount,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[0-9.]'),
+                                ),
+                                TextInputFormatter.withFunction(
+                                  (old, next) =>
+                                      RegExp(
+                                        r'^\d{0,12}(\.\d{0,2})?$',
+                                      ).hasMatch(next.text)
+                                      ? next
+                                      : old,
+                                ),
+                              ],
+                              helper: amount != null && amount != '0.00'
+                                  ? fmt.money(amount)
+                                  : null,
+                              errorText: _err('amount', _amountError),
+                              textInputAction: TextInputAction.next,
+                              onChanged: (_) =>
+                                  setState(() => _clear('amount')),
                             ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'[0-9.]'),
-                              ),
-                              TextInputFormatter.withFunction(
-                                (old, next) =>
-                                    RegExp(
-                                      r'^\d{0,12}(\.\d{0,2})?$',
-                                    ).hasMatch(next.text)
-                                    ? next
-                                    : old,
-                              ),
-                            ],
-                            helper: amount != null && amount != '0.00'
-                                ? fmt.money(amount)
-                                : null,
-                            errorText: _err('amount', _amountError),
-                            textInputAction: TextInputAction.next,
-                            onChanged: (_) => setState(() => _clear('amount')),
-                          ),
-                          if (_collection) ...[
                             const SizedBox(height: Space.x5),
                             Text('Paid by', style: AppText.label),
                             const SizedBox(height: Space.x2),
@@ -499,9 +655,8 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
                               _FieldError(e),
                             ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
                     const SizedBox(height: Space.x4),
                     SoftCard(
                       child: Column(
@@ -549,7 +704,11 @@ class _RecordEntryScreenState extends ConsumerState<RecordEntryScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.x4),
                   child: FilledButton(
-                    onPressed: _saving ? null : () => _save(d),
+                    onPressed:
+                        _saving ||
+                            (productsAsync != null && !productsAsync.hasValue)
+                        ? null
+                        : () => _save(d, lines),
                     style: FilledButton.styleFrom(
                       shape: const StadiumBorder(),
                       minimumSize: const Size.fromHeight(56),

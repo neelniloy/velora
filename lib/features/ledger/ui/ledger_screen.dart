@@ -760,6 +760,16 @@ class LedgerEntrySheet extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: Space.x2),
                 child: FactRow(label: label, value: value, labelWidth: 110),
               ),
+            if (e.items.isNotEmpty) ...[
+              const SizedBox(height: Space.x2),
+              Text(
+                '${e.items.length} '
+                '${e.items.length == 1 ? 'product' : 'products'}',
+                style: AppText.caption,
+              ),
+              const SizedBox(height: Space.x2),
+              for (final i in e.items) _ItemRow(i),
+            ],
             if (e.note != null) ...[
               const SizedBox(height: Space.x2),
               Text('Note', style: AppText.caption),
@@ -806,6 +816,34 @@ class LedgerEntrySheet extends ConsumerWidget {
   }
 }
 
+/// A primary sale's product: `500 × ৳ 102.00` and what it came to.
+class _ItemRow extends StatelessWidget {
+  const _ItemRow(this.item);
+  final LedgerItem item;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.x3),
+    child: AdaptiveTrailing(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      main: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.productName, style: AppText.body),
+          Text(
+            '${fmt.number(item.qty)} × ${fmt.money(item.unitPrice)}',
+            style: AppText.caption.copyWith(fontFeatures: AppText.tabular),
+          ),
+        ],
+      ),
+      trailing: Text(
+        fmt.money(item.lineTotal),
+        style: AppText.body.copyWith(fontFeatures: AppText.tabular),
+      ),
+    ),
+  );
+}
+
 class _VoidDialog extends ConsumerStatefulWidget {
   const _VoidDialog({required this.entry, required this.kind});
   final LedgerEntry entry;
@@ -845,24 +883,39 @@ class _VoidDialogState extends ConsumerState<_VoidDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e is ApiException && e.code == 'CONFLICT'
-            ? 'This entry is already void.'
-            : friendlyError(e);
+        _error = switch (e) {
+          ApiException(code: 'CONFLICT') => 'This entry is already void.',
+          ApiException(code: 'STOCK_INSUFFICIENT') => _soldAlready(e),
+          _ => friendlyError(e),
+        };
       });
     }
+  }
+
+  /// The goods can't go back: the distributor doesn't hold them any more.
+  String _soldAlready(ApiException e) {
+    final short = [
+      for (final p in e.shortProducts)
+        '${p.productName} (${fmt.number(p.available)} left of '
+            '${fmt.number(p.requested)})',
+    ];
+    return "Not voided. ${widget.entry.distributorName} has already sold "
+        'some of these goods${short.isEmpty ? '' : ': ${short.join(', ')}'}. '
+        "An Admin has to correct the distributor's stock first.";
   }
 
   @override
   Widget build(BuildContext context) {
     final noun = _capital(widget.kind.noun);
     return AlertDialog(
+      scrollable: true,
       title: Text('Void this ${widget.kind.noun}?'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "${fmt.money(widget.entry.amount)} for ${widget.entry.distributorName}. It stays on record but no longer counts in any total or balance. This can't be undone; enter it again if needed.",
+            "${fmt.money(widget.entry.amount)} for ${widget.entry.distributorName}. It stays on record but no longer counts in any total or balance.${widget.entry.items.isEmpty ? '' : ' The goods go back to the company\'s stock.'} This can't be undone; enter it again if needed.",
             style: AppText.body,
           ),
           const SizedBox(height: Space.x4),
@@ -878,6 +931,7 @@ class _VoidDialogState extends ConsumerState<_VoidDialog> {
               labelText: 'Reason',
               hintText: 'e.g. Duplicate entry',
               errorText: _error,
+              errorMaxLines: 8,
             ),
           ),
         ],

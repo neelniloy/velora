@@ -54,6 +54,28 @@ const paymentMethods = {
   'other': 'Other',
 };
 
+/// One product of a primary sale, priced by the server when recorded.
+class LedgerItem {
+  const LedgerItem({
+    required this.productName,
+    required this.unitPrice,
+    required this.qty,
+    required this.lineTotal,
+  });
+
+  final String productName;
+  final String unitPrice;
+  final int qty;
+  final String lineTotal;
+
+  factory LedgerItem.fromJson(Map<String, dynamic> j) => LedgerItem(
+    productName: j['productName'] as String? ?? '',
+    unitPrice: j['unitPrice'] as String? ?? '0.00',
+    qty: (j['qty'] as num?)?.toInt() ?? 0,
+    lineTotal: j['lineTotal'] as String? ?? '0.00',
+  );
+}
+
 class LedgerEntry {
   const LedgerEntry({
     required this.id,
@@ -69,6 +91,7 @@ class LedgerEntry {
     required this.voidReason,
     required this.recordedBy,
     required this.createdAt,
+    this.items = const [],
   });
 
   final String id;
@@ -90,6 +113,9 @@ class LedgerEntry {
   final String? voidReason;
   final String? recordedBy;
   final DateTime? createdAt;
+
+  /// Primary sales only; empty on one recorded before stock existed.
+  final List<LedgerItem> items;
 
   String? get methodLabel => method == null
       ? null
@@ -116,6 +142,10 @@ class LedgerEntry {
       voidReason: blank(j['voidReason']),
       recordedBy: (j['recordedBy'] as Map?)?['name'] as String?,
       createdAt: DateTime.tryParse(j['createdAt'] as String? ?? ''),
+      items: [
+        for (final i in (j['items'] as List?) ?? const [])
+          if (i is Map) LedgerItem.fromJson(i.cast()),
+      ],
     );
   }
 }
@@ -197,13 +227,16 @@ class LedgerDistributor {
       );
 }
 
-/// A primary sale or collection to record. Amount as the API wants it
-/// (`"250000.00"`); [soId] null lets the server credit whoever served.
+/// A primary sale or collection to record: a sale has [items] and the
+/// server works out its amount (sending one is refused); a collection has
+/// its [amount] as the API wants it (`"250000.00"`). [soId] null lets the
+/// server credit whoever served.
 class NewLedgerEntry {
   const NewLedgerEntry({
     required this.distributorId,
     required this.date,
-    required this.amount,
+    this.amount,
+    this.items = const {},
     this.soId,
     this.method,
     this.reference,
@@ -215,7 +248,12 @@ class NewLedgerEntry {
 
   /// `YYYY-MM-DD`, not after today.
   final String date;
-  final String amount;
+
+  /// Collections only.
+  final String? amount;
+
+  /// Primary sales only: product id → quantity.
+  final Map<String, int> items;
 
   /// Collections only: a key of [paymentMethods].
   final String? method;
@@ -226,8 +264,14 @@ class NewLedgerEntry {
     'distributorId': distributorId,
     'soId': ?soId,
     kind.dateField: date,
-    'amount': amount,
-    if (kind == LedgerKind.collection) 'method': method,
+    if (kind == LedgerKind.primary)
+      'items': [
+        for (final e in items.entries) {'productId': e.key, 'qty': e.value},
+      ]
+    else ...{
+      'amount': amount,
+      'method': method,
+    },
     'reference': ?reference,
     'note': ?note,
   };
