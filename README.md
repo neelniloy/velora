@@ -18,7 +18,7 @@ Build-time settings (`--dart-define`):
 
 | Name | Default | |
 |---|---|---|
-| `API_BASE_URL` | `https://api.200.97.182.142.sslip.io/api/v1` | Live API with demo data until launch. Exact fields are in Swagger at `/api/docs` |
+| `API_BASE_URL` | `https://api.veloraglobal.com.bd/api/v1` | Live API with demo data until launch. Exact fields are in Swagger at `/api/docs` |
 | `SENTRY_DSN` | empty (reporting off) | Our self-hosted GlitchTip DSN |
 | `APP_ENV` | `development` | Tags error reports |
 
