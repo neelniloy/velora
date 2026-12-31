@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -32,9 +33,19 @@ ProductRow _product(String id, String price) => ProductRow(
 /// Editing an invoice the server turned down (offline-sync.md: "Product
 /// deactivated while offline → the SO edits the order").
 void main() {
+  /// Waits for [done], however busy the PC is.
+  Future<void> until(FutureOr<bool> Function() done) async {
+    for (var i = 0; i < 1500; i++) {
+      if (await done()) return;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    fail('waited too long');
+  }
+
   late AppDatabase db;
   late FakeServer server;
   late OrderRepository repo;
+  late SyncEngine engine;
   var reply = (422, <String, Object?>{});
 
   setUp(() async {
@@ -59,7 +70,7 @@ void main() {
       dio: Dio(BaseOptions(baseUrl: 'https://api.test/api/v1'))
         ..httpClientAdapter = server,
     )..setTokens(const TokenPair('at', 'rt'));
-    final engine = SyncEngine(db: db, api: api)..debugSetUser(_me);
+    engine = SyncEngine(db: db, api: api)..debugSetUser(_me);
     repo = OrderRepository(db, engine);
 
     await db
@@ -111,16 +122,14 @@ void main() {
   });
   tearDown(() async {
     // Let the send the edit started finish before the database closes.
+    engine.stop();
+    await until(() => !engine.debugRunning);
     await Future<void>.delayed(const Duration(milliseconds: 100));
     await db.close();
   });
 
-  Future<void> sent() async {
-    for (var i = 0; i < 100; i++) {
-      if ((await db.select(db.outbox).get()).isEmpty) return;
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  }
+  Future<void> sent() =>
+      until(() async => (await db.select(db.outbox).get()).isEmpty);
 
   test('a failed invoice can be loaded for editing', () async {
     final found = await repo.failedInvoice('i-1');
@@ -151,6 +160,49 @@ void main() {
     expect(inv.syncStatus, 'synced');
     expect(inv.invoiceNo, 'INV-2612-000009');
     expect(inv.errorMessage, isNull);
+  });
+
+  test('refused for stock: the edit is sent as taken now, same id', () async {
+    await (db.update(db.outbox)..where((o) => o.id.equals('i-1'))).write(
+      const OutboxCompanion(lastErrorCode: Value('STOCK_INSUFFICIENT')),
+    );
+    // The first send meets a busy server, so there is an automatic retry.
+    final accepted = reply;
+    reply = (
+      503,
+      {
+        'error': <String, Object?>{'code': 'INTERNAL_ERROR'},
+      },
+    );
+    final before = DateTime.now().toUtc();
+    await repo.resendEdited(
+      id: 'i-1',
+      lines: [OrderLine(_product('p1', '108.00'), 2)],
+    );
+    final after = DateTime.now().toUtc();
+    await until(
+      () async => (await db.select(db.outbox).getSingle()).attempts > 0,
+    );
+    final first = Map.of(server.calls.first.data as Map);
+    expect(first['id'], 'i-1');
+    expect(first['lat'], 23.75);
+    final taken = DateTime.parse(first['clientCreatedAt'] as String);
+    expect(taken.isBefore(before), isFalse);
+    expect(taken.isAfter(after), isFalse);
+
+    // The list shows (and sorts by) the new time.
+    final inv = await db.select(db.localInvoices).getSingle();
+    expect(inv.clientCreatedAt.difference(taken).inSeconds.abs(), lessThan(2));
+
+    // The retry keeps the time of the edit.
+    reply = accepted;
+    await engine.syncNow();
+    await sent();
+    expect(server.count('/invoices'), greaterThan(1));
+    expect(
+      server.calls.map((c) => (c.data as Map)['clientCreatedAt']).toSet(),
+      {first['clientCreatedAt']},
+    );
   });
 
   test('the local copy shows the edit while it waits', () async {

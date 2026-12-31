@@ -122,6 +122,10 @@ class SyncEngine {
     _stockOf = stockOf;
   }
 
+  /// Tests: is a send still going on (and using the database)?
+  @visibleForTesting
+  bool get debugRunning => _running;
+
   void stop() {
     _userId = null;
     _retry?.cancel();

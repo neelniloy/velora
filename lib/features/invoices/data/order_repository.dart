@@ -98,8 +98,12 @@ class OrderRepository {
 
   /// The SO fixed an invoice the server turned down (offline-sync.md:
   /// "`PRODUCT_INACTIVE` → the SO edits the order"). Replaces its lines and
-  /// note and queues it again with the same id, outlet, time and location:
-  /// a rejected invoice was never created, so the id is still free.
+  /// note and queues it again with the same id, outlet and location: a
+  /// rejected invoice was never created, so the id is still free.
+  ///
+  /// It keeps its time too, except when it was refused for stock (M-07):
+  /// the edit is a new decision, taken now. With the old time the server
+  /// would take it for an offline order and skip the stock check (BR-12.4).
   /// Returns false, changing nothing, unless it is still failed.
   Future<bool> resendEdited({
     required String id,
@@ -126,6 +130,12 @@ class OrderRepository {
           for (final l in lines) {'productId': l.product.id, 'qty': l.qty},
         ];
       if (keepNote != null) body['note'] = keepNote;
+      final retaken = row.lastErrorCode == 'STOCK_INSUFFICIENT'
+          ? DateTime.now().toUtc()
+          : null;
+      if (retaken != null) {
+        body['clientCreatedAt'] = retaken.toIso8601String();
+      }
       await (_db.update(_db.outbox)..where((o) => o.id.equals(id))).write(
         OutboxCompanion(
           payload: Value(jsonEncode(body)),
@@ -141,6 +151,7 @@ class OrderRepository {
         _db.localInvoices,
       )..where((i) => i.id.equals(id))).write(
         LocalInvoicesCompanion(
+          clientCreatedAt: Value.absentIfNull(retaken),
           note: Value(keepNote),
           linesJson: Value(_linesJson(lines)),
           itemCount: Value(lines.length),
