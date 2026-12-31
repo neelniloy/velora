@@ -60,8 +60,28 @@ class _Session extends SessionController {
   SessionState build() => SignedIn(_me);
 }
 
-/// A business date [n] days from today.
-String _day(int n) => fmt.apiDate(DateTime.now().add(Duration(days: n)));
+/// A business date [n] days from today. In the last days of December the
+/// coming ones start on 1 January, so no range crosses the year by chance.
+String _day(int n) {
+  final now = DateTime.now();
+  final year = fmt.dhakaNow().year;
+  final late = !fmt
+      .apiDate(now.add(const Duration(days: 13)))
+      .startsWith('$year');
+  return n > 0 && late
+      ? fmt.apiDate(DateTime.utc(year, 12, 31 + n))
+      : fmt.apiDate(now.add(Duration(days: n)));
+}
+
+/// 30 December to 3 January, always ahead of today.
+final int _oldYear = fmt.dhakaNow().year + 1;
+final int _newYear = _oldYear + 1;
+final Map<String, Object?> _crossing = {
+  'startDate': '$_oldYear-12-30',
+  'endDate': '$_newYear-01-03',
+  'days': 5,
+  'year': _oldYear,
+};
 
 Map<String, dynamic> _app(
   String id, {
@@ -124,6 +144,7 @@ void main() {
   late FakeServer server;
   late Directory tmp;
   late List<dynamic> balances, mine;
+  late Map<int, List<dynamic>> balancesOf; // a year with its own
   late Map<String, dynamic> one;
   (int, Object?)? refusal; // for POST and PATCH
   var offline = false;
@@ -135,6 +156,7 @@ void main() {
     refusal = null;
     offline = false;
     toPick = [];
+    balancesOf = {};
     balances = [
       {
         'leaveType': {'id': 'casual', 'name': 'Casual'},
@@ -160,7 +182,10 @@ void main() {
       if (o.method != 'GET') return refusal ?? (200, {'data': one});
       return switch (o.path) {
         '/leave/types' => (200, {'data': _types}),
-        '/leave/balance' => (200, {'data': balances}),
+        '/leave/balance' => (
+          200,
+          {'data': balancesOf[o.queryParameters['year']] ?? balances},
+        ),
         '/leave/applications/mine/stats' => (
           200,
           {
@@ -293,13 +318,14 @@ void main() {
     String typeId = 'casual',
     int from = 3,
     int to = 5,
+    Map<String, Object?>? dates,
     String reason = 'Family programme at home',
     List<String> kept = const [],
   }) => LeaveRepository(api(), db).saveDraft(editId, {
     'updatedAt': updatedAt,
     'typeId': typeId,
-    'start': _day(from),
-    'end': _day(to),
+    'start': dates?['startDate'] ?? _day(from),
+    'end': dates?['endDate'] ?? _day(to),
     'reason': reason,
     'kept': kept,
     'files': <Object?>[],
@@ -318,6 +344,13 @@ void main() {
       expect(leaveDays('2026-12-30', '2027-01-02'), 4);
       expect(leaveDays('2028-02-28', '2028-03-01'), 3);
       expect(leaveDays('2027-03-05', '2027-03-04'), 0);
+    });
+
+    test('days by year: split at 31 December', () {
+      expect(leaveDaysByYear('2026-12-30', '2027-01-03'), {2026: 2, 2027: 3});
+      expect(leaveDaysByYear('2026-12-31', '2027-01-01'), {2026: 1, 2027: 1});
+      expect(leaveDaysByYear('2026-12-01', '2026-12-31'), {2026: 31});
+      expect(leaveDaysByYear('2027-01-01', '2027-01-01'), {2027: 1});
     });
 
     test('cancel: waiting, or approved and not started', () {
@@ -467,6 +500,95 @@ void main() {
       expect(find.text('10 days requested, 7 available'), findsOneWidget);
       await tap(tester, find.text('Send request'));
       expect(writes(), isEmpty);
+    });
+
+    /// Casual days of one year.
+    List<dynamic> casual({required int available, int pending = 0}) => [
+      {
+        'leaveType': {'id': 'casual', 'name': 'Casual'},
+        'totalAllowed': 10,
+        'carryForward': 0,
+        'used': 10 - available,
+        'available': available,
+        'pending': pending,
+      },
+    ];
+
+    testWidgets('across 31 December: each year pays for its own days', (
+      tester,
+    ) async {
+      // 5 days in all: more than the old year has left, but only 2 are its.
+      balancesOf = {
+        _oldYear: casual(available: 2),
+        _newYear: casual(available: 10),
+      };
+      await draft(dates: _crossing);
+      await pump(tester, '/leave/new');
+      expect(find.text('5 days in all'), findsOneWidget);
+      expect(
+        find.text(
+          '$_oldYear: 2 days · 0 of 10 Casual days left after this, once '
+          'approved',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          '$_newYear: 3 days · 7 of 10 Casual days left after this, once '
+          'approved',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('$_oldYear: 2 left'), findsOneWidget);
+      expect(find.text('$_newYear: 10 left'), findsOneWidget);
+      await tap(tester, find.text('Send request'));
+      expect(fields(sent('POST'))['endDate'], '$_newYear-01-03');
+    });
+
+    testWidgets('across 31 December: one year over is enough to stop it', (
+      tester,
+    ) async {
+      balancesOf = {
+        _oldYear: casual(available: 10),
+        _newYear: casual(available: 2),
+      };
+      await draft(dates: _crossing);
+      await pump(tester, '/leave/new');
+      expect(
+        find.text('$_newYear: 3 days requested, 2 available'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('$_oldYear: 2 days · 8 of 10'), findsOne);
+      await tap(tester, find.text('Send request'));
+      expect(writes(), isEmpty);
+    });
+
+    testWidgets('across 31 December: the warning is for its own year', (
+      tester,
+    ) async {
+      balancesOf = {
+        _oldYear: casual(available: 10, pending: 3),
+        _newYear: casual(available: 4, pending: 2),
+      };
+      await draft(dates: _crossing);
+      await pump(tester, '/leave/new');
+      expect(
+        find.textContaining('already have 2 days of $_newYear waiting'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('of $_oldYear waiting'), findsNothing);
+    });
+
+    testWidgets('editing one across 31 December: its own days in each year '
+        "aren't counted twice", (tester) async {
+      one = _app('a1', extra: _crossing);
+      balancesOf = {
+        _oldYear: casual(available: 2, pending: 2),
+        _newYear: casual(available: 3, pending: 3),
+      };
+      await pump(tester, '/leave/a1/edit');
+      expect(find.text('5 days in all'), findsOneWidget);
+      expect(find.textContaining('waiting for approval'), findsNothing);
     });
 
     testWidgets('waiting requests already use the balance up: a warning', (
@@ -621,6 +743,12 @@ void main() {
   });
 
   group('detail', () {
+    testWidgets('across 31 December: the days of each year', (tester) async {
+      one = _app('a1', extra: _crossing);
+      await pump(tester, '/leave/a1');
+      expect(find.text('$_oldYear: 2 days, $_newYear: 3 days'), findsOne);
+    });
+
     testWidgets('rejected: the comment, who and when; no buttons', (
       tester,
     ) async {
@@ -709,7 +837,9 @@ void main() {
         'attachments': [_doc('d1', 'a rather long document name.pdf')],
       },
     );
-    await draft();
+    // Across 31 December: the longest the form and the request get.
+    one = {...one, ..._crossing};
+    await draft(dates: _crossing);
     for (final route in [
       '/leave',
       '/leave/new',

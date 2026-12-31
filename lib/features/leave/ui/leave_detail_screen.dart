@@ -178,7 +178,15 @@ class _LeaveDetailScreenState extends ConsumerState<LeaveDetailScreen> {
             if (!mine) FactRow(label: 'Employee', value: a.userName),
             FactRow(label: 'Dates', value: leaveDates(a.startDate, a.endDate)),
             FactRow(label: 'Days', value: daysText(a.days)),
-            FactRow(label: 'Counted in', value: '${a.year}'),
+            FactRow(
+              label: 'Counted in',
+              value: a.daysByYear.length == 1
+                  ? '${a.year}'
+                  : [
+                      for (final e in a.daysByYear.entries)
+                        '${e.key}: ${daysText(e.value)}',
+                    ].join(', '),
+            ),
             const SizedBox(height: Space.x3),
             Text('Reason', style: AppText.caption),
             Text(a.reason, style: AppText.body),

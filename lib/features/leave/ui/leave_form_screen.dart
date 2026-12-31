@@ -286,7 +286,11 @@ class _FormState extends ConsumerState<_Form> {
   int? get _days =>
       _start == null || _end == null ? null : leaveDays(_start!, _end!);
 
-  int get _year => int.parse((_start ?? _today).substring(0, 4));
+  /// The days asked for in each year they fall in. Without valid dates:
+  /// the first day's year (or this one), 0 days.
+  Map<int, int> get _byYear => (_days ?? 0) > 0
+      ? leaveDaysByYear(_start!, _end!)
+      : {int.parse((_start ?? _today).substring(0, 4)): 0};
 
   int get _fileCount => _kept.length + _files.length;
 
@@ -423,13 +427,12 @@ class _FormState extends ConsumerState<_Form> {
     }
   }
 
-  Future<void> _send(LeaveBalance? balance) async {
+  Future<void> _send({required bool over}) async {
     setState(() {
       _submitted = true;
       _problem = null;
       _server = const {};
     });
-    final over = balance != null && (_days ?? 0) > balance.available;
     if (_typeError != null ||
         _datesError != null ||
         _reasonError != null ||
@@ -547,11 +550,19 @@ class _FormState extends ConsumerState<_Form> {
 
   @override
   Widget build(BuildContext context) {
-    final balances = ref.watch(leaveBalanceProvider(_year)).value?.data;
-    LeaveBalance? of(String id) =>
-        balances?.where((b) => b.typeId == id).firstOrNull;
+    final byYear = _byYear;
+    final balances = {
+      for (final y in byYear.keys)
+        y: ref.watch(leaveBalanceProvider(y)).value?.data,
+    };
+    LeaveBalance? of(int year, String? typeId) =>
+        balances[year]?.where((b) => b.typeId == typeId).firstOrNull;
     final type = _type;
-    final balance = type == null ? null : of(type.id);
+    // One year over its own balance is enough: the server refuses it.
+    final over = byYear.entries.any((e) {
+      final b = of(e.key, type?.id);
+      return b != null && e.value > b.available;
+    });
     final datesError = _err('dates', _datesError);
 
     return Column(
@@ -605,7 +616,11 @@ class _FormState extends ConsumerState<_Form> {
                       for (final t in widget.types)
                         _TypeRow(
                           type: t,
-                          left: of(t.id)?.available,
+                          left: {
+                            for (final y in byYear.keys)
+                              y: ?of(y, t.id)?.available,
+                          },
+                          crossing: byYear.length > 1,
                           selected: t.id == _typeId,
                           onTap: _saving
                               ? null
@@ -649,7 +664,7 @@ class _FormState extends ConsumerState<_Form> {
                         _FieldError(datesError)
                       else if ((_days ?? 0) > 0) ...[
                         const SizedBox(height: Space.x3),
-                        ..._daysLines(_days!, type, balance),
+                        ..._daysLines(byYear, type, of),
                       ],
                     ],
                   ),
@@ -703,7 +718,7 @@ class _FormState extends ConsumerState<_Form> {
                   loading: _saving,
                   onPressed: widget.types.isEmpty || _done
                       ? null
-                      : () => _send(balance),
+                      : () => _send(over: over),
                 ),
               ],
             ),
@@ -713,27 +728,67 @@ class _FormState extends ConsumerState<_Form> {
     );
   }
 
-  /// "3 days · 4 of 10 Casual days left after this, once approved."
-  List<Widget> _daysLines(int days, LeaveType? type, LeaveBalance? b) {
+  /// "3 days · 4 of 10 Casual days left after this, once approved.", once
+  /// for each year when the dates cross 31 December (M-09).
+  List<Widget> _daysLines(
+    Map<int, int> byYear,
+    LeaveType? type,
+    LeaveBalance? Function(int year, String? typeId) of,
+  ) {
+    final crossing = byYear.length > 1;
+    return [
+      if (crossing)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.x1),
+          child: Text(
+            '${daysText(_days!)} in all',
+            style: AppText.body.copyWith(fontFeatures: AppText.tabular),
+          ),
+        ),
+      for (final e in byYear.entries)
+        ..._yearLines(e.key, e.value, type, of(e.key, type?.id), crossing),
+      const SizedBox(height: Space.x1),
+      Text(
+        [
+          'Weekends and holidays count.',
+          if (crossing)
+            "Each day comes from its own year's balance."
+          else if (_start!.substring(0, 4) != _today.substring(0, 4))
+            'All of it comes from your ${byYear.keys.single} days.',
+        ].join(' '),
+        style: AppText.caption,
+      ),
+    ];
+  }
+
+  List<Widget> _yearLines(
+    int year,
+    int days,
+    LeaveType? type,
+    LeaveBalance? b,
+    bool crossing,
+  ) {
     final over = b != null && days > b.available;
     // The request being edited is in `pending` itself.
     final old = _old;
     final others = b == null
         ? 0
         : b.pending -
-              (old != null && old.typeId == b.typeId && old.year == _year
-                  ? old.days
+              (old != null && old.typeId == b.typeId
+                  ? old.daysByYear[year] ?? 0
                   : 0);
+    final prefix = crossing ? '$year: ' : '';
     return [
       Semantics(
         liveRegion: true,
         child: Text(
           b == null || type == null
-              ? daysText(days)
+              ? '$prefix${daysText(days)}'
               : over
-              ? '${daysText(days)} requested, ${b.available} available'
-              : '${daysText(days)} · ${b.available - days} of ${b.total} '
-                    '${type.name} days left after this, once approved',
+              ? '$prefix${daysText(days)} requested, ${b.available} available'
+              : '$prefix${daysText(days)} · ${b.available - days} of '
+                    '${b.total} ${type.name} days left after this, once '
+                    'approved',
           style: AppText.bodyStrong.copyWith(
             color: over ? AppColors.danger : AppColors.fg,
             fontFeatures: AppText.tabular,
@@ -744,22 +799,13 @@ class _FormState extends ConsumerState<_Form> {
         Padding(
           padding: const EdgeInsets.only(top: Space.x1),
           child: Text(
-            'You already have ${daysText(others)} waiting for approval. '
+            'You already have ${daysText(others)} '
+            '${crossing ? 'of $year ' : ''}waiting for approval. '
             "With this it's more than the ${b.available} available, so one "
             'may be refused.',
             style: AppText.caption.copyWith(color: AppColors.secondaryStrong),
           ),
         ),
-      const SizedBox(height: Space.x1),
-      Text(
-        [
-          'Weekends and holidays count.',
-          if (_start!.substring(0, 4) != _today.substring(0, 4) ||
-              _end!.substring(0, 4) != _start!.substring(0, 4))
-            'All of it comes from your $_year days.',
-        ].join(' '),
-        style: AppText.caption,
-      ),
     ];
   }
 
@@ -819,13 +865,18 @@ class _TypeRow extends StatelessWidget {
   const _TypeRow({
     required this.type,
     required this.left,
+    required this.crossing,
     required this.selected,
     required this.onTap,
   });
   final LeaveType type;
 
-  /// Days available; null while unknown.
-  final int? left;
+  /// Days available in each year asked for; a year still unknown is left
+  /// out.
+  final Map<int, int> left;
+
+  /// The dates are in two years: say which year each figure is for.
+  final bool crossing;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -857,16 +908,22 @@ class _TypeRow extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(child: Text(type.name, style: AppText.body)),
-                  if (left != null) ...[
+                  if (left.isNotEmpty) ...[
                     const SizedBox(width: Space.x3),
-                    Text(
-                      '$left left',
-                      style: AppText.label.copyWith(
-                        color: left! <= 0
-                            ? AppColors.danger
-                            : AppColors.textSecondary,
-                        fontFeatures: AppText.tabular,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final e in left.entries)
+                          Text(
+                            '${crossing ? '${e.key}: ' : ''}${e.value} left',
+                            style: AppText.label.copyWith(
+                              color: e.value <= 0
+                                  ? AppColors.danger
+                                  : AppColors.textSecondary,
+                              fontFeatures: AppText.tabular,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],

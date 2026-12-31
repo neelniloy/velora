@@ -165,6 +165,10 @@ class LeaveApplication {
   final String? cancelReason;
   final List<LeaveAttachment> attachments;
 
+  Map<int, int> get daysByYear => startDate.isEmpty || endDate.isEmpty
+      ? {year: days}
+      : leaveDaysByYear(startDate, endDate);
+
   bool get canEdit => status == LeaveStatus.pending;
 
   /// Waiting, or approved and not started by [today] (BR-13.4).
@@ -234,6 +238,20 @@ int leaveDays(String start, String end) =>
       '${end}T00:00:00Z',
     ).difference(DateTime.parse('${start}T00:00:00Z')).inDays +
     1;
+
+/// The same days by calendar year: each counts against its own year's
+/// balance (BR-13.3), so 30 Dec to 3 Jan is 2 + 3.
+Map<int, int> leaveDaysByYear(String start, String end) {
+  final first = int.parse(start.substring(0, 4));
+  final last = int.parse(end.substring(0, 4));
+  return {
+    for (var y = first; y <= last; y++)
+      y: leaveDays(
+        y == first ? start : '$y-01-01',
+        y == last ? end : '$y-12-31',
+      ),
+  };
+}
 
 String daysText(int n) => '$n day${n == 1 ? '' : 's'}';
 
