@@ -50,14 +50,14 @@ Managers also get `usageCount` (applications of any status); delete is possible 
     "totalAllowed": 10, "carryForward": 0, "used": 3, "available": 7, "pending": 2 }
 ] }
 ```
-`available = totalAllowed + carryForward − used`. `pending` is the days in pending requests of that type and year: **they don't hold days back** (approval is the check), so warn the user when `pending + new request > available`.
+`available = totalAllowed + carryForward − used`. `pending` is the days in pending requests of that type and year: **they don't hold days back** (approval is the check). Leave resets every year: `carryForward` is always 0, and past years stay readable with `year` (D-083), so warn the user when `pending + new request > available`.
 
 ## POST /leave/applications
 
 `multipart/form-data` (or JSON without files): `leaveTypeId`, `startDate`, `endDate` (`YYYY-MM-DD`, both included), `reason` (10–1000), and up to **5** files in `attachments` (PDF, DOC, DOCX, JPEG, PNG, WEBP; **5 MB each**; the type is read from the file's bytes).
 
-- `days` = calendar days from first to last, **weekends and holidays included**. `year` = the first day's year; the whole leave counts against it.
-- Refused with: `LEAVE_TYPE_INACTIVE` (400), `LEAVE_PAST_DATE` (400, first day before today and the type doesn't allow it), `VALIDATION_ERROR` (last day before first, over 366 days, short reason), `LEAVE_INSUFFICIENT_BALANCE` (400, *"Insufficient leave balance. Available: X days, Requested: Y days"*), `LEAVE_OVERLAP` (409, a pending or approved request of yours shares a day), `LEAVE_DOCUMENTS_REQUIRED` (400, the type requires documents and `days ≥ documentsFromDays`), `INVALID_ATTACHMENT` (400), `PAYLOAD_TOO_LARGE` (413, a file over 5 MB), `400` for a 6th file.
+- `days` = calendar days from first to last, **weekends and holidays included**. `year` = the first day's year. **Each day counts against its own year's balance:** 30 Dec to 3 Jan takes 2 days from the old year and 3 from the new one, and both must have enough.
+- Refused with: `LEAVE_TYPE_INACTIVE` (400), `LEAVE_PAST_DATE` (400, first day before today and the type doesn't allow it), `VALIDATION_ERROR` (last day before first, over 366 days, short reason), `LEAVE_INSUFFICIENT_BALANCE` (400, *"Insufficient leave balance. Available: X days, Requested: Y days"*; for a leave crossing 31 December *"Insufficient leave balance for 2027. Available: …"*, with that year's days), `LEAVE_OVERLAP` (409, a pending or approved request of yours shares a day), `LEAVE_DOCUMENTS_REQUIRED` (400, the type requires documents and `days ≥ documentsFromDays`), `INVALID_ATTACHMENT` (400), `PAYLOAD_TOO_LARGE` (413, a file over 5 MB), `400` for a 6th file.
 - Leave managers who can see you get `leave_submitted`.
 
 Response (`201`), the application:
@@ -88,7 +88,7 @@ Body `{ "reason"?: "1–500" }` (default *"Cancelled by employee"*). Own request
 
 ## Lists
 
-`GET /leave/applications/mine` and (managers) `GET /leave/applications`: `status` (`pending` · `approved` · `rejected` · `cancelled` · `all`), `leaveTypeId`, `year` (`YYYY` or `all`; **default this year**), `search`, `page`, `limit` (max 100). Own list: `search` matches the reason or the type's name. Managers' list adds `userId` and `roleId`; `search` matches the employee's name or code, or the reason. Newest applied first. `{ data: [application], meta: { page, limit, total } }`.
+`GET /leave/applications/mine` and (managers) `GET /leave/applications`: `status` (`pending` · `approved` · `rejected` · `cancelled` · `all`), `leaveTypeId`, `year` (`YYYY` or `all`; **default this year**; a leave with any day in the year is included, so one crossing 31 December is in both), `search`, `page`, `limit` (max 100). Own list: `search` matches the reason or the type's name. Managers' list adds `userId` and `roleId`; `search` matches the employee's name or code, or the reason. Newest applied first. `{ data: [application], meta: { page, limit, total } }`.
 
 `GET /leave/applications/mine/stats` and `/leave/applications/stats`: `?year=` as above.
 
@@ -102,7 +102,7 @@ Body `{ "reason"?: "1–500" }` (default *"Cancelled by employee"*). Own request
 `POST /leave/applications/:id/approve` and `/reject`, body `{ "comment": "…" }`: **required for both** (1–1000, `VALIDATION_ERROR` *"Admin comment is required"*). Pending only (`LEAVE_NOT_PENDING`). Never your own (`LEAVE_SELF_DECISION`, 403).
 
 Approval, in one transaction:
-1. Takes `days` off the balance of that type and year, only if enough is left: otherwise `LEAVE_INSUFFICIENT_BALANCE` (*"Employee has insufficient leave balance"*) and the request stays pending. Two approvals at once can't both spend the same days.
+1. Takes each year's days off that type's balance for that year, only if every year has enough left: otherwise `LEAVE_INSUFFICIENT_BALANCE` (*"Employee has insufficient leave balance"*) and the request stays pending. Two approvals at once can't both spend the same days.
 2. Marks every day as leave in attendance (a day already marked by hand stays as it was).
 3. Recalculates the person's payslip in each month of the leave that has a payroll run: an absence deducted for one of those days is paid back. If that payslip is **locked**, the approval is refused with `PAYROLL_MONTH_LOCKED` (423) and nothing changes: a Super Admin unlocks it first.
 
@@ -134,6 +134,6 @@ A **Leave** screen for every user ([todo.md](../mobile/todo.md) M-04):
 1. **Balance cards** from `GET /leave/balance`: name, *used of total* bar, available days, and *Apply* preset to the type (disabled at 0 available). No types: *"HR hasn't set up any leave types."*
 2. **Stat row** from `GET /leave/applications/mine/stats`: days available (sum of `available`), days used (sum of `used`), waiting for approval (`pending`), coming up (`upcoming`).
 3. **My requests** from `GET /leave/applications/mine`: status tabs, year filter, pull to refresh. Each row: type name, dates (one date for a 1-day leave), days, status, applied on.
-4. **Apply / edit form**: type (show each type's available days), first and last day (no date before today unless `allowPastDates`; last ≥ first), the live line *"N days · X of Y {Type} days left after this, once approved"*, or a red *"N days requested, X available"* when over (don't send). Warn when pending requests already exceed the balance. Reason (10+ characters). Documents: show the picker, marked required, when `requiresDocuments && days >= documentsFromDays`; camera or files; 5 files, 5 MB each, PDF / Word / images. Keep the typed input as a draft until a successful submit.
+4. **Apply / edit form**: type (show each type's available days), first and last day (no date before today unless `allowPastDates`; last ≥ first), the live line *"N days · X of Y {Type} days left after this, once approved"*, or a red *"N days requested, X available"* when over (don't send). **When the dates cross 31 December** (M-09), load `GET /leave/balance` for both years, split the days by year, show the line once per year (*"2026: 2 days · …"*), and block when either year is over. Warn when pending requests already exceed the balance. Reason (10+ characters). Documents: show the picker, marked required, when `requiresDocuments && days >= documentsFromDays`; camera or files; 5 files, 5 MB each, PDF / Word / images. Keep the typed input as a draft until a successful submit.
 5. **Detail**: everything above plus the approver's comment, cancel reason, a timeline (applied → decided or cancelled, who and when), documents (download with the bearer token), Edit (pending) and Cancel (pending, or approved and not started) with a confirmation.
 6. **Push**: `leave_approved` and `leave_rejected` open the request's detail (`data.applicationId`). Leave managers on the app: `leave_submitted` opens the request; approving and rejecting can stay on the web.

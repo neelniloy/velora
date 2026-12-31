@@ -3,6 +3,10 @@
 > **Mobile dev: check this file whenever you pull.** Every API change is listed here, newest first.
 > Tags: `ADDED` · `CHANGED` · `BREAKING` · `REMOVED` · `DEPLOYED` (now live on staging or prod)
 
+## 2026-12-31
+- `DEPLOYED` **Everything up to today is live in production** (same address): the leave split across 31 December, `overpaid` on payslips and the iPhone buzzer sound. **Mobile:** M-08 and M-09 in [../mobile/todo.md](../mobile/todo.md) are now `Ready`.
+- `CHANGED` **A leave crossing 31 December is split between the two years** (F-53, BR-13.3, D-083): each day counts against its own year's balance; before, the first day's year paid for all of it. Applies to `POST /leave/applications` (`LEAVE_INSUFFICIENT_BALANCE` names the year when the leave crosses), approve, cancel, and `pending` in `GET /leave/balance`. With `year`, the application lists and stats now include any leave with a day in that year. No field changed, and leave within one year behaves as before. **Mobile:** M-09. See [leave.md](leave.md).
+
 ## 2026-12-30
 - `ADDED` **Overpaid amount on payslips** (BR-9.2): payslips and run totals add **`overpaid`** (paid − net, never below 0), above `"0.00"` when a payslip's net dropped after it was paid. The payslip PDF notes it and the Excel export has an *Overpaid* column after *Due*. Additive. **Mobile:** nothing you must change; you may show it on My payslips when it isn't `"0.00"`. See [payroll.md](payroll.md).
 - `CHANGED` **iPhone buzzer sound:** `field_alert_buzzer` pushes now carry `"sound": "velora_buzzer.caf"` in `aps` (was `default`). Android is unchanged. **Mobile:** bundle the file in the iOS app (M-08). See [../mobile/push-notifications.md](../mobile/push-notifications.md).
