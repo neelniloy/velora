@@ -6,6 +6,13 @@
 
 ## Start here
 
+**31/12, night (Windows PC): alerts and ringing after sign-out, fixed (`52a7837`).** Reported by the user. 488 tests pass (6 new), analyzer clean. **Not in the client build 1.0.0 (5): it needs 1.0.0 (6).**
+- [x] **Cause, seen on the phone with the old build:** Rakibul logged out in airplane mode, back online, and 5 minutes later the phone rang for "Arif Hossain: not moving" on the sign-in screen. At sign-out the app told the server once (`DELETE /devices`) and gave up without network; a session ended by the server was never told at all; and the phone rang without checking that anyone was signed in
+- [x] **Fix:** when the server can't be told, the phone deletes its own push token (`lib/features/push/push_token.dart`), tried again when the network is back, at the next start and by the 15-minute background job. A push that still arrives doesn't ring. At any sign-out everything showing or ringing is cleared and tracking stops
+- [x] **Passed on the phone (Galaxy A14, debug build):** updated while signed out, the old token was deleted on opening; logged out offline, deleted 18 s after logging out, once back online; logged out offline and the app closed, the background job deleted it 3 minutes after the network was back, and the real alert 2 minutes later (the server did buzz Rakibul) made no sound and showed nothing
+- [ ] Not tried on the phone: an alert arriving before the token is deleted (it should stay quiet); a session ended by the server; the iPhone (no push yet). An announcement or approval that arrives in that short time can still show once: Android shows those itself
+- Left on the demo server: two answered inactivity alerts of Arif's, 23:18 and 23:31. Their notices also went to Mahmudul, Farhana and Mitul
+
 **31/12, evening (Windows PC): M-09, M-10 and client build 1.0.0 (5).** 482 tests pass, analyzer clean, pushed up to `b247f4c`.
 - [x] **M-10, the server's final address (`b247f4c`):** `veloraglobal.com.bd` for the API, photos, logos, downloads and error reports: one line in `lib/core/config/env.dart`. The app has no live socket. Nothing saved on the phone holds the address. Checked on the phone, twice: an order taken offline on the old build (debug, then the 30/12 client APK) was still there after the update and synced to the new address by itself, with its own time; the sign-in stayed too. Location pings wait in the same database, but weren't tried on the phone (that needs a check-in during work hours)
 - [x] **M-09, leave across 31 December (`5d492d4`):** the form splits the days, shows what's left per year and stops only when a year is over its own balance; the request shows the days of each year. Checked on the phone (Arif, Casual, 31/12 to 02/01): 1 + 2 days, the same on the server; to 12/01 only 2027 turned red. Cancelled afterwards
@@ -194,6 +201,8 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 - [x] Phone (30/12, Arif applies, Farhana decides through the API): apply with a photo and a PDF, edit, cancel, an approval and a rejection by push; the approved day shows L in Attendance
 
 ## For the backend team
+
+- **31/12, please drop a phone's push token when its session ends** (logout, password changed elsewhere, 7-day limit, deactivated). The app can't call `DELETE /devices/:token` once the session is over; until it has deleted the token itself, pushes still go to that phone
 
 **Closed 31/12, evening:** they added three in-house accounts and both logos. Before that: the in-house test account (01700000001) and Elegance's logo aren't on the demo server (`api.…/users` finds nobody, `GET /companies` gives Elegance `userCount: 0`, `logoUrl: null`). Please add them, with a role that has neither `dashboard.*` nor `tracking.ping`.
 
