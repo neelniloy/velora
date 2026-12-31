@@ -7,12 +7,14 @@
 ## Start here
 
 **31/12, the backend team answered (Windows PC):** two new rows in their list, [docs/mobile/todo.md](docs/mobile/todo.md); the eight changed guides are copied into `docs/` (26 of 26 match).
-- [x] **M-07, resending an order refused for stock (`df6a0da`):** edited and sent again, it now goes with a new `clientCreatedAt` (now) and the same id, so the server checks the stock again. The invoice's date on the phone moves with it. Automatic retries, and orders refused for another reason, keep their time. 475 tests pass, analyzer clean. In tests only so far: **not in the client APK of 30/12**, and not tried on the phone
+- [x] **M-07, resending an order refused for stock (`df6a0da`):** edited and sent again, it now goes with a new `clientCreatedAt` (now) and the same id, so the server checks the stock again. The invoice's date on the phone moves with it. Automatic retries, and orders refused for another reason, keep their time. 475 tests pass, analyzer clean. **Not in the client APK of 30/12**
+  - **Passed on the phone 31/12** (Galaxy A14, debug build of `df6a0da`, Arif): 5 ordered offline at 10:29, stock down to 2 meanwhile, refused; lowered to 2 and sent at 10:35, more than 5 minutes after the first try, with 1 left: refused again, so the server did check the stock (with the old time it would have gone through as short); lowered to 1, accepted, dated with the last edit. Undone: INV-2612-000184 to 000186 cancelled, stock back to 5
 - [ ] **M-08, iPhone buzzer:** nothing to add, `velora_buzzer.caf` (27.2 s) has been in the iOS app since 18/12 (`a7adbb9`) and the push names it now. Hearing it by push, in the background and closed, needs the paid Apple account (no push without it) and the Mac
 - [ ] **Phone checks of their test data** (needs the passwords they send separately; the phone must be unlocked). Read from the server with Farhana's account 31/12, nothing saved:
   - Niloy (01774529736, Admin): December has overtime 3h = 300, 6.5 days = 6,500, net 19,800, as they say. The app should show *2 absent × 3 + 0.5 for 3 late = 6.5 days*
   - Mitul (01867841278, Admin): shift Evening, 14:00–22:00, late after 14:15, as they say
   - In-house Test (01700000001): **not on the server.** No user with that number, Elegance has 0 people and no logo. Asked back, see "For the backend team"
+- [x] **M-03 and M-05 on the phone, on a real payslip (31/12, Arif's December):** *Overtime · 5h 15m* ৳ 525.00 above Gross; *17 absent × 3 = 51 days*, ৳ 1,076.92 a day, − ৳ 54,922.92; "every 3 late days cost half a day's pay". The same as the server. A half day in the sum (*+ 0.5 for 3 late*) is on Niloy's only: still to see
 - **Don't change December's attendance or payroll** (their request): no check-ins, leave decisions or recalculation for December until they've finished
 - Settled: in-house Home is right as built (attendance, leave, payslips, announcements); they clear our test stock and enter the real opening stock before launch
 - Optional, not built: payslips now carry `overpaid` (paid − net). They leave it to us whether to show it
@@ -102,7 +104,7 @@ Spec: [payroll.md](docs/api/payroll.md#own-payslips-app). Files: `lib/features/p
 - [x] Deductions: *2 absent × 3 + 1 for 3 late = 7 days*; no "× N" when it's 1; the day rate stays visible
 - [x] **Fix:** "every 3 late days cost a day's pay" must use `lateDeductDays`
 - [x] Tests: overtime shown / hidden, penalty 1 / 3 / 2.5, half days, an old saved copy, 1.4× text on a 360 dp phone
-- [ ] Phone: against a payslip with real overtime and a penalty above 1
+- [x] Phone: against a payslip with real overtime and a penalty above 1 (31/12, Arif)
 
 ### M-01: Stock
 
