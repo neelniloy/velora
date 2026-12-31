@@ -46,7 +46,7 @@ outbox: id (same UUID as the record), kind (outlet|invoice|alert|alert_response)
    | 401 | Refresh the token, then retry |
    | 4xx with a business `code` | `failed`; show it in a "Needs attention" list with the reason; the SO can edit and resend or delete |
 5. **One sync worker at a time** (a mutex). A crash mid-send is fine: on restart, `sending` goes back to `pending`, and the server's idempotency handles the rest.
-6. Keep `clientCreatedAt` as the time the SO saved the invoice, not the sync time. The server uses it for the business date.
+6. Keep `clientCreatedAt` as the time the SO saved the invoice, not the sync time. The server uses it for the business date. Automatic retries never change it. **One exception:** when the SO edits an order refused with `STOCK_INSUFFICIENT` and saves it again, send a new `clientCreatedAt` (now) and the same `id`: it's a new order decision, and with the old time the server would take it for an offline order and skip the stock check (BR-12.4).
 
 ## Showing state to the SO
 

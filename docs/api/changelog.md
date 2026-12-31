@@ -3,6 +3,11 @@
 > **Mobile dev: check this file whenever you pull.** Every API change is listed here, newest first.
 > Tags: `ADDED` · `CHANGED` · `BREAKING` · `REMOVED` · `DEPLOYED` (now live on staging or prod)
 
+## 2026-12-30
+- `ADDED` **Overpaid amount on payslips** (BR-9.2): payslips and run totals add **`overpaid`** (paid − net, never below 0), above `"0.00"` when a payslip's net dropped after it was paid. The payslip PDF notes it and the Excel export has an *Overpaid* column after *Due*. Additive. **Mobile:** nothing you must change; you may show it on My payslips when it isn't `"0.00"`. See [payroll.md](payroll.md).
+- `CHANGED` **iPhone buzzer sound:** `field_alert_buzzer` pushes now carry `"sound": "velora_buzzer.caf"` in `aps` (was `default`). Android is unchanged. **Mobile:** bundle the file in the iOS app (M-08). See [../mobile/push-notifications.md](../mobile/push-notifications.md).
+- `CHANGED` **Docs only: resending an order refused for stock.** After the SO edits it, send a new `clientCreatedAt` with the same `id`; the API itself is unchanged. **Mobile:** M-07. See [stock.md](stock.md#app-implementation).
+
 ## 2026-12-28
 - `DEPLOYED` **Everything up to 2026-12-27 is live in production** (same address). Every entry marked "local only; not deployed yet" is now live: stock and the stock grid, leave applications, overtime pay, absence penalty and late-cut days, group companies, shifts, phone format, route stays and bulk invoice PDFs. **Mobile:** rows M-01 to M-06 in [../mobile/todo.md](../mobile/todo.md) are now `Ready`.
 

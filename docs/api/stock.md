@@ -116,6 +116,6 @@ Filters: `distributorId`, `company=true` (company only, Admins), `productId`, `k
 ## App implementation
 
 - **Order screen:** load `GET /stock/distributors/:id?limit=0` (every product in one page) when the SO picks a distributor, and cache it with the catalogue. Show the available quantity on each product, and **block a quantity above it** while taking the order, online or offline. Subtract the unsynced orders in the outbox from the cached figures. Refresh after each sync and on pull-to-refresh.
-- **On `STOCK_INSUFFICIENT`** at sync: show `details.items` (product, available, requested), refresh the stock, and let the SO lower the quantities and resend. Keep the order in the queue as failed until then.
+- **On `STOCK_INSUFFICIENT`** at sync: show `details.items` (product, available, requested), refresh the stock, and let the SO lower the quantities and resend with a new `clientCreatedAt` (now) and the same `id`, so the stock is checked again. A retry without an edit keeps the original time. Keep the order in the queue as failed until then.
 - **History:** a synced invoice with `stockShort: true` shows a "Short stock" tag.
 - **Admins:** a stock screen (company and per distributor) and the adjustment form are optional in the app; the web has them.

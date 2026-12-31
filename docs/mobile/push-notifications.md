@@ -25,7 +25,7 @@ All pushes are sent as **data messages** (so the app controls how they're displa
 ```
 All `data` values are strings. A push may arrive twice (a retried send): dedupe by `notificationId`.
 
-iOS: the buzzer carries an `aps.alert` with `interruption-level: time-sensitive` and the default sound (ring with your own sound by adding it in the app). Other shown types carry the `notification` block; `tracking_config_changed` is silent (`content-available`, priority 5).
+iOS: the buzzer carries an `aps.alert` with `interruption-level: time-sensitive` and `sound: "velora_buzzer.caf"`. Bundle that file in the iOS app (30 s or shorter); without it iOS plays the default sound. Other shown types carry the `notification` block; `tracking_config_changed` is silent (`content-available`, priority 5).
 
 ## Handling by type
 

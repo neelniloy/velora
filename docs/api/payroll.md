@@ -63,7 +63,7 @@ Each payslip ([BR-9.1, BR-9.4](../business-rules.md)):
 - Overtime (BR-9.8): `overtimeMinutes` is the paid overtime on checked-out days up to `attendanceThrough`, counted by the overtime settings (threshold, weekends and holidays, minutes or whole hours; see [settings-audit.md](settings-audit.md#payroll-settings-br-94-br-97-br-98-d-054)). `overtimePay = round2(overtimeRate × overtimeMinutes ÷ 60)`, with `overtimeRate` (taka per hour) from the payroll settings, unless an admin set it by hand (`overtimeAdjusted: true`).
 - `absentDates`: working days (BR-11.5) from the day the account was created, up to `attendanceThrough`, with no check-in and not marked as leave. `attendanceThrough` is the month's last day, or yesterday for the current month: only days that are over count, so nobody is absent today before the day ends. On a month's first day it falls before the month, and nothing is counted yet.
 - `dayRate = round2(base ÷ divisor)`, from the day-rate settings at the time (`dayRateBasis`, `dayRateBase` are stored on the payslip); a `gross` base leaves overtime out. `absenceDeduction = dayRate × absent days`.
-- `net = gross − deductions − absenceDeduction`, never below 0. `due = net − paidAmount`, never below 0.
+- `net = gross − deductions − absenceDeduction`, never below 0. `due = net − paidAmount`, never below 0. `overpaid = paidAmount − net`, never below 0: above 0 when a recalculation or an edit lowered the net after it was paid (`paymentStatus` stays `paid`).
 - `paymentStatus`: `paid` once paid ≥ net, `partial` while something is paid, else `unpaid`.
 
 **Recalculate** brings every unlocked payslip up to date: it re-counts absences and overtime with the current attendance, leave, calendar, day-rate settings and overtime rate and rules (keeping an overtime amount set by hand), and rereads `basic` and `components` from the salary profile, except on a payslip edited by hand (`edited: true`), which keeps its pay. Use it after setting or correcting salaries, after leave is marked late, or at month end. While the month has never been locked (or after it's fully unlocked), it also adds anyone newly eligible. Every payslip whose figures change is audited.
@@ -76,7 +76,7 @@ A run (`GET /payroll/runs/:id`):
 {
   "id": "…", "month": "2026-12", "status": "open",
   "lockedAt": null, "lockedBy": null, "createdBy": { "id": "…", "name": "…" }, "createdAt": "…",
-  "totals": { "people": 42, "gross": "…", "absenceDeduction": "…", "overtimePay": "…", "net": "…", "paid": "…", "due": "…",
+  "totals": { "people": 42, "gross": "…", "absenceDeduction": "…", "overtimePay": "…", "net": "…", "paid": "…", "due": "…", "overpaid": "…",
               "unpaid": 40, "partial": 1, "paidCount": 1 },
   "items": [ /* payslips, sorted by name */ ],
   "withoutProfile": [ { "id": "…", "name": "…", "role": "SO" } ]
@@ -87,7 +87,7 @@ A run (`GET /payroll/runs/:id`):
 
 ## Payslips and payments (F-38)
 
-A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, lateDates, lateRule, absentPenaltyDays, lateDeductDays, lateDeductionDays, lateDaysUntilNext, deductionDays, dayRateBasis, dayRateBase, dayRate, absenceDeduction, overtimeMinutes, overtimeRate, overtimePay, overtimeAdjusted, net, paidAmount, due, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
+A payslip: `{ id, run: { id, month }, user: { id, name, role }, basic, components, allowances, bonuses, incentives, gross, deductions, workingDays, attendanceThrough, absentDates, lateDates, lateRule, absentPenaltyDays, lateDeductDays, lateDeductionDays, lateDaysUntilNext, deductionDays, dayRateBasis, dayRateBase, dayRate, absenceDeduction, overtimeMinutes, overtimeRate, overtimePay, overtimeAdjusted, net, paidAmount, due, overpaid, paymentStatus, note, edited, lockedAt }`. The detail adds `payments`, newest first, voided ones included: `{ id, amount, paidOn, method, reference, status: active|void, voidReason, recordedBy, createdAt }`.
 
 `lateDeductionDays = floor(lateDates.length ÷ lateRule) × lateDeductDays`, `deductionDays = absentDates.length × absentPenaltyDays + lateDeductionDays` and `absenceDeduction = round(deductionDays × dayRate)` to the paisa (BR-11.13). Day counts may be halves (`1.5`). `lateRule`, `absentPenaltyDays` and `lateDeductDays` are the current attendance settings while the payslip is unlocked (once recalculated) and the ones it was worked out with once locked.
 
