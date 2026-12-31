@@ -6,16 +6,27 @@
 
 ## Start here
 
+**31/12, evening (Windows PC): M-09, M-10 and client build 1.0.0 (5).** 482 tests pass, analyzer clean, pushed up to `b247f4c`.
+- [x] **M-10, the server's final address (`b247f4c`):** `veloraglobal.com.bd` for the API, photos, logos, downloads and error reports: one line in `lib/core/config/env.dart`. The app has no live socket. Nothing saved on the phone holds the address. Checked on the phone, twice: an order taken offline on the old build (debug, then the 30/12 client APK) was still there after the update and synced to the new address by itself, with its own time; the sign-in stayed too. Location pings wait in the same database, but weren't tried on the phone (that needs a check-in during work hours)
+- [x] **M-09, leave across 31 December (`5d492d4`):** the form splits the days, shows what's left per year and stops only when a year is over its own balance; the request shows the days of each year. Checked on the phone (Arif, Casual, 31/12 to 02/01): 1 + 2 days, the same on the server; to 12/01 only 2027 turned red. Cancelled afterwards
+- [x] **M-06 with the in-house accounts, on the phone:** Elegance's name and logo, the simple Home, no Field tracking and no tracking service; 01700000001 *2:00 pm – 10:00 pm · late after 2:15 pm · Evening shift*, 01700000002 *10:00 am – 6:00 pm · late after 10:20 am*. 01700000003 was read on the server only (Evening, tracking off). A check-in with one of them wasn't tried
+- [x] The three in-house accounts have a new password (all three the same; not the shared one: ask the user). Two-factor skipped on 1 and 2
+- **Client build 1.0.0 (5) is ready:** `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-31.apk` (release, `APP_ENV=staging`, code `b247f4c`, 76.5 MB, SHA-256 starts `05fe7fed`; same upload key and permissions, the buzzer inside, only the new address in it). That file updated the 30/12 one on the phone, no crash. The next build needs 1.0.0+6
+- Niloy and Mitul are real Admin accounts: no passwords for us. Arif's payslip and the in-house shifts were enough for the backend team
+- December may be used for tests again
+- Left on the demo server: cancelled invoices INV-2612-000187 and 000188, Arif's cancelled Casual request 31/12 to 02/01
+- **Next:** the user passes the APK on. On the Mac: the iPhone needs a new build too (new address). M-08 waits for the paid Apple account
+
 **31/12, the backend team answered (Windows PC):** two new rows in their list, [docs/mobile/todo.md](docs/mobile/todo.md); the eight changed guides are copied into `docs/` (26 of 26 match).
 - [x] **M-07, resending an order refused for stock (`df6a0da`):** edited and sent again, it now goes with a new `clientCreatedAt` (now) and the same id, so the server checks the stock again. The invoice's date on the phone moves with it. Automatic retries, and orders refused for another reason, keep their time. 475 tests pass, analyzer clean. **Not in the client APK of 30/12**
   - **Passed on the phone 31/12** (Galaxy A14, debug build of `df6a0da`, Arif): 5 ordered offline at 10:29, stock down to 2 meanwhile, refused; lowered to 2 and sent at 10:35, more than 5 minutes after the first try, with 1 left: refused again, so the server did check the stock (with the old time it would have gone through as short); lowered to 1, accepted, dated with the last edit. Undone: INV-2612-000184 to 000186 cancelled, stock back to 5
 - [ ] **M-08, iPhone buzzer:** nothing to add, `velora_buzzer.caf` (27.2 s) has been in the iOS app since 18/12 (`a7adbb9`) and the push names it now. Hearing it by push, in the background and closed, needs the paid Apple account (no push without it) and the Mac
-- [ ] **Phone checks of their test data** (needs the passwords they send separately; the phone must be unlocked). Read from the server with Farhana's account 31/12, nothing saved:
+- [x] **Phone checks of their test data** (done in the evening, see above; then: needs the passwords they send separately; the phone must be unlocked). Read from the server with Farhana's account 31/12, nothing saved:
   - Niloy (01774529736, Admin): December has overtime 3h = 300, 6.5 days = 6,500, net 19,800, as they say. The app should show *2 absent × 3 + 0.5 for 3 late = 6.5 days*
   - Mitul (01867841278, Admin): shift Evening, 14:00–22:00, late after 14:15, as they say
   - In-house Test (01700000001): **not on the server.** No user with that number, Elegance has 0 people and no logo. Asked back, see "For the backend team"
 - [x] **M-03 and M-05 on the phone, on a real payslip (31/12, Arif's December):** *Overtime · 5h 15m* ৳ 525.00 above Gross; *17 absent × 3 = 51 days*, ৳ 1,076.92 a day, − ৳ 54,922.92; "every 3 late days cost half a day's pay". The same as the server. A half day in the sum (*+ 0.5 for 3 late*) is on Niloy's only: still to see
-- **Don't change December's attendance or payroll** (their request): no check-ins, leave decisions or recalculation for December until they've finished
+- (Over since the evening) **Don't change December's attendance or payroll** (their request): no check-ins, leave decisions or recalculation for December until they've finished
 - Settled: in-house Home is right as built (attendance, leave, payslips, announcements); they clear our test stock and enter the real opening stock before launch
 - Optional, not built: payslips now carry `overpaid` (paid − net). They leave it to us whether to show it
 
@@ -35,7 +46,7 @@
 **Test data entered 30/12 with Farhana's account (the user's OK), note "Test opening stock (app testing, demo data)":** company 2,000 of each of the 16 products; each of the five distributors 200 of each. Rahman Enterprise (Arif's) differs on purpose: *Acne Defence Essential Oil 20ml* 0, *Acne Purifying Mask 200ml* 5. Leave types: Casual (10 days), Sick (14; documents from day 2, past dates allowed), Annual (15). Orders sent straight away work again. Still missing on the server: a shift, a company logo, an in-house account, an overtime rate, a penalty above 1.
 
 **Next:**
-1. **Client build 1.0.0 (4) is ready** (rebuilt 30/12 with `1087f23`, the old file is replaced): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
+1. (Replaced by 1.0.0 (5), above) **Client build 1.0.0 (4) is ready** (rebuilt 30/12 with `1087f23`, the old file is replaced): `C:/Users/niloy/velora-release/Velora-1.0.0-client-check-2026-12-30.apk`. The user passes it on, then tells the backend team it holds M-01 to M-06: they move them to `Done`, test, and mark them `Verified`.
 2. **Backend team** (the user sends the list below): when the test data is there, check on the phone overtime and deduction days on payslips, the company logo, a shift, the in-house Home.
 3. **On the Mac:** `git pull`, `flutter pub get`, `pod install` (new package `file_selector`), install again (the signing ended 26/12), try "Choose files" on an iPhone, then the open iPhone checks under "Still open from round 1".
 4. **Android:** no phone check is left that today's test data allows.
@@ -184,7 +195,7 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 
 ## For the backend team
 
-**Open, 31/12:** the in-house test account (01700000001) and Elegance's logo aren't on the demo server (`api.…/users` finds nobody, `GET /companies` gives Elegance `userCount: 0`, `logoUrl: null`). Please add them, with a role that has neither `dashboard.*` nor `tracking.ping`.
+**Closed 31/12, evening:** they added three in-house accounts and both logos. Before that: the in-house test account (01700000001) and Elegance's logo aren't on the demo server (`api.…/users` finds nobody, `GET /companies` gives Elegance `userCount: 0`, `logoUrl: null`). Please add them, with a role that has neither `dashboard.*` nor `tracking.ping`.
 
 **Answered 31/12** (kept as sent; what came of each is in "Start here"). Checked against the live API on 29/12.
 
