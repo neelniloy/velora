@@ -6,6 +6,17 @@
 
 ## Start here
 
+**31/12, the backend team answered (Windows PC):** two new rows in their list, [docs/mobile/todo.md](docs/mobile/todo.md); the eight changed guides are copied into `docs/` (26 of 26 match).
+- [x] **M-07, resending an order refused for stock (`df6a0da`):** edited and sent again, it now goes with a new `clientCreatedAt` (now) and the same id, so the server checks the stock again. The invoice's date on the phone moves with it. Automatic retries, and orders refused for another reason, keep their time. 475 tests pass, analyzer clean. In tests only so far: **not in the client APK of 30/12**, and not tried on the phone
+- [ ] **M-08, iPhone buzzer:** nothing to add, `velora_buzzer.caf` (27.2 s) has been in the iOS app since 18/12 (`a7adbb9`) and the push names it now. Hearing it by push, in the background and closed, needs the paid Apple account (no push without it) and the Mac
+- [ ] **Phone checks of their test data** (needs the passwords they send separately; the phone must be unlocked). Read from the server with Farhana's account 31/12, nothing saved:
+  - Niloy (01774529736, Admin): December has overtime 3h = 300, 6.5 days = 6,500, net 19,800, as they say. The app should show *2 absent × 3 + 0.5 for 3 late = 6.5 days*
+  - Mitul (01867841278, Admin): shift Evening, 14:00–22:00, late after 14:15, as they say
+  - In-house Test (01700000001): **not on the server.** No user with that number, Elegance has 0 people and no logo. Asked back, see "For the backend team"
+- **Don't change December's attendance or payroll** (their request): no check-ins, leave decisions or recalculation for December until they've finished
+- Settled: in-house Home is right as built (attendance, leave, payslips, announcements); they clear our test stock and enter the real opening stock before launch
+- Optional, not built: payslips now carry `overpaid` (paid − net). They leave it to us whether to show it
+
 **State on 30/12 (Windows PC):** all six app tasks (M-01 to M-06) are built, and everything that can be tried with today's test data **passed on the phone** (Galaxy A14, 30/12). 474 tests pass, analyzer clean. The live docs match the repo's copies (26 of 26, newest changelog entry 2026-12-28). Pushed up to `1c85667` (30/12). In the evening (30/12, 7 pm) the client APK itself was tried on the phone and passed; the docs still match and the backend team's test data isn't there yet. Nothing is left for the app on this PC until it is: pick up at **Next**.
 
 | Commit | What |
@@ -111,7 +122,7 @@ Spec: [stock.md](docs/api/stock.md#app-implementation), [outlets-invoices.md](do
 **C. Refused and short orders**
 - [x] `ApiException` keeps `details` only when it's a list; here it's an object (`{holder, items: [{productId, productName, available, requested}]}`), so the products are lost today. Read it and keep it with the failed row
 - [x] Sync status and invoice detail: list the short products (available / ordered), refresh the stock, offer **Edit** (reuses `resendEdited`)
-- [x] Add `STOCK_INSUFFICIENT` to `_editOnly` (`outbox_screen.dart`). **Why it matters:** an edited order keeps its first `clientCreatedAt`, so a plain "Try again" more than 5 minutes later would be accepted beyond the stock, as short
+- [x] Add `STOCK_INSUFFICIENT` to `_editOnly` (`outbox_screen.dart`). **Why it matters:** an edited order keeps its first `clientCreatedAt`, so a plain "Try again" more than 5 minutes later would be accepted beyond the stock, as short. (Since M-07, 31/12, an edited one gets a new time)
 - [x] "Short stock" tag on synced invoices with `stockShort: true`, in the list and the detail
 
 **D. Primary sales by product** (`ledger.dart`, `record_entry_screen.dart`, `ledger_screen.dart`)
@@ -171,7 +182,9 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 
 ## For the backend team
 
-To pass on (the user does this). Checked against the live API on 29/12.
+**Open, 31/12:** the in-house test account (01700000001) and Elegance's logo aren't on the demo server (`api.…/users` finds nobody, `GET /companies` gives Elegance `userCount: 0`, `logoUrl: null`). Please add them, with a role that has neither `dashboard.*` nor `tracking.ping`.
+
+**Answered 31/12** (kept as sent; what came of each is in "Start here"). Checked against the live API on 29/12.
 
 1. **Opening stock:** test stock was entered from the app team on 30/12 (demo server only; note "Test opening stock"). Before go-live the real opening stock has to be entered for the company and every distributor, or every order sent straight away is refused.
 2. **Please confirm (M-01):** an order refused for stock, then lowered and resent, keeps its first `clientCreatedAt`. Resent more than 5 minutes later, the server treats it as an offline order and no longer checks stock. The app will cap the quantities itself. Is keeping the first time right?
