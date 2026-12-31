@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,7 @@ import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
 import '../tracking/service/tracking_notifications.dart';
 import 'push_message.dart';
+import 'push_token.dart';
 
 /// Firebase is set up (main); false in tests and when it failed, and then
 /// the app works without pushes.
@@ -45,6 +47,13 @@ Future<void> initPush() async {
 Future<void> onBackgroundPush(RemoteMessage msg) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await TrackingNotifications.init();
+  final token = PushToken.device();
+  if (await nobodySignedIn(token.store)) {
+    // Sent to whoever was signed in before: no ringing, and no more of them.
+    await TrackingNotifications.clearAll();
+    await token.drop(signedOut: () => nobodySignedIn(token.store));
+    return;
+  }
   final m = PushMessage.from(msg.data);
   switch (actionFor(m)) {
     case PushAction.buzzManager || PushAction.buzzSo:
@@ -78,6 +87,12 @@ class PushController extends Notifier<PushMessage?> {
   final _dedupe = PushDedupe();
   final _subs = <StreamSubscription<Object?>>[];
   String? _token;
+  late final _phone = PushToken(
+    store: ref.read(secureStoreProvider),
+    // The registration token, like getToken in [_register].
+    // ignore: deprecated_member_use
+    delete: () => FirebaseMessaging.instance.deleteToken(),
+  );
 
   @override
   PushMessage? build() {
@@ -94,19 +109,54 @@ class PushController extends Notifier<PushMessage?> {
       // FCM registration tokens, what the server sends to (auth.md);
       // register()/onRegistered give an installation id instead.
       // ignore: deprecated_member_use
-      ..add(fm.onTokenRefresh.listen(_send));
+      ..add(fm.onTokenRefresh.listen(_send))
+      // Signed out without network: the clean-up works once it's back.
+      ..add(
+        Connectivity().onConnectivityChanged.listen((r) {
+          if (!r.contains(ConnectivityResult.none)) unawaited(_dropToken());
+        }),
+      );
     TrackingNotifications.onOtherOpen = (r) {
       final m = PushMessage.decode(r.payload);
       if (m != null) _onTapped(m);
     };
     ref.listen(sessionProvider, (prev, next) {
       if (next is SignedIn && prev is! SignedIn) unawaited(_register());
+      if (next is SignedOut && prev is! SignedOut) {
+        Future.microtask(_signedOut); // not while this is being built
+      }
     }, fireImmediately: true);
     final steps = ref.read(beforeLogoutProvider)..add(unregister);
     ref.onDispose(() => steps.remove(unregister));
     Future.microtask(_startup);
     return null;
   }
+
+  /// However the session ended (logged out, password changed elsewhere,
+  /// deactivated): nothing of it rings, shows or arrives on this phone.
+  Future<void> _signedOut() async {
+    _token = null;
+    try {
+      await _quiet();
+      await TrackingNotifications.clearAll();
+    } catch (e) {
+      debugPrint('Notifications not cleared: $e');
+    }
+    await _dropToken();
+  }
+
+  Future<void> _dropToken() async {
+    if (_nobody) {
+      await _phone.drop(signedOut: () async => _nobody);
+    }
+  }
+
+  /// Nobody is signed in. Not while the saved session is being restored:
+  /// that user's alarm still rings.
+  bool get _nobody => switch (ref.read(sessionProvider)) {
+    SignedOut() || AwaitingTwoFactor() => true,
+    SignedIn() || SessionRestoring() => false,
+  };
 
   Future<void> _startup() async {
     await TrackingNotifications.init();
@@ -141,7 +191,7 @@ class PushController extends Notifier<PushMessage?> {
       final fm = FirebaseMessaging.instance;
       await fm.requestPermission();
       // ignore: deprecated_member_use
-      final token = await fm.getToken();
+      final token = await _phone.take(fm.getToken);
       if (token != null) await _send(token);
     } catch (e) {
       debugPrint('Push token: $e'); // tried again at the next sign-in
@@ -166,6 +216,12 @@ class PushController extends Notifier<PushMessage?> {
     } catch (e) {
       debugPrint('POST /devices: $e');
     }
+    // Signed out meanwhile: this may have reached the server after the
+    // sign-out's DELETE.
+    if (_nobody) {
+      await _phone.store.writePushRegistered(true);
+      await _dropToken();
+    }
   }
 
   /// Sign-out: this phone stops getting the user's pushes (auth.md).
@@ -181,8 +237,9 @@ class PushController extends Notifier<PushMessage?> {
           .read(apiClientProvider)
           .delete<void>('/devices/${Uri.encodeComponent(token)}')
           .timeout(const Duration(seconds: 5));
+      await _phone.released();
     } catch (_) {
-      // Signing out goes on; the server moves the token on next login.
+      // Signing out goes on; the phone deletes its token (_signedOut).
     }
     _token = null;
     await stop();
@@ -191,6 +248,11 @@ class PushController extends Notifier<PushMessage?> {
   // ------------------------------------------------------------ arriving
 
   void _onForeground(RemoteMessage msg) {
+    if (_nobody) {
+      // Meant for the last user: the server still has this phone.
+      unawaited(_dropToken());
+      return;
+    }
     final m = PushMessage.from(msg.data);
     if (!_dedupe.first(m)) return;
     ref.invalidate(unreadCountProvider);
@@ -237,6 +299,7 @@ class PushController extends Notifier<PushMessage?> {
   // ------------------------------------------------------------ opening
 
   void _onTapped(PushMessage m) {
+    if (_nobody) return;
     switch (actionFor(m)) {
       case PushAction.buzzManager || PushAction.buzzSo:
         _ring(m);
@@ -285,6 +348,7 @@ class PushController extends Notifier<PushMessage?> {
   /// Back in the app: ring if the buzzer is still in the shade (rung in
   /// the background), go quiet if it was answered or cleared elsewhere.
   Future<void> syncBuzzer() async {
+    if (_nobody) return;
     final m = PushMessage.decode(await TrackingNotifications.buzzerPayload());
     if (m != null) {
       _ring(m);

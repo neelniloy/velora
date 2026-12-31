@@ -114,8 +114,6 @@ class AuthRepository {
       _api.post<void>('/auth/2fa/disable', body: {'code': code});
 
   /// Best effort: the local session ends even if this fails.
-  /// TODO(push): call `DELETE /devices/:token` first, so this phone stops
-  /// getting pushes (auth.md "POST /auth/logout"), once FCM is set up.
   Future<void> logout() async {
     try {
       await _api.post<void>('/auth/logout');

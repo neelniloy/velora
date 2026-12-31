@@ -91,6 +91,11 @@ class TrackingController extends Notifier<TrackingStatus> {
       ref.onDispose(
         () => FlutterForegroundTask.removeTaskDataCallback(_onService),
       );
+      // Tracking belongs to the session, however it ended: logged out on
+      // any screen, or by the server.
+      ref.listen(sessionProvider, (prev, next) {
+        if (next is SignedOut && prev is! SignedOut) unawaited(stop());
+      });
     }
     return const TrackingStatus();
   }

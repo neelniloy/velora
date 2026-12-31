@@ -258,6 +258,15 @@ abstract final class TrackingNotifications {
     await VeloraAlarmSound.sync();
   }
 
+  /// Signed out: nothing of the last user's stays in the shade (alarms,
+  /// and pushes the system showed) or goes on ringing.
+  static Future<void> clearAll() async {
+    await init();
+    await plugin.cancelAll();
+    await _buzzerStore.clear();
+    await VeloraAlarmSound.sync();
+  }
+
   /// Where the ringing buzzer's payload is kept. Swappable in tests.
   @visibleForTesting
   static BuzzerStore buzzerStoreForTest = FileBuzzerStore();

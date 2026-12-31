@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../db/app_database.dart';
+import '../../features/push/push_token.dart';
 import '../format/format.dart' as fmt;
 import '../network/api_client.dart';
 import '../network/device_headers.dart';
@@ -50,10 +51,14 @@ abstract final class BackgroundSync {
     }
   }
 
-  /// One pass. Does nothing when signed out or when nothing is due.
+  /// One pass. Does nothing when nothing is due. Signed out, it only makes
+  /// sure that this phone gets no more pushes (a sign-out without network).
   static Future<void> run() async {
     final store = SecureStore();
-    if (await store.readRefreshToken() == null) return;
+    if (await store.readRefreshToken() == null) {
+      await PushToken.device().drop(signedOut: () => nobodySignedIn(store));
+      return;
+    }
     final cached = await store.readCachedMe();
     if (cached == null) return;
     final userId = (jsonDecode(cached) as Map<String, dynamic>)['id'];

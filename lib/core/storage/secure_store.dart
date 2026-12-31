@@ -21,6 +21,7 @@ class SecureStore {
   static const _accessTokenAt = 'access_token_at';
   static const _cachedMe = 'cached_me';
   static const _installId = 'install_id';
+  static const _pushRegistered = 'push_registered';
 
   Future<String?> readRefreshToken() => _s.read(key: _refreshToken);
   Future<void> writeRefreshToken(String token) =>
@@ -50,7 +51,18 @@ class SecureStore {
   Future<void> writeCachedMe(String json) =>
       _s.write(key: _cachedMe, value: json);
 
-  /// Ends the local session. The install ID survives.
+  /// Whether the server may still send this phone pushes; null when never
+  /// noted. Outlives the session: it's what is left to clean up after it.
+  Future<bool?> readPushRegistered() async =>
+      switch (await _s.read(key: _pushRegistered)) {
+        'yes' => true,
+        'no' => false,
+        _ => null,
+      };
+  Future<void> writePushRegistered(bool registered) =>
+      _s.write(key: _pushRegistered, value: registered ? 'yes' : 'no');
+
+  /// Ends the local session. The install ID and [readPushRegistered] stay.
   Future<void> clearSession() async {
     await _s.delete(key: _refreshToken);
     await _s.delete(key: _accessToken);

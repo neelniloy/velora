@@ -549,6 +549,8 @@ class TrackingTaskHandler extends TaskHandler {
   Future<void> _finish(String why) async {
     if (_finishing) return;
     _finishing = true;
+    // Quiet at once: the last upload below can take a while.
+    if (_sounding) await TrackingNotifications.cancelAlarm();
     await _stopFixes();
     try {
       await _upload(force: true).timeout(const Duration(seconds: 20));
