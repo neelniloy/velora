@@ -39,7 +39,7 @@ It's a **single company** system (no multi-company), **English only** (no Bangla
 - **The web does nearly everything too**, for big-screen work. Only these are **phone-only**: the inactivity alarm (buzzer), background location tracking, selfie check-in and offline sync.
 - **One backend, one set of numbers.** The server calculates every price, total, target achievement and balance. The app **displays** what the server returns. It never does the maths itself (the one exception is the estimated total of an invoice that hasn't synced yet).
 
-The production API is live at `https://api.200.97.182.142.sslip.io/api/v1` (demo data until launch). Build and test against it. Exact fields for every endpoint are in Swagger at `https://api.200.97.182.142.sslip.io/api/docs` (available until launch).
+The production API is live at `https://api.veloraglobal.com.bd/api/v1` (demo data until launch). Build and test against it. Exact fields for every endpoint are in Swagger at `https://api.veloraglobal.com.bd/api/docs` (available until launch).
 
 ---
 

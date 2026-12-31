@@ -6,6 +6,8 @@
 
 ## Start here
 
+**01/01, their guides checked:** the only new things are M-10's row and the new address (already in the app); five guides copied into `docs/`, 26 of 26 match. The old address still answers; they remove it once we say everyone has updated, the iPhone included.
+
 **31/12, night (Windows PC): alerts and ringing after sign-out, fixed (`52a7837`).** Reported by the user. 488 tests pass (6 new), analyzer clean. **In client build 1.0.0 (6), not in (5).**
 - **Client build 1.0.0 (6) is ready, it replaces (5):** `C:/Users/niloy/velora-release/Velora-1.0.0-6-client-check-2026-12-31.apk` (release, `APP_ENV=staging`, code `99bbc08`, 76.5 MB, SHA-256 starts `2fb90e43`; same upload key and permissions as (5), the buzzer inside, the final address). On the phone it updated (5) without a crash, and the sign-out fix passed in this very file (01/01, below). The next build needs 1.0.0+7
 - Release builds write no `debugPrint` lines to the phone's log (Sentry takes them): use a debug build to see "Push token deleted"

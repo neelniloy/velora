@@ -2,14 +2,14 @@
 
 > **Read this first.** It explains the conventions every endpoint follows. Then read the module doc for the feature you're building, and [../mobile/](../mobile/README.md) for app-side implementation guides.
 > **Contract status:** `draft`. Shapes may still change until each module is marked `live-staging`. Watch [changelog.md](changelog.md).
-> **Exact schemas:** Swagger at `<base>/../docs` (now `https://api.200.97.182.142.sslip.io/api/docs`, available until launch). Once a module is live, Swagger is the source of truth for field-level shapes; these guides keep the flows, rules, error handling and app behavior (D-031).
+> **Exact schemas:** Swagger at `<base>/../docs` (now `https://api.veloraglobal.com.bd/api/docs`, available until launch). Once a module is live, Swagger is the source of truth for field-level shapes; these guides keep the flows, rules, error handling and app behavior (D-031).
 
 ## Base URLs
 
 | Env | Base URL |
 |---|---|
 | Local | `http://localhost:3000/api/v1` |
-| Production | `https://api.200.97.182.142.sslip.io/api/v1` (live since 2026-12-09; temporary address until the real domain, Q-017; the change will be announced in the changelog) |
+| Production | `https://api.veloraglobal.com.bd/api/v1` (live since 2026-12-09; this address since 2026-12-31; the old `api.200.97.182.142.sslip.io` works until the app has moved, M-10) |
 | Staging | none yet: build against production, which holds demo data until launch |
 
 ## Modules

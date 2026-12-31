@@ -12,7 +12,7 @@
 | Dec 25 | **V1 launch** |
 | Dec 26 → 31 | UAT and fixes |
 
-The whole backend is **live in production** at `https://api.200.97.182.142.sslip.io/api/v1` (since 2026-12-09; demo data until launch, so build and test against it). Every green push to the server's `main` redeploys it within minutes; changes are announced in [../api/changelog.md](../api/changelog.md).
+The whole backend is **live in production** at `https://api.veloraglobal.com.bd/api/v1` (since 2026-12-09; demo data until launch, so build and test against it). Every green push to the server's `main` redeploys it within minutes; changes are announced in [../api/changelog.md](../api/changelog.md).
 
 ## Recommended stack (your call)
 

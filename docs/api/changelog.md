@@ -4,6 +4,7 @@
 > Tags: `ADDED` · `CHANGED` · `BREAKING` · `REMOVED` · `DEPLOYED` (now live on staging or prod)
 
 ## 2026-12-31
+- `CHANGED` **The API has its final address: `https://api.veloraglobal.com.bd/api/v1`** (Swagger: `https://api.veloraglobal.com.bd/api/docs`, until launch). Same server, data and accounts; no endpoint or field changed. The old `https://api.200.97.182.142.sslip.io` keeps working until the app has moved, then it's removed. GlitchTip moved too, to `errors.veloraglobal.com.bd`. **Mobile:** M-10 in [../mobile/todo.md](../mobile/todo.md).
 - `DEPLOYED` **Everything up to today is live in production** (same address): the leave split across 31 December, `overpaid` on payslips and the iPhone buzzer sound. **Mobile:** M-08 and M-09 in [../mobile/todo.md](../mobile/todo.md) are now `Ready`.
 - `CHANGED` **A leave crossing 31 December is split between the two years** (F-53, BR-13.3, D-083): each day counts against its own year's balance; before, the first day's year paid for all of it. Applies to `POST /leave/applications` (`LEAVE_INSUFFICIENT_BALANCE` names the year when the leave crosses), approve, cancel, and `pending` in `GET /leave/balance`. With `year`, the application lists and stats now include any leave with a day in that year. No field changed, and leave within one year behaves as before. **Mobile:** M-09. See [leave.md](leave.md).
 
