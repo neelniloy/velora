@@ -6,6 +6,12 @@
 
 ## Start here
 
+**01/01, the backend team answered:** the server stops alerts when a phone's session ends (logout, password changed elsewhere, 7-day limit, deactivated), live with their deploy of 01/01. M-07, M-09 and M-10 (Android) are Done on their list. The old address stays until we say everyone has updated, the iPhone included.
+- [x] **`POST /devices` after every login, same token or not:** yes, read in the code (`_register` in `push_controller.dart`): after each login, with or without two-factor, at each app start while signed in, and when Firebase changes the token
+- [x] **Build 6 reports errors to `errors.veloraglobal.com.bd`:** yes, that address (project 3) is the only one in the APK file, and the server answers. Not confirmed: a report arriving there from build 6
+- [ ] **Gap, also in build 6:** if that `POST /devices` fails (network lost just after login), it isn't tried again until the app is restarted or the next login. With their change the phone gets no alerts until then. Fix: try again when the network is back and when the app is opened
+- [ ] After their deploy, on the phone: log out and in again as the same user, and an alert still arrives
+
 **01/01, their guides checked:** the only new things are M-10's row and the new address (already in the app); five guides copied into `docs/`, 26 of 26 match. The old address still answers; they remove it once we say everyone has updated, the iPhone included.
 
 **31/12, night (Windows PC): alerts and ringing after sign-out, fixed (`52a7837`).** Reported by the user. 488 tests pass (6 new), analyzer clean. **In client build 1.0.0 (6), not in (5).**
@@ -207,7 +213,7 @@ Spec: [leave.md](docs/api/leave.md#app-implementation), BR-13. New folder `lib/f
 
 ## For the backend team
 
-- **31/12, please drop a phone's push token when its session ends** (logout, password changed elsewhere, 7-day limit, deactivated). The app can't call `DELETE /devices/:token` once the session is over; until it has deleted the token itself, pushes still go to that phone
+- **(Done on the server, 01/01)** 31/12, please drop a phone's push token when its session ends (logout, password changed elsewhere, 7-day limit, deactivated). The app can't call `DELETE /devices/:token` once the session is over; until it has deleted the token itself, pushes still go to that phone
 
 **Closed 31/12, evening:** they added three in-house accounts and both logos. Before that: the in-house test account (01700000001) and Elegance's logo aren't on the demo server (`api.…/users` finds nobody, `GET /companies` gives Elegance `userCount: 0`, `logoUrl: null`). Please add them, with a role that has neither `dashboard.*` nor `tracking.ping`.
 
