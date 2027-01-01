@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -21,6 +22,7 @@ import 'package:velora/features/attendance/ui/work_hours_line.dart';
 import 'package:velora/features/auth/models/me.dart';
 import 'package:velora/features/auth/session_controller.dart';
 import 'package:velora/features/auth/ui/splash_screen.dart';
+import 'package:velora/features/home/home_header.dart';
 import 'package:velora/features/home/in_house_home_screen.dart';
 
 import 'support/fake_server.dart';
@@ -65,6 +67,15 @@ const _evening = {
   'earlyCheckOutThreshold': '22:00',
   'officeClose': '22:00',
 };
+
+/// A logo still on its way.
+class _NeverLoads extends ImageProvider<_NeverLoads> {
+  @override
+  Future<_NeverLoads> obtainKey(ImageConfiguration _) => Future.value(this);
+  @override
+  ImageStreamCompleter loadImage(_NeverLoads key, ImageDecoderCallback _) =>
+      OneFrameImageStreamCompleter(Completer<ImageInfo>().future);
+}
 
 class _Session extends SessionController {
   _Session(this.me);
@@ -213,7 +224,7 @@ void main() {
         expect(image.fit, BoxFit.contain);
         expect(
           tester.getSize(find.byType(RawImage)).width,
-          lessThanOrEqualTo(120),
+          lessThanOrEqualTo(CompanyBrand.maxWidth),
         );
         expect(tester.takeException(), isNull);
       });
@@ -227,6 +238,60 @@ void main() {
       );
       expect(find.text('Velora Home'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Home header', () {
+    Me me(String? logoUrl) => Me.fromJson(
+      _json(company: {'id': 'c', 'name': 'Elegance', 'logoUrl': logoUrl}),
+    );
+
+    for (final (w, h) in [(512, 215), (433, 96), (100, 100)]) {
+      testWidgets('logo $w × $h: beside the bell, the name under the '
+          "person's, and nothing moves when it loads", (tester) async {
+        await logo(tester, w, h);
+        final show = CompanyBrand.imageFor;
+        final header = Align(
+          alignment: Alignment.topCenter,
+          child: HomeHeader(me: me('/logos/a.webp')),
+        );
+        CompanyBrand.imageFor = (_) => _NeverLoads();
+        await pump(tester, header);
+        final person = tester.getRect(find.text('Nadia'));
+        await unmount(tester);
+        CompanyBrand.imageFor = show;
+        await pump(tester, header);
+
+        expect(tester.getRect(find.text('Nadia')), person);
+        final image = tester.getRect(find.byType(RawImage));
+        final bell = tester.getRect(find.byTooltip('Notifications'));
+        expect(image.height, 40);
+        expect(image.center.dy, closeTo(bell.center.dy, 0.5));
+        expect(image.right, lessThan(bell.left));
+        expect(
+          tester.getTopLeft(find.text('Elegance')).dy,
+          greaterThanOrEqualTo(person.bottom),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('no logo: the name once, at the top', (tester) async {
+      await pump(tester, HomeHeader(me: me(null)), scale: 1.4);
+      expect(find.text('Elegance'), findsOneWidget);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('Elegance')).dy,
+        lessThan(tester.getTopLeft(find.text('Nadia')).dy),
+      );
+    });
+
+    testWidgets('a profile saved before companies: still a bell', (
+      tester,
+    ) async {
+      await pump(tester, HomeHeader(me: Me.fromJson(_json())));
+      expect(find.byType(CompanyBrand), findsNothing);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
     });
   });
 
@@ -311,7 +376,7 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('nobody signed in, or Velora with no logo: just the wordmark', (
+    testWidgets('nobody signed in, or Velora: just the wordmark', (
       tester,
     ) async {
       await pump(tester, const SplashScreen());
@@ -320,7 +385,9 @@ void main() {
       await pump(
         tester,
         const SplashScreen(),
-        cached: _json(company: {'id': 'v', 'name': 'Velora', 'logoUrl': null}),
+        cached: _json(
+          company: {'id': 'v', 'name': 'Velora', 'logoUrl': '/logos/v.webp'},
+        ),
       );
       expect(find.byType(CompanyBrand), findsNothing);
       await unmount(tester);

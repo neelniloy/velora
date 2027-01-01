@@ -394,8 +394,24 @@ class _Hero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (me.company case final c?) ...[
-              CompanyBrand(name: c.name, logoUrl: c.logoUrl, light: true),
-              const SizedBox(height: Space.x3),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: CompanyBrand(
+                        name: c.name,
+                        logoUrl: c.logoUrl,
+                        light: true,
+                        height: 32,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Space.x3),
+                  const NotificationBell(),
+                ],
+              ),
+              const SizedBox(height: Space.x5),
             ],
             Row(
               children: [
@@ -420,11 +436,20 @@ class _Hero extends StatelessWidget {
                             fontSize: 24,
                           ),
                         ),
+                        // Without a logo the name is at the top already.
+                        if (me.company case final c?
+                            when CompanyBrand.has(c.logoUrl))
+                          Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.label.copyWith(color: white70),
+                          ),
                       ],
                     ),
                   ),
                 ),
-                const NotificationBell(),
+                if (me.company == null) const NotificationBell(),
               ],
             ),
             const SizedBox(height: Space.x8),

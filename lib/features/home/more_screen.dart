@@ -138,8 +138,42 @@ class MoreScreen extends ConsumerWidget {
         children: [
           if (me.company case final c?)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.x5),
-              child: CompanyBrand(name: c.name, logoUrl: c.logoUrl),
+              padding: const EdgeInsets.fromLTRB(
+                Space.x4,
+                Space.x2,
+                Space.x4,
+                0,
+              ),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.x4),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: CompanyBrand(name: c.name, logoUrl: c.logoUrl),
+                      ),
+                      if (CompanyBrand.has(c.logoUrl)) ...[
+                        const SizedBox(width: Space.x4),
+                        const SizedBox(
+                          height: Space.x6,
+                          child: VerticalDivider(width: 1),
+                        ),
+                        const SizedBox(width: Space.x4),
+                        Expanded(
+                          child: ExcludeSemantics(
+                            child: Text(
+                              c.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.bodyStrong,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           _Group(items: work),
           if (admin.isNotEmpty) _Group(title: 'Admin', items: admin),

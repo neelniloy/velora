@@ -9,7 +9,8 @@ import '../../core/widgets/company_brand.dart';
 import '../auth/models/me.dart';
 import '../notifications/ui/notifications_screen.dart';
 
-/// The top of a light Home: the company, then the greeting and the bell.
+/// The top of a light Home: the company's logo and the bell, then who is
+/// signed in, with the company's name under theirs.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key, required this.me});
   final Me me;
@@ -32,12 +33,27 @@ class HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (greeting, icon) = _greeting();
+    final company = me.company;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (me.company case final c?) ...[
-          CompanyBrand(name: c.name, logoUrl: c.logoUrl),
-          const SizedBox(height: Space.x3),
+        if (company != null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: CompanyBrand(
+                    name: company.name,
+                    logoUrl: company.logoUrl,
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.x3),
+              const NotificationBell(),
+            ],
+          ),
+          const SizedBox(height: Space.x5),
         ],
         Row(
           children: [
@@ -90,11 +106,21 @@ class HomeHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.title.copyWith(fontSize: 24, height: 1.25),
                     ),
+                    // Without a logo the name is at the top already.
+                    if (company != null && CompanyBrand.has(company.logoUrl))
+                      Text(
+                        company.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.label.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
-            const NotificationBell(),
+            if (company == null) const NotificationBell(),
           ],
         ),
       ],

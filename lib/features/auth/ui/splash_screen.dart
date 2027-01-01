@@ -64,18 +64,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const VeloraWordmark(height: 56, light: true),
-              if (company != null &&
-                  (company.logoUrl != null || company.name != 'Velora')) ...[
-                const SizedBox(height: Space.x4),
+              // Velora's own is the wordmark above.
+              if (company != null && company.name != 'Velora') ...[
+                const SizedBox(height: Space.x6),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.x6),
                   child: CompanyBrand(
                     name: company.name,
                     logoUrl: company.logoUrl,
                     light: true,
-                    centered: true,
+                    alignment: Alignment.center,
                   ),
                 ),
+                if (CompanyBrand.has(company.logoUrl)) ...[
+                  const SizedBox(height: Space.x2),
+                  ExcludeSemantics(
+                    child: Text(
+                      company.name,
+                      style: AppText.label.copyWith(color: AppColors.onPrimary),
+                    ),
+                  ),
+                ],
               ],
               const SizedBox(height: Space.x8),
               const SizedBox.square(
