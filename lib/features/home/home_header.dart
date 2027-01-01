@@ -1,27 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format/format.dart' as fmt;
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/company_brand.dart';
 import '../auth/models/me.dart';
 import '../notifications/ui/notifications_screen.dart';
+import 'greeting_lines.dart';
 
 /// The top of a light Home: the company's logo and the bell, then who is
-/// signed in, with the company's name under theirs.
+/// signed in.
 class HomeHeader extends StatelessWidget {
   const HomeHeader({super.key, required this.me});
   final Me me;
-
-  (String, IconData) _greeting() {
-    final h = fmt.dhakaNow().hour;
-    if (h < 12) return ('Good morning', AppIcons.morning);
-    if (h < 17) return ('Good afternoon', AppIcons.morning);
-    if (h < 20) return ('Good evening', AppIcons.evening);
-    return ('Good night', AppIcons.night);
-  }
 
   String get _initials {
     final parts = me.name.trim().split(RegExp(r'\s+'));
@@ -32,7 +23,6 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (greeting, icon) = _greeting();
     final company = me.company;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,51 +66,11 @@ class HomeHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: Space.x3),
-            Expanded(
-              child: Semantics(
-                header: true,
-                label: '$greeting, ${me.firstName}',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(icon, size: 15, color: AppColors.textTertiary),
-                        const SizedBox(width: Space.x1),
-                        Flexible(
-                          child: Text(
-                            greeting,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.caption.copyWith(
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      me.firstName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.title.copyWith(fontSize: 24, height: 1.25),
-                    ),
-                    // Without a logo the name is at the top already.
-                    if (company != null && CompanyBrand.has(company.logoUrl))
-                      Text(
-                        company.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.label.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (company == null) const NotificationBell(),
+            Expanded(child: GreetingLines(me: me)),
+            if (company == null) ...[
+              const SizedBox(width: Space.x3),
+              const NotificationBell(),
+            ],
           ],
         ),
       ],

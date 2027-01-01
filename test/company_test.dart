@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,8 +248,8 @@ void main() {
     );
 
     for (final (w, h) in [(512, 215), (433, 96), (100, 100)]) {
-      testWidgets('logo $w × $h: beside the bell, the name under the '
-          "person's, and nothing moves when it loads", (tester) async {
+      testWidgets('logo $w × $h: beside the bell, the name on the '
+          "person's line, and nothing moves when it loads", (tester) async {
         await logo(tester, w, h);
         final show = CompanyBrand.imageFor;
         final header = Align(
@@ -268,13 +269,50 @@ void main() {
         expect(image.height, 40);
         expect(image.center.dy, closeTo(bell.center.dy, 0.5));
         expect(image.right, lessThan(bell.left));
-        expect(
-          tester.getTopLeft(find.text('Elegance')).dy,
-          greaterThanOrEqualTo(person.bottom),
-        );
+        final company = tester.getRect(find.text('Elegance'));
+        expect(company.center.dy, closeTo(person.center.dy, 6));
+        expect(company.left, greaterThan(person.right));
+        expect(company.right, closeTo(bell.right, 0.5));
+        final date = find.text(fmt.date(fmt.dhakaNow()));
+        expect(tester.getRect(date).right, closeTo(bell.right, 0.5));
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets("large text and a long company: the person's name stays "
+        'whole', (tester) async {
+      await logo(tester, 433, 96);
+      final json = {
+        ..._json(
+          company: {
+            'id': 'c',
+            'name': 'Elegance Beauty Products Limited',
+            'logoUrl': '/logos/a.webp',
+          },
+        ),
+        'name': 'Rakibul Islam',
+      };
+      await pump(
+        tester,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: HomeHeader(me: Me.fromJson(json)),
+        ),
+        scale: 1.4,
+      );
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text('Rakibul'),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(name.didExceedMaxLines, isFalse);
+      expect(
+        name.size.width,
+        greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity) - 0.5),
+      );
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('no logo: the name once, at the top', (tester) async {
       await pump(tester, HomeHeader(me: me(null)), scale: 1.4);

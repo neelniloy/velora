@@ -27,6 +27,7 @@ import '../data/management_dashboard.dart';
 import '../../notifications/ui/notifications_screen.dart';
 import '../../../core/widgets/clock_warning.dart';
 import '../../../core/widgets/company_brand.dart';
+import '../../home/greeting_lines.dart';
 
 /// Management Home (design guide §13.12): hero with this month's sales and
 /// target, period and zone filters, KPIs, field, approvals, sales by day,
@@ -361,14 +362,6 @@ class _Hero extends StatelessWidget {
   final String month;
   final ManagementDashboard? d;
 
-  String get _greeting {
-    final h = fmt.dhakaNow().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    if (h < 20) return 'Good evening';
-    return 'Good night';
-  }
-
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
@@ -415,41 +408,11 @@ class _Hero extends StatelessWidget {
             ],
             Row(
               children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    label: '$_greeting, ${me.firstName}',
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$_greeting · ${fmt.date(fmt.dhakaNow())}',
-                          style: AppText.caption.copyWith(color: white70),
-                        ),
-                        Text(
-                          me.firstName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.title.copyWith(
-                            color: Colors.white,
-                            fontSize: 24,
-                          ),
-                        ),
-                        // Without a logo the name is at the top already.
-                        if (me.company case final c?
-                            when CompanyBrand.has(c.logoUrl))
-                          Text(
-                            c.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.label.copyWith(color: white70),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (me.company == null) const NotificationBell(),
+                Expanded(child: GreetingLines(me: me, light: true)),
+                if (me.company == null) ...[
+                  const SizedBox(width: Space.x3),
+                  const NotificationBell(),
+                ],
               ],
             ),
             const SizedBox(height: Space.x8),
