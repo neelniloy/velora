@@ -22,6 +22,7 @@ import '../notifications/data/notifications.dart';
 import '../tracking/service/tracking_bus.dart';
 import '../tracking/service/tracking_notifications.dart';
 import 'push_message.dart';
+import 'push_registration.dart';
 import 'push_token.dart';
 
 /// Firebase is set up (main); false in tests and when it failed, and then
@@ -93,6 +94,11 @@ class PushController extends Notifier<PushMessage?> {
     // ignore: deprecated_member_use
     delete: () => FirebaseMessaging.instance.deleteToken(),
   );
+  late final _registration = PushRegistration(
+    // ignore: deprecated_member_use
+    getToken: () => _phone.take(FirebaseMessaging.instance.getToken),
+    post: _send,
+  );
 
   @override
   PushMessage? build() {
@@ -101,6 +107,7 @@ class PushController extends Notifier<PushMessage?> {
       for (final s in _subs) {
         s.cancel();
       }
+      _registration.stop();
     });
     final fm = FirebaseMessaging.instance;
     _subs
@@ -108,12 +115,20 @@ class PushController extends Notifier<PushMessage?> {
       ..add(FirebaseMessaging.onMessageOpenedApp.listen(_onOpened))
       // FCM registration tokens, what the server sends to (auth.md);
       // register()/onRegistered give an installation id instead.
-      // ignore: deprecated_member_use
-      ..add(fm.onTokenRefresh.listen(_send))
-      // Signed out without network: the clean-up works once it's back.
+      ..add(
+        // ignore: deprecated_member_use
+        fm.onTokenRefresh.listen((token) {
+          // Not the one just registered: getToken reports it here too.
+          if (token != _token && _signedIn) unawaited(_registration.start());
+        }),
+      )
+      // Signed in or out without network: registering or the clean-up
+      // works once it's back.
       ..add(
         Connectivity().onConnectivityChanged.listen((r) {
-          if (!r.contains(ConnectivityResult.none)) unawaited(_dropToken());
+          if (r.contains(ConnectivityResult.none)) return;
+          unawaited(_registration.retry());
+          unawaited(_dropToken());
         }),
       );
     TrackingNotifications.onOtherOpen = (r) {
@@ -135,6 +150,7 @@ class PushController extends Notifier<PushMessage?> {
   /// However the session ended (logged out, password changed elsewhere,
   /// deactivated): nothing of it rings, shows or arrives on this phone.
   Future<void> _signedOut() async {
+    if (_nobody) _registration.stop(); // not a sign-in since
     _token = null;
     try {
       await _quiet();
@@ -150,6 +166,8 @@ class PushController extends Notifier<PushMessage?> {
       await _phone.drop(signedOut: () async => _nobody);
     }
   }
+
+  bool get _signedIn => ref.read(sessionProvider) is SignedIn;
 
   /// Nobody is signed in. Not while the saved session is being restored:
   /// that user's alarm still rings.
@@ -188,18 +206,19 @@ class PushController extends Notifier<PushMessage?> {
 
   Future<void> _register() async {
     try {
-      final fm = FirebaseMessaging.instance;
-      await fm.requestPermission();
-      // ignore: deprecated_member_use
-      final token = await _phone.take(fm.getToken);
-      if (token != null) await _send(token);
+      await FirebaseMessaging.instance.requestPermission();
     } catch (e) {
-      debugPrint('Push token: $e'); // tried again at the next sign-in
+      debugPrint('Push permission: $e'); // the token doesn't need it
     }
+    if (_signedIn) await _registration.start();
   }
 
+  /// The app was opened: register now if that hasn't worked yet.
+  Future<void> retryRegistration() => _registration.retry();
+
+  /// Throws when it didn't reach the server: [_registration] tries again.
   Future<void> _send(String token) async {
-    if (ref.read(sessionProvider) is! SignedIn) return;
+    if (!_signedIn) return;
     _token = token;
     try {
       await ref
@@ -213,20 +232,20 @@ class PushController extends Notifier<PushMessage?> {
           );
       // Debug builds only: lets a developer send this phone a test push.
       if (kDebugMode) debugPrint('Push: registered, token $token');
-    } catch (e) {
-      debugPrint('POST /devices: $e');
-    }
-    // Signed out meanwhile: this may have reached the server after the
-    // sign-out's DELETE.
-    if (_nobody) {
-      await _phone.store.writePushRegistered(true);
-      await _dropToken();
+    } finally {
+      // Signed out meanwhile: this may have reached the server after the
+      // sign-out's DELETE.
+      if (_nobody) {
+        await _phone.store.writePushRegistered(true);
+        await _dropToken();
+      }
     }
   }
 
   /// Sign-out: this phone stops getting the user's pushes (auth.md).
   Future<void> unregister() async {
     if (!pushReady) return;
+    _registration.stop();
     try {
       final token =
           _token ??

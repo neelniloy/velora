@@ -72,7 +72,9 @@ class _ResumeState extends ConsumerState<_Resume> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s != AppLifecycleState.resumed) return;
     if (pushReady) {
-      Future.microtask(() => ref.read(pushProvider.notifier).syncBuzzer());
+      final push = ref.read(pushProvider.notifier);
+      Future.microtask(push.syncBuzzer);
+      Future.microtask(push.retryRegistration);
     }
     // Pushes that came while away change the count on the icon.
     if (ref.read(sessionProvider) is SignedIn) {
