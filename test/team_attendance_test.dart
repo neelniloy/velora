@@ -178,6 +178,8 @@ void main() {
     final offDay = DateTime.parse(shiftDate(today, 2)).weekday;
     // A past working day, so "No check-in" applies.
     final past = shiftDate(today, -1);
+    // A day of this month that isn't ahead: on the 1st, today.
+    final inMonth = past.startsWith(month) ? past : today;
 
     (int, Object?) handler(RequestOptions o) => switch (o.path) {
       '/settings/calendar' => (
@@ -214,7 +216,7 @@ void main() {
             {
               'user': _user('u1', 'Arif Hossain'),
               'since': '2025-01-01',
-              'days': [_dayJson(past)],
+              'days': [_dayJson(inMonth)],
               'leaves': [],
             },
           ],
@@ -299,12 +301,23 @@ void main() {
         // Yesterday: no check-in is now an absence.
         await tester.tap(find.byTooltip('Previous day'));
         await tester.pumpAndSettle();
-        expect(server.calls.last.queryParameters['date'], shiftDate(today, -1));
+        // On 1 January the last call is the other year's calendar.
+        expect(
+          server.calls
+              .lastWhere((c) => c.path == '/attendance/daily')
+              .queryParameters['date'],
+          past,
+        );
         expect(find.text('Arif Hossain'), findsOneWidget); // filter reset
 
         await tester.tap(find.text('Team by month'));
         await tester.pumpAndSettle();
-        expect(server.calls.last.queryParameters['month'], month);
+        expect(
+          server.calls
+              .lastWhere((c) => c.path == '/attendance/monthly')
+              .queryParameters['month'],
+          month,
+        );
         expect(find.text('1 present', findRichText: true), findsOneWidget);
 
         await tester.tap(find.text('Arif Hossain'));
